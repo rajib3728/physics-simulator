@@ -1,0 +1,119 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+	<meta charset="UTF-8">
+	<meta name="viewport" content="width=device-width, initial-scale=1.0">
+	<title>Object Speed Simulation</title>
+	<style>
+		* { box-sizing: border-box; }
+		body {
+			margin: 0; min-height: 100vh; display: grid; place-items: center; padding: 24px;
+			font: 16px/1.5 system-ui, sans-serif; color: #eaf1ff;
+			background: radial-gradient(circle at top, #1d3558, #0b1220 70%);
+		}
+		main { width: min(720px, 100%); padding: 32px; border: 1px solid #304361; border-radius: 20px; background: #111b2c; box-shadow: 0 20px 60px #0006; }
+		h1 { margin: 0 0 6px; font-size: clamp(1.7rem, 5vw, 2.3rem); }
+		.hint { margin: 0 0 24px; color: #afbed5; }
+		form, .fields { display: grid; gap: 14px; }
+		.fields { grid-template-columns: repeat(3, 1fr); }
+		label { display: grid; gap: 6px; color: #cbd8eb; font-size: .92rem; }
+		input { min-width: 0; padding: 11px 12px; border: 1px solid #3a4e6d; border-radius: 9px; background: #0a1424; color: white; font: inherit; }
+		input:focus { outline: 2px solid #69a5ff; outline-offset: 1px; }
+		.buttons { display: flex; gap: 10px; }
+		button { padding: 11px 17px; border: 0; border-radius: 9px; background: #67a3ff; color: #071326; font: inherit; font-weight: 700; cursor: pointer; }
+		button:hover { filter: brightness(1.12); }
+		button.secondary { border: 1px solid #3a4e6d; background: transparent; color: #eaf1ff; }
+		.answer { margin-top: 24px; padding: 16px; display: flex; align-items: center; justify-content: space-between; gap: 12px; border-radius: 11px; background: #0a1424; }
+		.answer span:first-child, .formula { color: #afbed5; }
+		#finalSpeed { color: #8ebaff; font-size: 1.65rem; font-weight: 750; }
+		.formula { margin: 8px 2px 0; font-size: .9rem; }
+		.track-area { padding: 35px 8px 0; }
+		.track { height: 7px; position: relative; border-radius: 99px; background: linear-gradient(90deg, #344966, #7188a6, #344966); }
+		#object { position: absolute; top: 50%; left: 8%; width: 34px; height: 23px; border-radius: 8px 8px 4px 4px; background: #67a3ff; transform: translate(-50%, -68%); box-shadow: 0 0 18px #67a3ff88; }
+		#object::before, #object::after { content: ''; position: absolute; bottom: -5px; width: 9px; height: 9px; border: 2px solid #111b2c; border-radius: 50%; background: #eaf1ff; }
+		#object::before { left: 4px; } #object::after { right: 4px; }
+		.readout { display: flex; justify-content: space-between; margin-top: 13px; color: #afbed5; font-size: .9rem; }
+		#status { min-height: 1.5em; margin: 12px 0 0; color: #ffb59f; font-size: .9rem; }
+		@media (max-width: 560px) { main { padding: 23px; } .fields { grid-template-columns: 1fr; } .answer { align-items: flex-start; flex-direction: column; } }
+	</style>
+</head>
+<body>
+	<main>
+		<h1>Object Speed Simulation</h1>
+		<p class="hint">Enter the motion values and run the simulation to see how velocity changes over time.</p>
+		<form id="simForm">
+			<div class="fields">
+				<label for="time">Time (seconds)<input id="time" type="number" min="0" step="any" value="5" required></label>
+				<label for="acceleration">Acceleration (m/s²)<input id="acceleration" type="number" step="any" value="2" required></label>
+				<label for="initialSpeed">Initial speed (m/s)<input id="initialSpeed" type="number" step="any" value="3" required></label>
+			</div>
+			<div class="buttons">
+				<button type="submit">Run simulation</button>
+				<button class="secondary" id="reset" type="button">Reset</button>
+			</div>
+		</form>
+		<div class="answer" aria-live="polite"><span>Final velocity</span><strong id="finalSpeed">13.00 m/s</strong></div>
+		<p class="formula">Formula: v = u + at</p>
+		<div class="track-area">
+			<div class="track"><div id="object"></div></div>
+			<div class="readout"><span id="elapsed">Elapsed: 0.00 s</span><span id="velocity">Velocity: 3.00 m/s</span></div>
+		</div>
+		<p id="status" role="status"></p>
+	</main>
+	<script>
+		const form = document.getElementById('simForm');
+		const object = document.getElementById('object');
+		const status = document.getElementById('status');
+		let frameId;
+		const fmt = number => (Object.is(number, -0) ? 0 : number).toFixed(2);
+
+		form.addEventListener('submit', event => {
+			event.preventDefault();
+			cancelAnimationFrame(frameId);
+			const duration = Number(document.getElementById('time').value);
+			const acceleration = Number(document.getElementById('acceleration').value);
+			const initialSpeed = Number(document.getElementById('initialSpeed').value);
+			if (![duration, acceleration, initialSpeed].every(Number.isFinite) || duration < 0) {
+				status.textContent = 'Please enter valid numbers and a time of zero or greater.';
+				return;
+			}
+			const finalVelocity = initialSpeed + acceleration * duration;
+			const distance = initialSpeed * duration + 0.5 * acceleration * duration * duration;
+			if (!Number.isFinite(finalVelocity) || !Number.isFinite(distance)) {
+				status.textContent = 'The entered values are too large to simulate.';
+				return;
+			}
+			document.getElementById('finalSpeed').textContent = `${fmt(finalVelocity)} m/s`;
+			status.textContent = '';
+			const start = performance.now();
+			const playbackMs = 5000;
+			const maxDistance = Math.max(Math.abs(distance), 1);
+			function animate(now) {
+				const progress = duration === 0 ? 1 : Math.min((now - start) / playbackMs, 1);
+				const elapsed = duration * progress;
+				const velocity = initialSpeed + acceleration * elapsed;
+				const traveled = initialSpeed * elapsed + 0.5 * acceleration * elapsed * elapsed;
+				const left = 8 + (traveled / maxDistance) * 84;
+				object.style.left = `${Math.max(8, Math.min(92, left))}%`;
+				object.style.background = velocity < 0 ? '#ff9b84' : '#67a3ff';
+				document.getElementById('elapsed').textContent = `Elapsed: ${fmt(elapsed)} s`;
+				document.getElementById('velocity').textContent = `Velocity: ${fmt(velocity)} m/s`;
+				if (progress < 1) frameId = requestAnimationFrame(animate);
+				else status.textContent = 'Simulation complete.';
+			}
+			frameId = requestAnimationFrame(animate);
+		});
+
+		document.getElementById('reset').addEventListener('click', () => {
+			cancelAnimationFrame(frameId);
+			form.reset();
+			object.style.left = '8%';
+			object.style.background = '#67a3ff';
+			document.getElementById('finalSpeed').textContent = '13.00 m/s';
+			document.getElementById('elapsed').textContent = 'Elapsed: 0.00 s';
+			document.getElementById('velocity').textContent = 'Velocity: 3.00 m/s';
+			status.textContent = '';
+		});
+	</script>
+</body>
+</html>

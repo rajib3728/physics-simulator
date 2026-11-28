@@ -1,0 +1,149 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+	<meta charset="UTF-8">
+	<meta name="viewport" content="width=device-width, initial-scale=1.0">
+	<title>Spring Force Simulation</title>
+	<style>
+		:root { color-scheme: dark; --bg: #101827; --panel: #192437; --text: #edf4ff; --muted: #a9bad1; --accent: #55d6be; }
+		* { box-sizing: border-box; }
+		body { margin: 0; min-height: 100vh; display: grid; place-items: center; padding: 24px; background: radial-gradient(circle at top, #203552, var(--bg) 60%); color: var(--text); font: 16px/1.5 system-ui, sans-serif; }
+		main { width: min(900px, 100%); }
+		h1 { margin: 0 0 6px; font-size: clamp(1.7rem, 4vw, 2.4rem); }
+		.intro, .hint { color: var(--muted); }
+		.intro { margin: 0 0 22px; }
+		.layout { display: grid; grid-template-columns: minmax(0, 1.5fr) minmax(250px, 1fr); gap: 18px; }
+		.card { padding: 20px; border: 1px solid #34445c; border-radius: 16px; background: var(--panel); box-shadow: 0 16px 40px #0003; }
+		.scene { display: flex; flex-direction: column; justify-content: center; min-height: 300px; overflow: hidden; }
+		svg { width: 100%; height: auto; overflow: visible; }
+		.spring { fill: none; stroke: var(--accent); stroke-width: 5; stroke-linejoin: round; stroke-linecap: round; }
+		.wall { fill: #91a4bc; }
+		.block { fill: #ffba69; stroke: #ffe0ad; stroke-width: 2; }
+		.ground { stroke: #52657e; stroke-width: 3; }
+		.measure { stroke: #8ca1bb; stroke-width: 1.5; stroke-dasharray: 5 5; }
+		.label { fill: #dce8f8; font: 14px system-ui, sans-serif; }
+		.controls { display: grid; gap: 18px; align-content: start; }
+		label { display: block; margin-bottom: 7px; font-weight: 650; }
+		.field { display: flex; align-items: center; gap: 10px; }
+		input[type="number"] { width: 100%; min-width: 0; padding: 11px 12px; border: 1px solid #52657e; border-radius: 9px; background: #101827; color: var(--text); font: inherit; }
+		.unit { min-width: 42px; color: var(--muted); }
+		input[type="range"] { width: 100%; accent-color: var(--accent); }
+		.result { padding: 15px; border-radius: 12px; background: #102f37; border: 1px solid #28675f; }
+		.result small { display: block; color: #b6d8d2; }
+		.force { color: var(--accent); font-size: 1.8rem; font-weight: 750; }
+		.hint { margin: 0; font-size: .88rem; }
+		.equation { color: #d8e6fa; font-family: ui-monospace, monospace; }
+		@media (max-width: 680px) { .layout { grid-template-columns: 1fr; } .scene { min-height: 220px; } }
+	</style>
+</head>
+<body>
+	<main>
+		<h1>Spring Force Simulation</h1>
+		<p class="intro">Adjust the spring constant and change in length to see the restoring force.</p>
+		<div class="layout">
+			<section class="card scene" aria-label="Animated spring and block">
+				<svg viewBox="0 0 720 270" role="img" aria-labelledby="sceneTitle sceneDesc">
+					<title id="sceneTitle">Spring force animation</title>
+					<desc id="sceneDesc">A block moves as the spring is stretched or compressed.</desc>
+					<line class="ground" x1="55" y1="205" x2="690" y2="205" />
+					<path class="wall" d="M90 95h24v110H90z M90 95l-12 12m12 8-12 12m12 8-12 12m12 8-12 12m12 8-12 12m12 8-12 12" />
+					<polyline id="spring" class="spring" points="114,150 165,150 450,150" />
+					<rect id="block" class="block" x="450" y="119" width="70" height="62" rx="8" />
+					<text class="label" x="485" y="155" text-anchor="middle">mass</text>
+					<line id="measure" class="measure" x1="450" y1="83" x2="520" y2="83" />
+					<text id="displacementLabel" class="label" x="485" y="70" text-anchor="middle">Δx = 0.25 m</text>
+					<text class="label" x="100" y="233" text-anchor="middle">fixed wall</text>
+				</svg>
+				<p id="direction" class="hint" aria-live="polite">Spring force points opposite the displacement.</p>
+			</section>
+			<section class="card controls" aria-label="Simulation controls">
+				<div>
+					<label for="springConstant">Spring constant (k)</label>
+					<div class="field"><input id="springConstant" type="number" min="0" max="10000" step="1" value="100"><span class="unit">N/m</span></div>
+				</div>
+				<div>
+					<label for="displacement">Change in length (Δx)</label>
+					<div class="field"><input id="displacement" type="number" min="-1.5" max="2" step="0.01" value="0.25"><span class="unit">m</span></div>
+					<input id="displacementSlider" type="range" min="-1.5" max="2" step="0.01" value="0.25" aria-label="Adjust change in length">
+					<p class="hint">Positive stretches the spring; negative compresses it.</p>
+				</div>
+				<div class="result" aria-live="polite">
+					<small>Restoring force (Hooke’s law: F = −kΔx)</small>
+					<div class="force" id="forceValue">−25.00 N</div>
+					<small id="magnitude">Magnitude: 25.00 N</small>
+				</div>
+				<p class="hint equation" id="calculation">F = −(100 N/m)(0.25 m)</p>
+			</section>
+		</div>
+	</main>
+	<script>
+		const kInput = document.getElementById('springConstant');
+		const xInput = document.getElementById('displacement');
+		const slider = document.getElementById('displacementSlider');
+		const spring = document.getElementById('spring');
+		const block = document.getElementById('block');
+		const measure = document.getElementById('measure');
+		const displacementLabel = document.getElementById('displacementLabel');
+		const forceValue = document.getElementById('forceValue');
+		const magnitude = document.getElementById('magnitude');
+		const calculation = document.getElementById('calculation');
+		const direction = document.getElementById('direction');
+		const equilibriumX = 450;
+		let displayedX = 0.25;
+		let targetX = 0.25;
+		let animationFrame = 0;
+
+		function drawSpring(dx) {
+			const endX = equilibriumX + dx * 100;
+			const startX = 165;
+			const turns = 13;
+			const points = ['114,150', `${startX},150`];
+			for (let i = 1; i < turns * 2; i++) {
+				const x = startX + (endX - startX) * i / (turns * 2);
+				const y = i % 2 ? 126 : 174;
+				points.push(`${x.toFixed(1)},${y}`);
+			}
+			points.push(`${endX.toFixed(1)},150`);
+			spring.setAttribute('points', points.join(' '));
+			block.setAttribute('x', endX);
+			measure.setAttribute('x1', equilibriumX);
+			measure.setAttribute('x2', endX + 70);
+			displacementLabel.setAttribute('x', (equilibriumX + endX + 70) / 2);
+			displacementLabel.textContent = `Δx = ${dx.toFixed(2)} m`;
+		}
+
+		function animate() {
+			displayedX += (targetX - displayedX) * 0.14;
+			if (Math.abs(targetX - displayedX) < 0.001) displayedX = targetX;
+			drawSpring(displayedX);
+			if (displayedX !== targetX) animationFrame = requestAnimationFrame(animate);
+			else animationFrame = 0;
+		}
+
+		function update() {
+			const k = Math.max(0, Number(kInput.value) || 0);
+			let dx = Number(xInput.value);
+			if (!Number.isFinite(dx)) dx = 0;
+			dx = Math.max(-1.5, Math.min(2, dx));
+			xInput.value = dx;
+			slider.value = dx;
+			targetX = dx;
+			if (!animationFrame) animationFrame = requestAnimationFrame(animate);
+
+			const force = -k * dx;
+			forceValue.textContent = `${force < 0 ? '−' : force > 0 ? '+' : ''}${Math.abs(force).toFixed(2)} N`;
+			magnitude.textContent = `Magnitude: ${Math.abs(force).toFixed(2)} N`;
+			calculation.textContent = `F = −(${k.toLocaleString()} N/m)(${dx.toFixed(2)} m)`;
+			direction.textContent = dx === 0
+				? 'At the natural length, the spring force is zero.'
+				: `Spring force points ${dx > 0 ? 'left' : 'right'}, opposite the displacement.`;
+		}
+
+		kInput.addEventListener('input', update);
+		xInput.addEventListener('input', update);
+		slider.addEventListener('input', () => { xInput.value = slider.value; update(); });
+		drawSpring(displayedX);
+		update();
+	</script>
+</body>
+</html>

@@ -1,0 +1,254 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+	<meta charset="UTF-8">
+	<meta name="viewport" content="width=device-width, initial-scale=1.0">
+	<title>Momentum Motion Lab</title>
+	<style>
+		:root {
+			color-scheme: dark;
+			--bg: #0b1120;
+			--panel: #121c30;
+			--line: #25334d;
+			--text: #edf4ff;
+			--muted: #9aabc5;
+			--cyan: #45d9e8;
+			--violet: #9b8cff;
+		}
+		* { box-sizing: border-box; }
+		body {
+			margin: 0;
+			min-height: 100vh;
+			padding: 32px 18px;
+			display: grid;
+			place-items: center;
+			background: radial-gradient(ellipse at 50% 0%, #172443 0, var(--bg) 62%);
+			color: var(--text);
+			font: 16px/1.5 system-ui, -apple-system, Segoe UI, sans-serif;
+		}
+		.app { width: min(940px, 100%); }
+		header { margin-bottom: 22px; }
+		.eyebrow { color: var(--cyan); font-size: .75rem; font-weight: 800; letter-spacing: .16em; text-transform: uppercase; }
+		h1 { margin: 5px 0 4px; font-size: clamp(1.8rem, 5vw, 2.6rem); letter-spacing: -.04em; }
+		header p { margin: 0; color: var(--muted); }
+		.layout { display: grid; grid-template-columns: 280px 1fr; gap: 18px; }
+		.panel { border: 1px solid var(--line); border-radius: 16px; background: rgba(18, 28, 48, .92); box-shadow: 0 18px 50px #0003; }
+		.controls { padding: 22px; }
+		.controls h2 { margin: 0 0 20px; font-size: 1rem; }
+		.field { margin-bottom: 19px; }
+		label { display: flex; justify-content: space-between; gap: 8px; margin-bottom: 8px; font-size: .88rem; font-weight: 650; }
+		label span { color: var(--muted); font-weight: 500; }
+		input[type="number"] { width: 100%; padding: 11px 12px; border: 1px solid #344360; border-radius: 9px; background: #0b1425; color: var(--text); font: inherit; outline: none; }
+		input[type="number"]:focus { border-color: var(--cyan); box-shadow: 0 0 0 3px #45d9e822; }
+		.range-row { display: flex; align-items: center; gap: 10px; margin-top: 9px; color: var(--muted); font-size: .75rem; }
+		input[type="range"] { flex: 1; accent-color: var(--cyan); cursor: pointer; }
+		.actions { display: flex; gap: 9px; margin-top: 23px; }
+		button { flex: 1; border: 0; border-radius: 9px; padding: 11px 12px; background: var(--cyan); color: #07151b; font: inherit; font-size: .9rem; font-weight: 800; cursor: pointer; transition: transform .15s, filter .15s; }
+		button:hover { filter: brightness(1.08); transform: translateY(-1px); }
+		button.secondary { border: 1px solid #344360; background: #1a2740; color: var(--text); }
+		.readout { display: flex; justify-content: space-between; align-items: center; margin-top: 22px; padding: 14px; border-radius: 11px; background: #0b1425; }
+		.readout small { display: block; color: var(--muted); }
+		#momentum { color: var(--cyan); font-size: 1.15rem; font-weight: 800; }
+		.formula { margin: 14px 0 0; color: var(--muted); font-size: .82rem; text-align: center; }
+		.stage { min-width: 0; padding: 20px; }
+		.stage-top { display: flex; justify-content: space-between; align-items: center; gap: 12px; margin-bottom: 14px; }
+		.stage-top h2 { margin: 0; font-size: 1rem; }
+		#status { color: var(--muted); font-size: .8rem; }
+		canvas { display: block; width: 100%; height: 300px; border: 1px solid #263754; border-radius: 12px; background: linear-gradient(180deg, #0d192b, #101c30); }
+		.legend { display: flex; flex-wrap: wrap; gap: 18px; margin-top: 14px; color: var(--muted); font-size: .8rem; }
+		.key { display: inline-flex; align-items: center; gap: 7px; }
+		.dot { width: 9px; height: 9px; border-radius: 50%; background: var(--cyan); }
+		.dot.violet { background: var(--violet); }
+		.note { margin: 16px 2px 0; color: var(--muted); font-size: .78rem; }
+		@media (max-width: 700px) { body { padding: 22px 14px; } .layout { grid-template-columns: 1fr; } canvas { height: 260px; } }
+	</style>
+</head>
+<body>
+	<main class="app">
+		<header>
+			<div class="eyebrow">Interactive physics</div>
+			<h1>Momentum Motion Lab</h1>
+			<p>Adjust an object's mass and velocity, then watch its momentum vector in motion.</p>
+		</header>
+
+		<div class="layout">
+			<section class="panel controls" aria-label="Simulation controls">
+				<h2>Object properties</h2>
+				<div class="field">
+					<label for="mass">Mass <span>kilograms (kg)</span></label>
+					<input id="mass" type="number" min="0.1" max="100" step="0.1" value="5">
+					<div class="range-row"><span>0.1</span><input id="massRange" type="range" min="0.1" max="100" step="0.1" value="5" aria-label="Mass slider"><span>100</span></div>
+				</div>
+				<div class="field">
+					<label for="velocity">Velocity <span>meters/second (m/s)</span></label>
+					<input id="velocity" type="number" min="-20" max="20" step="0.1" value="8">
+					<div class="range-row"><span>−20</span><input id="velocityRange" type="range" min="-20" max="20" step="0.1" value="8" aria-label="Velocity slider"><span>20</span></div>
+				</div>
+				<div class="actions">
+					<button id="playButton" type="button">Pause</button>
+					<button id="resetButton" class="secondary" type="button">Reset</button>
+				</div>
+				<div class="readout"><div><small>Momentum (p = m × v)</small><span id="momentum">40.0 kg·m/s</span></div><span aria-hidden="true">↗</span></div>
+				<p class="formula">Momentum is a vector: its direction follows velocity.</p>
+			</section>
+
+			<section class="panel stage" aria-label="Animated momentum simulation">
+				<div class="stage-top"><h2>Motion view</h2><span id="status" aria-live="polite">Moving right</span></div>
+				<canvas id="scene" aria-label="Animation of a moving object and its momentum vector"></canvas>
+				<div class="legend">
+					<span class="key"><i class="dot"></i> Object motion</span>
+					<span class="key"><i class="dot violet"></i> Momentum vector (p)</span>
+				</div>
+				<p class="note">The animation speed is scaled for display. The momentum arrow length represents the magnitude of p.</p>
+			</section>
+		</div>
+	</main>
+
+	<script>
+		const canvas = document.getElementById('scene');
+		const ctx = canvas.getContext('2d');
+		const massInput = document.getElementById('mass');
+		const velocityInput = document.getElementById('velocity');
+		const massRange = document.getElementById('massRange');
+		const velocityRange = document.getElementById('velocityRange');
+		const momentumOutput = document.getElementById('momentum');
+		const statusOutput = document.getElementById('status');
+		const playButton = document.getElementById('playButton');
+		let position = 0;
+		let running = true;
+		let lastTime = 0;
+		let width = 0;
+		let height = 0;
+
+		function values() {
+			const mass = Math.max(0.1, Math.min(100, Number(massInput.value) || 0.1));
+			const velocity = Math.max(-20, Math.min(20, Number(velocityInput.value) || 0));
+			return { mass, velocity, momentum: mass * velocity };
+		}
+
+		function updateReadout() {
+			const { mass, velocity, momentum } = values();
+			massInput.value = mass;
+			velocityInput.value = velocity;
+			massRange.value = mass;
+			velocityRange.value = velocity;
+			momentumOutput.textContent = `${momentum.toFixed(1)} kg·m/s`;
+			statusOutput.textContent = velocity > 0 ? 'Moving right' : velocity < 0 ? 'Moving left' : 'At rest';
+		}
+
+		function resizeCanvas() {
+			const rect = canvas.getBoundingClientRect();
+			const ratio = window.devicePixelRatio || 1;
+			width = rect.width;
+			height = rect.height;
+			canvas.width = Math.round(width * ratio);
+			canvas.height = Math.round(height * ratio);
+			ctx.setTransform(ratio, 0, 0, ratio, 0, 0);
+			draw();
+		}
+
+		function draw() {
+			if (!width || !height) return;
+			const { mass, velocity, momentum } = values();
+			ctx.clearRect(0, 0, width, height);
+
+			// Subtle ground grid and track.
+			ctx.strokeStyle = '#1b2b45';
+			ctx.lineWidth = 1;
+			for (let x = 20; x < width; x += 40) {
+				ctx.beginPath(); ctx.moveTo(x, 20); ctx.lineTo(x, height - 24); ctx.stroke();
+			}
+			const groundY = height * 0.68;
+			ctx.strokeStyle = '#52617a';
+			ctx.lineWidth = 2;
+			ctx.beginPath(); ctx.moveTo(20, groundY + 22); ctx.lineTo(width - 20, groundY + 22); ctx.stroke();
+
+			const pad = 48;
+			const travel = Math.max(1, width - pad * 2 - 60);
+			const x = pad + ((position % travel) + travel) % travel;
+			const boxWidth = 54 + Math.min(24, Math.sqrt(mass) * 2.4);
+			const boxHeight = 42 + Math.min(19, Math.sqrt(mass) * 1.9);
+			const boxX = Math.max(18, Math.min(width - boxWidth - 18, x));
+			const boxY = groundY - boxHeight;
+
+			// Motion trail points in the direction of travel.
+			if (velocity !== 0) {
+				const sign = Math.sign(velocity);
+				const trailEnd = boxX - sign * 12;
+				const trailStart = trailEnd - sign * Math.min(60, Math.abs(velocity) * 3);
+				const gradient = ctx.createLinearGradient(trailStart, 0, trailEnd, 0);
+				gradient.addColorStop(0, '#45d9e800');
+				gradient.addColorStop(1, '#45d9e899');
+				ctx.strokeStyle = gradient;
+				ctx.lineWidth = 4;
+				ctx.beginPath(); ctx.moveTo(trailStart, groundY - boxHeight / 2); ctx.lineTo(trailEnd, groundY - boxHeight / 2); ctx.stroke();
+			}
+
+			ctx.fillStyle = '#45d9e8';
+			ctx.beginPath();
+			ctx.roundRect(boxX, boxY, boxWidth, boxHeight, 9);
+			ctx.fill();
+			ctx.fillStyle = '#082027';
+			ctx.font = '700 13px system-ui, sans-serif';
+			ctx.textAlign = 'center';
+			ctx.textBaseline = 'middle';
+			ctx.fillText(`${mass.toFixed(1)} kg`, boxX + boxWidth / 2, boxY + boxHeight / 2);
+
+			// Momentum vector: direction is the sign of p; magnitude is scaled to fit.
+			if (momentum !== 0) {
+				const direction = Math.sign(momentum);
+				const arrowLength = 30 + Math.min(width * 0.34, Math.abs(momentum) * 1.7);
+				const startX = boxX + boxWidth / 2;
+				const arrowY = boxY - 28;
+				const endX = Math.max(12, Math.min(width - 12, startX + direction * arrowLength));
+				ctx.strokeStyle = '#9b8cff';
+				ctx.fillStyle = '#9b8cff';
+				ctx.lineWidth = 3;
+				ctx.beginPath(); ctx.moveTo(startX, arrowY); ctx.lineTo(endX, arrowY); ctx.stroke();
+				ctx.beginPath();
+				ctx.moveTo(endX, arrowY);
+				ctx.lineTo(endX - direction * 10, arrowY - 6);
+				ctx.lineTo(endX - direction * 10, arrowY + 6);
+				ctx.closePath(); ctx.fill();
+				ctx.font = '700 13px system-ui, sans-serif';
+				ctx.textAlign = 'center';
+				ctx.fillText(`p = ${momentum.toFixed(1)} kg·m/s`, (startX + endX) / 2, arrowY - 12);
+			} else {
+				ctx.fillStyle = '#9b8cff';
+				ctx.font = '600 13px system-ui, sans-serif';
+				ctx.textAlign = 'center';
+				ctx.fillText('p = 0 kg·m/s', boxX + boxWidth / 2, boxY - 22);
+			}
+		}
+
+		function animate(time) {
+			const delta = lastTime ? Math.min((time - lastTime) / 1000, 0.05) : 0;
+			lastTime = time;
+			if (running) position += values().velocity * 42 * delta;
+			draw();
+			requestAnimationFrame(animate);
+		}
+
+		massInput.addEventListener('input', updateReadout);
+		velocityInput.addEventListener('input', updateReadout);
+		massRange.addEventListener('input', () => { massInput.value = massRange.value; updateReadout(); });
+		velocityRange.addEventListener('input', () => { velocityInput.value = velocityRange.value; updateReadout(); });
+		playButton.addEventListener('click', () => {
+			running = !running;
+			playButton.textContent = running ? 'Pause' : 'Play';
+		});
+		document.getElementById('resetButton').addEventListener('click', () => {
+			massInput.value = 5;
+			velocityInput.value = 8;
+			position = 0;
+			running = true;
+			playButton.textContent = 'Pause';
+			updateReadout();
+		});
+		window.addEventListener('resize', resizeCanvas);
+		updateReadout();
+		resizeCanvas();
+		requestAnimationFrame(animate);
+	</script>
+</body>
+</html>

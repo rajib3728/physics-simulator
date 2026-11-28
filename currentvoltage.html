@@ -1,0 +1,149 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+	<meta charset="UTF-8">
+	<meta name="viewport" content="width=device-width, initial-scale=1.0">
+	<title>Current &amp; Voltage Simulator</title>
+	<style>
+		:root{color-scheme:dark;--bg:#0b1220;--panel:#121d30;--muted:#9aabc2;--text:#f4f7fb;--cyan:#4de2d0;--blue:#70a7ff;--line:#263650}
+		*{box-sizing:border-box}
+		body{margin:0;min-height:100vh;background:radial-gradient(ellipse at 50% -20%,#1b3150 0,transparent 58%),var(--bg);color:var(--text);font:16px/1.5 system-ui,-apple-system,Segoe UI,sans-serif;display:grid;place-items:center;padding:28px}
+		main{width:min(980px,100%)}
+		header{text-align:center;margin-bottom:24px}
+		h1{font-size:clamp(1.8rem,4vw,2.7rem);line-height:1.15;margin:0 0 9px;letter-spacing:-.04em}
+		header p{color:var(--muted);margin:0}
+		.layout{display:grid;grid-template-columns: minmax(0,1.35fr) minmax(270px,.8fr);gap:18px}
+		.card{background:linear-gradient(145deg,rgba(20,32,52,.96),rgba(15,24,40,.96));border:1px solid var(--line);border-radius:18px;box-shadow:0 18px 55px #0003;padding:22px}
+		.card h2{font-size:1rem;margin:0 0 15px;color:#dbe7f7}
+		.diagram{width:100%;height:auto;display:block;background:#0d1728;border:1px solid #20314b;border-radius:13px}
+		.legend{display:flex;justify-content:center;gap:20px;flex-wrap:wrap;color:var(--muted);font-size:.84rem;margin-top:12px}
+		.legend span{display:inline-flex;align-items:center;gap:7px}.key{width:9px;height:9px;border-radius:50%;background:var(--cyan);box-shadow:0 0 10px var(--cyan)}
+		.controls{display:grid;gap:17px}
+		label{display:block;color:#dbe7f7;font-size:.92rem;font-weight:600;margin-bottom:7px}
+		.input-wrap{position:relative}
+		input{width:100%;height:48px;border-radius:10px;border:1px solid #344763;background:#0b1423;color:var(--text);font:inherit;padding:0 52px 0 13px;outline:none;transition:border-color .15s,box-shadow .15s}
+		input:focus{border-color:var(--blue);box-shadow:0 0 0 3px #70a7ff22}
+		.unit{position:absolute;right:13px;top:50%;transform:translateY(-50%);color:var(--muted);font-size:.9rem;pointer-events:none}
+		.hint{color:var(--muted);font-size:.79rem;margin:5px 0 0}
+		.result{margin-top:22px;padding:17px;border-radius:13px;background:linear-gradient(120deg,#102d3a,#13253a);border:1px solid #24515a}
+		.result-title{font-size:.83rem;color:#b6c8d8}.reading{display:flex;align-items:baseline;gap:8px;margin-top:3px}.reading output{font-size:clamp(2rem,4vw,2.7rem);font-weight:750;letter-spacing:-.04em;color:var(--cyan);font-variant-numeric:tabular-nums}.reading span{color:#c6d6e5}
+		.formula{margin:12px 0 0;padding-top:11px;border-top:1px solid #ffffff18;color:#b6c8d8;font-size:.86rem}.formula strong{color:var(--text)}
+		.direction{margin:13px 0 0;color:var(--muted);font-size:.84rem;min-height:1.3em}
+		.note{color:var(--muted);font-size:.8rem;margin:14px 2px 0}
+		@media(max-width:700px){body{padding:20px 14px}.layout{grid-template-columns:1fr}.card{padding:18px}}
+		@media(prefers-reduced-motion:reduce){*{scroll-behavior:auto}}
+	</style>
+</head>
+<body>
+	<main>
+		<header>
+			<h1>Current &amp; Voltage Simulator</h1>
+			<p>Change the voltage or resistance and watch the current respond.</p>
+		</header>
+		<div class="layout">
+			<section class="card" aria-labelledby="circuit-heading">
+				<h2 id="circuit-heading">Circuit animation</h2>
+				<svg class="diagram" viewBox="0 0 800 360" role="img" aria-label="Animated circuit with a battery, resistor, and moving current particles">
+					<defs>
+						<filter id="glow"><feGaussianBlur stdDeviation="3" result="blur"/><feMerge><feMergeNode in="blur"/><feMergeNode in="SourceGraphic"/></feMerge></filter>
+					</defs>
+					<path d="M140 95H320 M480 95H680V265H140V210 M140 175V95" fill="none" stroke="#58718f" stroke-width="5" stroke-linecap="round" stroke-linejoin="round"/>
+					<path d="M320 95l10-17 15 34 15-34 15 34 15-34 15 34 15-34 15 17" fill="none" stroke="#70a7ff" stroke-width="5" stroke-linejoin="round"/>
+					<text x="400" y="55" text-anchor="middle" fill="#b8c9df" font-size="17">Resistor</text>
+					<line x1="119" y1="179" x2="161" y2="179" stroke="#f6c76b" stroke-width="5" stroke-linecap="round"/>
+					<line x1="128" y1="205" x2="152" y2="205" stroke="#f6c76b" stroke-width="3" stroke-linecap="round"/>
+					<text x="170" y="184" fill="#f6c76b" font-size="16">+</text>
+					<text x="160" y="211" fill="#f6c76b" font-size="16">−</text>
+					<text x="70" y="196" fill="#b8c9df" font-size="16">Battery</text>
+					<text x="400" y="310" text-anchor="middle" fill="#91a5bd" font-size="14">Conventional current direction</text>
+					<path id="motionPath" d="M140 95H320L400 95H480H680V265H140V95" fill="none" stroke="transparent"/>
+					<g id="particles" filter="url(#glow)"></g>
+				</svg>
+				<div class="legend"><span><i class="key"></i>Moving charge</span><span>Particle speed reflects current</span></div>
+			</section>
+			<section class="card" aria-labelledby="controls-heading">
+				<h2 id="controls-heading">Set circuit values</h2>
+				<div class="controls">
+					<div>
+						<label for="voltage">Voltage</label>
+						<div class="input-wrap"><input id="voltage" type="number" value="9" min="-1000" max="1000" step="0.1" inputmode="decimal"><span class="unit">V</span></div>
+						<p class="hint">Negative voltage reverses the current direction.</p>
+					</div>
+					<div>
+						<label for="resistance">Resistance</label>
+						<div class="input-wrap"><input id="resistance" type="number" value="10" min="0.01" max="1000000" step="0.1" inputmode="decimal"><span class="unit">Ω</span></div>
+						<p class="hint">Resistance must be greater than zero.</p>
+					</div>
+				</div>
+				<div class="result" aria-live="polite">
+					<div class="result-title">Calculated current</div>
+					<div class="reading"><output id="current">0.90</output><span>A</span></div>
+					<p class="formula"><strong>Ohm’s law</strong> &nbsp; I = V ÷ R</p>
+					<p class="direction" id="direction">Current flows clockwise.</p>
+				</div>
+				<p class="note">The animation is illustrative; particle motion is not to scale.</p>
+			</section>
+		</div>
+	</main>
+	<script>
+		const voltageInput = document.getElementById('voltage');
+		const resistanceInput = document.getElementById('resistance');
+		const currentOutput = document.getElementById('current');
+		const directionOutput = document.getElementById('direction');
+		const path = document.getElementById('motionPath');
+		const group = document.getElementById('particles');
+		const length = path.getTotalLength();
+		const count = 18;
+		const particles = [];
+		let current = 0;
+		let lastTime = 0;
+
+		for (let i = 0; i < count; i++) {
+			const dot = document.createElementNS('http://www.w3.org/2000/svg', 'circle');
+			dot.setAttribute('r', i % 3 === 0 ? '5' : '3.5');
+			dot.setAttribute('fill', '#4de2d0');
+			dot.setAttribute('opacity', i % 3 === 0 ? '1' : '.75');
+			group.appendChild(dot);
+			particles.push(dot);
+		}
+
+		function update() {
+			const voltage = Number(voltageInput.value);
+			const resistance = Number(resistanceInput.value);
+			if (!Number.isFinite(voltage) || !Number.isFinite(resistance) || resistance <= 0) {
+				currentOutput.textContent = '—';
+				directionOutput.textContent = 'Enter a valid voltage and positive resistance.';
+				current = 0;
+				return;
+			}
+			current = voltage / resistance;
+			currentOutput.textContent = Math.abs(current) < 0.01 && current !== 0
+				? current.toExponential(2)
+				: current.toFixed(2);
+			directionOutput.textContent = current === 0
+				? 'No current flows when voltage is zero.'
+				: `Current flows ${current > 0 ? 'clockwise' : 'counterclockwise'}.`;
+		}
+
+		function animate(time) {
+			const delta = lastTime ? Math.min((time - lastTime) / 1000, 0.05) : 0;
+			lastTime = time;
+			const speed = Math.min(Math.abs(current) * 34, 240);
+			particles.forEach((dot, i) => {
+				let distance = (i / count * length + (current < 0 ? -1 : 1) * time / 1000 * speed) % length;
+				if (distance < 0) distance += length;
+				const point = path.getPointAtLength(distance);
+				dot.setAttribute('cx', point.x);
+				dot.setAttribute('cy', point.y);
+				dot.setAttribute('visibility', current === 0 ? 'hidden' : 'visible');
+			});
+			requestAnimationFrame(animate);
+		}
+
+		voltageInput.addEventListener('input', update);
+		resistanceInput.addEventListener('input', update);
+		update();
+		requestAnimationFrame(animate);
+	</script>
+</body>
+</html>

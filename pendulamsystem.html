@@ -1,0 +1,198 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Pendulum Time Period Simulator</title>
+  <style>
+    :root {
+      --panel: #111827;
+      --accent: #38bdf8;
+      --text: #f8fafc;
+    }
+
+    * { box-sizing: border-box; }
+
+    body {
+      margin: 0;
+      min-height: 100vh;
+      font-family: Arial, sans-serif;
+      color: var(--text);
+      background: linear-gradient(135deg, #0f172a, #1e293b);
+      display: grid;
+      place-items: center;
+    }
+
+    .app {
+      width: min(900px, 94vw);
+      display: grid;
+      grid-template-columns: 260px 1fr;
+      gap: 20px;
+      background: var(--panel);
+      border-radius: 16px;
+      padding: 20px;
+      box-shadow: 0 20px 50px rgba(0, 0, 0, 0.35);
+    }
+
+    .controls { padding: 10px; }
+
+    h1 { font-size: 24px; margin: 0 0 24px; }
+
+    label { display: block; margin-bottom: 8px; color: #cbd5e1; }
+
+    input {
+      width: 100%;
+      padding: 10px;
+      border: 1px solid #475569;
+      border-radius: 8px;
+      background: #0f172a;
+      color: white;
+      font-size: 16px;
+    }
+
+    button {
+      width: 100%;
+      margin-top: 12px;
+      padding: 11px;
+      border: 0;
+      border-radius: 8px;
+      background: var(--accent);
+      color: #082f49;
+      font-weight: bold;
+      cursor: pointer;
+    }
+
+    button:hover { background: #7dd3fc; }
+
+    .result {
+      margin-top: 24px;
+      padding: 16px;
+      border-radius: 10px;
+      background: #1e293b;
+      text-align: center;
+    }
+
+    .result span {
+      display: block;
+      margin-top: 6px;
+      color: #7dd3fc;
+      font-size: 28px;
+      font-weight: bold;
+    }
+
+    canvas {
+      width: 100%;
+      height: 420px;
+      display: block;
+      border-radius: 12px;
+      background: #020617;
+    }
+
+    @media (max-width: 700px) {
+      .app { grid-template-columns: 1fr; }
+      canvas { height: 340px; }
+    }
+  </style>
+</head>
+<body>
+  <main class="app">
+    <section class="controls">
+      <h1>Pendulum Simulator</h1>
+      <label for="length">Length (metres)</label>
+      <input id="length" type="number" min="0.1" max="5" step="0.1" value="1" />
+      <button id="update" type="button">Update Pendulum</button>
+
+      <div class="result">
+        Time period
+        <span id="period">2.01 s</span>
+      </div>
+    </section>
+
+    <canvas id="canvas" aria-label="Animated pendulum simulation"></canvas>
+  </main>
+
+  <script>
+    const canvas = document.getElementById("canvas");
+    const ctx = canvas.getContext("2d");
+    const lengthInput = document.getElementById("length");
+    const periodOutput = document.getElementById("period");
+
+    let length = 1;
+    let period = 2 * Math.PI * Math.sqrt(length / 9.81);
+
+    function resizeCanvas() {
+      const rect = canvas.getBoundingClientRect();
+      const dpr = window.devicePixelRatio || 1;
+      canvas.width = rect.width * dpr;
+      canvas.height = rect.height * dpr;
+      ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
+    }
+
+    function updateSimulation() {
+      length = Number(lengthInput.value);
+
+      if (!Number.isFinite(length) || length < 0.1) {
+        length = 0.1;
+        lengthInput.value = "0.1";
+      }
+
+      if (length > 5) {
+        length = 5;
+        lengthInput.value = "5";
+      }
+
+      period = 2 * Math.PI * Math.sqrt(length / 9.81);
+      periodOutput.textContent = period.toFixed(2) + " s";
+    }
+
+    function draw(time) {
+      const width = canvas.getBoundingClientRect().width;
+      const height = canvas.getBoundingClientRect().height;
+      ctx.clearRect(0, 0, width, height);
+
+      const pivotX = width / 2;
+      const pivotY = 55;
+      const visualLength = 90 + (length / 5) * (height - 180);
+      const amplitude = 0.55;
+      const angularFrequency = (2 * Math.PI) / period;
+      const angle = amplitude * Math.cos(angularFrequency * time * 0.001);
+
+      const bobX = pivotX + visualLength * Math.sin(angle);
+      const bobY = pivotY + visualLength * Math.cos(angle);
+
+      ctx.fillStyle = "#94a3b8";
+      ctx.fillRect(pivotX - 48, pivotY - 18, 96, 12);
+      ctx.beginPath();
+      ctx.arc(pivotX, pivotY, 7, 0, Math.PI * 2);
+      ctx.fillStyle = "#38bdf8";
+      ctx.fill();
+
+      ctx.beginPath();
+      ctx.moveTo(pivotX, pivotY);
+      ctx.lineTo(bobX, bobY);
+      ctx.strokeStyle = "#e2e8f0";
+      ctx.lineWidth = 3;
+      ctx.stroke();
+
+      const bobRadius = 24;
+      ctx.beginPath();
+      ctx.arc(bobX, bobY, bobRadius, 0, Math.PI * 2);
+      ctx.fillStyle = "#38bdf8";
+      ctx.shadowColor = "#38bdf8";
+      ctx.shadowBlur = 18;
+      ctx.fill();
+      ctx.shadowBlur = 0;
+
+      requestAnimationFrame(draw);
+    }
+
+    document.getElementById("update").addEventListener("click", updateSimulation);
+    lengthInput.addEventListener("input", updateSimulation);
+    window.addEventListener("resize", resizeCanvas);
+
+    resizeCanvas();
+    updateSimulation();
+    requestAnimationFrame(draw);
+  </script>
+</body>
+</html>

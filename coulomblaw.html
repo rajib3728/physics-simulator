@@ -1,0 +1,392 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Coulomb's Law Simulation</title>
+  <style>
+    :root {
+      --bg: #f4f7ff;
+      --panel: #ffffff;
+      --ink: #172033;
+      --muted: #69738a;
+      --blue: #276ef1;
+      --red: #ef4444;
+      --line: #dde4f0;
+    }
+
+    * { box-sizing: border-box; }
+
+    body {
+      margin: 0;
+      min-height: 100vh;
+      font-family: Inter, Arial, sans-serif;
+      color: var(--ink);
+      background: radial-gradient(circle at top, #eef4ff 0, var(--bg) 55%, #edf1f8 100%);
+    }
+
+    .app {
+      width: min(1050px, 94vw);
+      margin: 24px auto;
+    }
+
+    h1 {
+      text-align: center;
+      margin: 0 0 18px;
+      font-size: clamp(24px, 4vw, 38px);
+    }
+
+    .formula {
+      text-align: center;
+      margin: -8px 0 18px;
+      color: var(--muted);
+      font-size: 17px;
+    }
+
+    .layout {
+      display: grid;
+      grid-template-columns: minmax(0, 1fr) 280px;
+      gap: 18px;
+    }
+
+    .card {
+      background: var(--panel);
+      border: 1px solid rgba(39, 110, 241, 0.09);
+      border-radius: 16px;
+      box-shadow: 0 10px 30px rgba(38, 52, 85, 0.09);
+    }
+
+    #stage {
+      position: relative;
+      height: 480px;
+      overflow: hidden;
+      cursor: default;
+      background:
+        linear-gradient(rgba(91, 126, 181, 0.08) 1px, transparent 1px),
+        linear-gradient(90deg, rgba(91, 126, 181, 0.08) 1px, transparent 1px);
+      background-size: 25px 25px;
+    }
+
+    #stage canvas { width: 100%; height: 100%; display: block; }
+
+    .controls {
+      padding: 20px;
+    }
+
+    .control { margin-bottom: 20px; }
+
+    .control-head {
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      margin-bottom: 8px;
+      font-weight: 700;
+    }
+
+    .value {
+      min-width: 78px;
+      text-align: right;
+      color: var(--blue);
+    }
+
+    input[type="range"] {
+      width: 100%;
+      accent-color: var(--blue);
+      cursor: pointer;
+    }
+
+    .charge-colors { display: flex; gap: 8px; }
+
+    .charge-colors button {
+      flex: 1;
+      border: 1px solid var(--line);
+      border-radius: 8px;
+      background: white;
+      padding: 8px 4px;
+      cursor: pointer;
+      font-weight: 700;
+    }
+
+    .charge-colors button.active {
+      color: white;
+      background: var(--blue);
+      border-color: var(--blue);
+    }
+
+    .result {
+      border-top: 1px solid var(--line);
+      padding-top: 16px;
+      margin-top: 5px;
+    }
+
+    .result-label {
+      color: var(--muted);
+      font-size: 13px;
+      text-transform: uppercase;
+      letter-spacing: 0.08em;
+    }
+
+    #forceValue {
+      display: block;
+      margin: 5px 0 3px;
+      font-size: 25px;
+      font-weight: 800;
+      color: var(--red);
+    }
+
+    #interaction {
+      color: var(--muted);
+      font-size: 14px;
+    }
+
+    button.reset {
+      width: 100%;
+      margin-top: 16px;
+      border: 0;
+      border-radius: 9px;
+      padding: 11px;
+      color: white;
+      background: #172033;
+      font-weight: 700;
+      cursor: pointer;
+    }
+
+    @media (max-width: 760px) {
+      .layout { grid-template-columns: 1fr; }
+      #stage { height: 390px; }
+    }
+  </style>
+</head>
+<body>
+  <main class="app">
+    <h1>Coulomb's Law</h1>
+    <p class="formula">F = k · |q₁q₂| / r²</p>
+
+    <section class="layout">
+      <div class="card" id="stage">
+        <canvas id="canvas"></canvas>
+      </div>
+
+      <aside class="card controls">
+        <div class="control">
+          <div class="control-head">
+            <label for="q1">Charge 1</label>
+            <span class="value" id="q1Value">+4 μC</span>
+          </div>
+          <input id="q1" type="range" min="-8" max="8" value="4" step="1" />
+        </div>
+
+        <div class="control">
+          <div class="control-head">
+            <label for="q2">Charge 2</label>
+            <span class="value" id="q2Value">+4 μC</span>
+          </div>
+          <input id="q2" type="range" min="-8" max="8" value="4" step="1" />
+        </div>
+
+        <div class="control">
+          <div class="control-head"><span>Move charges</span></div>
+          <small style="color:var(--muted)">Drag either charge to change distance</small>
+        </div>
+
+        <div class="result">
+          <div class="result-label">Electric force</div>
+          <span id="forceValue">14.39 N</span>
+          <div id="interaction">Repulsion — charges push apart</div>
+        </div>
+        <button class="reset" id="reset">Reset Simulation</button>
+      </aside>
+    </section>
+  </main>
+
+  <script>
+    const canvas = document.getElementById('canvas');
+    const ctx = canvas.getContext('2d');
+    const stage = document.getElementById('stage');
+    const q1Input = document.getElementById('q1');
+    const q2Input = document.getElementById('q2');
+    const q1Value = document.getElementById('q1Value');
+    const q2Value = document.getElementById('q2Value');
+    const forceValue = document.getElementById('forceValue');
+    const interaction = document.getElementById('interaction');
+
+    const k = 8.9875517923e9;
+    let charge1 = { x: 220, y: 240, r: 38 };
+    let charge2 = { x: 520, y: 240, r: 38 };
+    let dragging = null;
+
+    function resize() {
+      const rect = stage.getBoundingClientRect();
+      const dpr = window.devicePixelRatio || 1;
+      canvas.width = rect.width * dpr;
+      canvas.height = rect.height * dpr;
+      ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
+      charge1.x = Math.min(charge1.x, rect.width - charge1.r);
+      charge2.x = Math.min(charge2.x, rect.width - charge2.r);
+      draw();
+    }
+
+    function signedCharge(value) {
+      if (value > 0) return '+' + value + ' μC';
+      if (value < 0) return value + ' μC';
+      return '0 μC';
+    }
+
+    function chargeColor(value) {
+      if (value > 0) return '#ef4444';
+      if (value < 0) return '#276ef1';
+      return '#9aa3b2';
+    }
+
+    function getPoint(e) {
+      const rect = canvas.getBoundingClientRect();
+      return { x: e.clientX - rect.left, y: e.clientY - rect.top };
+    }
+
+    function drawArrow(fromX, fromY, toX, toY, color) {
+      const angle = Math.atan2(toY - fromY, toX - fromX);
+      ctx.save();
+      ctx.strokeStyle = color;
+      ctx.fillStyle = color;
+      ctx.lineWidth = 5;
+      ctx.beginPath();
+      ctx.moveTo(fromX, fromY);
+      ctx.lineTo(toX, toY);
+      ctx.stroke();
+      ctx.beginPath();
+      ctx.moveTo(toX, toY);
+      ctx.lineTo(toX - 12 * Math.cos(angle - Math.PI / 6), toY - 12 * Math.sin(angle - Math.PI / 6));
+      ctx.lineTo(toX - 12 * Math.cos(angle + Math.PI / 6), toY - 12 * Math.sin(angle + Math.PI / 6));
+      ctx.closePath();
+      ctx.fill();
+      ctx.restore();
+    }
+
+    function drawCharge(charge, value) {
+      ctx.save();
+      ctx.shadowColor = 'rgba(20, 35, 70, 0.22)';
+      ctx.shadowBlur = 12;
+      ctx.shadowOffsetY = 5;
+      ctx.beginPath();
+      ctx.arc(charge.x, charge.y, charge.r, 0, Math.PI * 2);
+      ctx.fillStyle = chargeColor(value);
+      ctx.fill();
+      ctx.shadowColor = 'transparent';
+      ctx.strokeStyle = 'rgba(255,255,255,0.75)';
+      ctx.lineWidth = 3;
+      ctx.stroke();
+
+      ctx.fillStyle = 'white';
+      ctx.font = '800 28px Arial';
+      ctx.textAlign = 'center';
+      ctx.textBaseline = 'middle';
+      ctx.fillText(value === 0 ? '0' : (value > 0 ? '+' : '−'), charge.x, charge.y + 1);
+      ctx.restore();
+    }
+
+    function draw() {
+      const rect = canvas.getBoundingClientRect();
+      ctx.clearRect(0, 0, rect.width, rect.height);
+
+      const q1 = Number(q1Input.value);
+      const q2 = Number(q2Input.value);
+      const dx = charge2.x - charge1.x;
+      const dy = charge2.y - charge1.y;
+      const distancePx = Math.hypot(dx, dy);
+      const distanceMeters = Math.max(distancePx, 50) / 100;
+      const force = k * Math.abs(q1 * 1e-6 * q2 * 1e-6) / (distanceMeters * distanceMeters);
+
+      q1Value.textContent = signedCharge(q1);
+      q2Value.textContent = signedCharge(q2);
+      forceValue.textContent = force.toFixed(2) + ' N';
+
+      if (q1 === 0 || q2 === 0) {
+        interaction.textContent = 'No force — a zero charge';
+      } else if (q1 * q2 > 0) {
+        interaction.textContent = 'Repulsion — charges push apart';
+      } else {
+        interaction.textContent = 'Attraction — charges pull together';
+      }
+
+      ctx.save();
+      ctx.setLineDash([7, 7]);
+      ctx.strokeStyle = '#8792a8';
+      ctx.lineWidth = 2;
+      ctx.beginPath();
+      ctx.moveTo(charge1.x, charge1.y);
+      ctx.lineTo(charge2.x, charge2.y);
+      ctx.stroke();
+      ctx.restore();
+
+      const mx = (charge1.x + charge2.x) / 2;
+      const my = (charge1.y + charge2.y) / 2;
+      ctx.fillStyle = '#536079';
+      ctx.font = '700 14px Arial';
+      ctx.textAlign = 'center';
+      ctx.fillText((distanceMeters).toFixed(2) + ' m', mx, my - 12);
+
+      if (q1 !== 0 && q2 !== 0) {
+        const angle = Math.atan2(dy, dx);
+        const arrowLength = 80;
+        const attractive = q1 * q2 < 0;
+
+        const dir1 = attractive ? 1 : -1;
+        const dir2 = attractive ? -1 : 1;
+        drawArrow(charge1.x - charge1.r * Math.cos(angle), charge1.y - charge1.r * Math.sin(angle),
+          charge1.x - charge1.r * Math.cos(angle) + dir1 * arrowLength * Math.cos(angle),
+          charge1.y - charge1.r * Math.sin(angle) + dir1 * arrowLength * Math.sin(angle), '#7a879e');
+        drawArrow(charge2.x + charge2.r * Math.cos(angle), charge2.y + charge2.r * Math.sin(angle),
+          charge2.x + charge2.r * Math.cos(angle) + dir2 * arrowLength * Math.cos(angle),
+          charge2.y + charge2.r * Math.sin(angle) + dir2 * arrowLength * Math.sin(angle), '#7a879e');
+      }
+
+      drawCharge(charge1, q1);
+      drawCharge(charge2, q2);
+    }
+
+    function pointerDown(e) {
+      const p = getPoint(e);
+      const d1 = Math.hypot(p.x - charge1.x, p.y - charge1.y);
+      const d2 = Math.hypot(p.x - charge2.x, p.y - charge2.y);
+      if (d1 < charge1.r + 10) dragging = charge1;
+      else if (d2 < charge2.r + 10) dragging = charge2;
+      if (dragging) canvas.setPointerCapture(e.pointerId);
+    }
+
+    function pointerMove(e) {
+      if (!dragging) return;
+      const p = getPoint(e);
+      const rect = canvas.getBoundingClientRect();
+      dragging.x = Math.max(dragging.r, Math.min(rect.width - dragging.r, p.x));
+      dragging.y = Math.max(dragging.r, Math.min(rect.height - dragging.r, p.y));
+      draw();
+    }
+
+    function pointerUp(e) {
+      dragging = null;
+      if (canvas.hasPointerCapture(e.pointerId)) canvas.releasePointerCapture(e.pointerId);
+    }
+
+    q1Input.addEventListener('input', draw);
+    q2Input.addEventListener('input', draw);
+    canvas.addEventListener('pointerdown', pointerDown);
+    canvas.addEventListener('pointermove', pointerMove);
+    canvas.addEventListener('pointerup', pointerUp);
+    canvas.addEventListener('pointercancel', pointerUp);
+
+    document.getElementById('reset').addEventListener('click', () => {
+      q1Input.value = 4;
+      q2Input.value = 4;
+      const rect = canvas.getBoundingClientRect();
+      charge1.x = rect.width * 0.30;
+      charge1.y = rect.height * 0.50;
+      charge2.x = rect.width * 0.70;
+      charge2.y = rect.height * 0.50;
+      draw();
+    });
+
+    window.addEventListener('resize', resize);
+    requestAnimationFrame(resize);
+  </script>
+</body>
+</html>

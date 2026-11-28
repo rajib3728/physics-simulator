@@ -1,0 +1,116 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+	<meta charset="UTF-8">
+	<meta name="viewport" content="width=device-width, initial-scale=1.0">
+	<title>Lift Rope Tension Simulator</title>
+	<style>
+		:root { color-scheme: dark; --bg:#101722; --panel:#192433; --muted:#9aabc0; --text:#edf4fc; --accent:#62d6c5; --line:#2b3a4d; }
+		* { box-sizing:border-box; }
+		body { margin:0; min-height:100vh; padding:32px 18px; font-family:system-ui,-apple-system,Segoe UI,sans-serif; color:var(--text); background:radial-gradient(ellipse at top,#1a2c3c,var(--bg) 62%); }
+		main { width:min(980px,100%); margin:auto; }
+		header { margin-bottom:24px; }
+		h1 { margin:0 0 7px; font-size:clamp(1.7rem,4vw,2.4rem); letter-spacing:-.04em; }
+		header p,.hint { margin:0; color:var(--muted); line-height:1.55; }
+		.layout { display:grid; grid-template-columns: minmax(0,1.15fr) minmax(280px,.85fr); gap:18px; }
+		.card { padding:22px; background:color-mix(in srgb,var(--panel) 94%,transparent); border:1px solid var(--line); border-radius:18px; box-shadow:0 18px 48px #0002; }
+		h2 { margin:0 0 18px; font-size:1.05rem; }
+		label { display:flex; justify-content:space-between; gap:12px; margin:17px 0 8px; font-weight:650; }
+		label span { color:var(--muted); font-weight:450; }
+		input[type=number],select { width:100%; min-height:44px; padding:10px 12px; border:1px solid var(--line); border-radius:10px; outline:none; color:var(--text); background:#111b27; font:inherit; }
+		input:focus,select:focus { border-color:var(--accent); box-shadow:0 0 0 3px #62d6c522; }
+		.input-row { display:grid; grid-template-columns:1fr 105px; gap:10px; }
+		.results { display:grid; gap:10px; margin-top:22px; }
+		.result { padding:14px; border-radius:12px; background:#111b27; border:1px solid var(--line); }
+		.result small { display:block; color:var(--muted); margin-bottom:4px; }
+		.result strong { font-size:1.3rem; font-variant-numeric:tabular-nums; }
+		.result.primary { border-color:#62d6c555; background:#62d6c511; }
+		.result.primary strong { color:var(--accent); font-size:1.65rem; }
+		.visual { display:grid; place-items:center; min-height:300px; margin:0 0 14px; background:linear-gradient(#152334,#111b27); border:1px solid var(--line); border-radius:14px; overflow:hidden; }
+		.shaft { position:relative; width:132px; height:245px; border:5px solid #53677d; border-bottom:0; background:repeating-linear-gradient(0deg,transparent 0 39px,#ffffff0b 40px); }
+		.rope { position:absolute; top:0; left:50%; width:4px; height:64px; transform:translateX(-50%); background:var(--accent); }
+		.cabin { position:absolute; left:50%; bottom:0; width:86px; height:76px; transform:translateX(-50%); display:grid; place-items:center; border:3px solid #8da3b8; border-bottom-width:5px; border-radius:7px 7px 2px 2px; color:#dce8f4; background:#30465d; font-size:.8rem; font-weight:700; transition:transform .35s ease; }
+		.arrow { position:absolute; right:-38px; top:50%; color:var(--accent); font-size:1.6rem; transform:translateY(-50%); }
+		.equation { margin:16px 0 0; padding:12px; text-align:center; border-radius:10px; background:#111b27; color:#dce8f4; font-family:ui-monospace,SFMono-Regular,Consolas,monospace; }
+		.hint { margin-top:13px; font-size:.88rem; }
+		@media(max-width:720px) { .layout{grid-template-columns:1fr;} .visual{min-height:270px;} }
+	</style>
+</head>
+<body>
+	<main>
+		<header>
+			<h1>Lift Rope Tension Simulator</h1>
+			<p>Explore how a lift’s acceleration changes the tension in its supporting rope.</p>
+		</header>
+		<div class="layout">
+			<section class="card" aria-labelledby="controls-title">
+				<h2 id="controls-title">Lift conditions</h2>
+				<label for="mass">Lift + passenger mass <span>m</span></label>
+				<div class="input-row">
+					<input id="mass" type="number" min="0.1" step="10" value="1000" inputmode="decimal" aria-label="Mass">
+					<select id="massUnit" aria-label="Mass unit"><option value="kg">kg</option><option value="g">g</option></select>
+				</div>
+				<label for="acceleration">Acceleration magnitude <span>|a|</span></label>
+				<div class="input-row">
+					<input id="acceleration" type="number" min="0" step="0.1" value="1.5" inputmode="decimal" aria-label="Acceleration magnitude">
+					<select id="accelUnit" aria-label="Acceleration unit"><option value="ms2">m/s²</option><option value="gs">g</option></select>
+				</div>
+				<label for="motion">Lift motion</label>
+				<select id="motion">
+					<option value="up">Accelerating upward</option>
+					<option value="down">Accelerating downward</option>
+					<option value="rest">At rest / constant speed</option>
+				</select>
+				<div class="results" aria-live="polite">
+					<div class="result primary"><small>Rope tension</small><strong id="tension">—</strong></div>
+					<div class="result"><small>Weight (mg)</small><strong id="weight">—</strong></div>
+					<div class="result"><small>Apparent weight (scale reading)</small><strong id="apparent">—</strong></div>
+				</div>
+			</section>
+			<section class="card" aria-labelledby="diagram-title">
+				<h2 id="diagram-title">Lift diagram</h2>
+				<div class="visual" role="img" aria-label="Diagram of a lift cabin hanging from a rope">
+					<div class="shaft"><div class="rope"></div><div class="cabin" id="cabin">LIFT<div class="arrow" id="arrow">↑</div></div></div>
+				</div>
+				<p class="equation" id="equation">T = m(g + a)</p>
+				<p class="hint">Positive acceleration is upward. For downward acceleration, the rope tension is lower than the lift’s weight. Assumes an ideal rope and no friction.</p>
+			</section>
+		</div>
+	</main>
+	<script>
+		const massInput = document.getElementById('mass');
+		const massUnit = document.getElementById('massUnit');
+		const accelerationInput = document.getElementById('acceleration');
+		const accelUnit = document.getElementById('accelUnit');
+		const motion = document.getElementById('motion');
+		const g = 9.81;
+		const format = value => new Intl.NumberFormat(undefined, { maximumFractionDigits: 2 }).format(value);
+
+		function update() {
+			const enteredMass = Number(massInput.value);
+			const enteredAcceleration = Number(accelerationInput.value);
+			const valid = Number.isFinite(enteredMass) && enteredMass > 0 && Number.isFinite(enteredAcceleration) && enteredAcceleration >= 0;
+			if (!valid) {
+				document.getElementById('tension').textContent = 'Enter valid values';
+				document.getElementById('weight').textContent = '—';
+				document.getElementById('apparent').textContent = '—';
+				return;
+			}
+			const massKg = massUnit.value === 'g' ? enteredMass / 1000 : enteredMass;
+			const acceleration = accelUnit.value === 'gs' ? enteredAcceleration * g : enteredAcceleration;
+			const signedAcceleration = motion.value === 'up' ? acceleration : motion.value === 'down' ? -acceleration : 0;
+			const tension = Math.max(0, massKg * (g + signedAcceleration));
+			const weight = massKg * g;
+			document.getElementById('tension').textContent = `${format(tension)} N`;
+			document.getElementById('weight').textContent = `${format(weight)} N`;
+			document.getElementById('apparent').textContent = `${format(tension)} N`;
+			document.getElementById('equation').textContent = motion.value === 'down' ? 'T = m(g − a)' : motion.value === 'up' ? 'T = m(g + a)' : 'T = mg';
+			document.getElementById('arrow').textContent = motion.value === 'down' ? '↓' : motion.value === 'rest' ? '↕' : '↑';
+			document.getElementById('cabin').style.transform = motion.value === 'up' ? 'translate(-50%, -10px)' : motion.value === 'down' ? 'translate(-50%, 10px)' : 'translateX(-50%)';
+		}
+		[massInput, massUnit, accelerationInput, accelUnit, motion].forEach(element => element.addEventListener('input', update));
+		[massUnit, accelUnit, motion].forEach(element => element.addEventListener('change', update));
+		update();
+	</script>
+</body>
+</html>

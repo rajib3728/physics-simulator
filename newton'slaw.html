@@ -1,0 +1,186 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+	<meta charset="UTF-8">
+	<meta name="viewport" content="width=device-width, initial-scale=1">
+	<title>Newton's Laws Simulation</title>
+	<style>
+		* { box-sizing: border-box; }
+		body { margin: 0; min-height: 100vh; padding: 28px 16px; color: #edf4ff; background: #101827; font: 16px/1.5 system-ui, sans-serif; }
+		main { width: min(900px, 100%); margin: auto; }
+		h1 { margin: 0; font-size: clamp(1.7rem, 5vw, 2.5rem); }
+		.intro { margin: 6px 0 20px; color: #aab8cd; }
+		.tabs { display: flex; gap: 8px; margin-bottom: 12px; }
+		button, input { font: inherit; }
+		button { cursor: pointer; }
+		.tab, .action { padding: 10px 14px; border: 1px solid #354760; border-radius: 9px; color: #dce8f8; background: #1a273b; }
+		.tab { flex: 1; }
+		.tab.active { border-color: #58d5df; color: #58d5df; }
+		.panel { padding: 16px; border: 1px solid #30415b; border-radius: 14px; background: #172337; }
+		.scene-title { display: flex; justify-content: space-between; gap: 10px; margin-bottom: 10px; font-weight: 700; }
+		#status { color: #9eacc2; font-size: .85rem; font-weight: 400; }
+		canvas { display: block; width: 100%; height: 300px; border: 1px solid #30415b; border-radius: 9px; background: #111b2b; }
+		.bottom { display: grid; grid-template-columns: 1fr 1fr; gap: 12px; margin-top: 12px; }
+		h2 { margin: 0 0 12px; font-size: 1rem; }
+		.control { margin: 12px 0; }
+		.control label { display: flex; justify-content: space-between; color: #dce8f8; font-size: .9rem; }
+		output { color: #58d5df; font-weight: 700; }
+		input[type=range] { width: 100%; margin-top: 7px; accent-color: #58d5df; }
+		.buttons { display: flex; gap: 8px; margin-top: 14px; }
+		.action.primary { flex: 1; border-color: #58d5df; color: #08191d; background: #58d5df; font-weight: 700; }
+		.equation { color: #58d5df; font: 700 1.3rem Georgia, serif; }
+		p { color: #aab8cd; }
+		.metrics { display: flex; flex-wrap: wrap; gap: 8px; }
+		.metric { flex: 1; min-width: 115px; padding: 9px; border-radius: 8px; background: #111b2b; }
+		.metric small { display: block; color: #9eacc2; }
+		.metric strong { font-variant-numeric: tabular-nums; }
+		@media (max-width: 600px) { body { padding: 20px 12px; } .tabs { gap: 5px; } .tab { padding: 9px 5px; font-size: .8rem; } .bottom { grid-template-columns: 1fr; } canvas { height: 240px; } }
+	</style>
+</head>
+<body>
+	<main>
+		<h1>Newton's Laws of Motion</h1>
+		<p class="intro">Change the settings, start the animation, and see how forces affect motion.</p>
+		<nav class="tabs" aria-label="Select a law">
+			<button class="tab active" data-mode="1">1 · Inertia</button>
+			<button class="tab" data-mode="2">2 · F = ma</button>
+			<button class="tab" data-mode="3">3 · Action &amp; reaction</button>
+		</nav>
+		<section class="panel">
+			<div class="scene-title"><span id="sceneTitle">An object in motion</span><span id="status">Paused</span></div>
+			<canvas id="scene" aria-label="Animated simulation of Newton's laws"></canvas>
+		</section>
+		<div class="bottom">
+			<section class="panel">
+				<h2>Experiment controls</h2>
+				<div id="controls"></div>
+				<div class="buttons">
+					<button class="action primary" id="play">▶ Start</button>
+					<button class="action" id="push">Give a push</button>
+					<button class="action" id="reset" aria-label="Reset">↺</button>
+				</div>
+			</section>
+			<section class="panel">
+				<h2 id="lawTitle">Newton's first law</h2>
+				<div class="equation" id="equation">ΣF = 0 → constant velocity</div>
+				<p id="description">An object remains at rest or moves at constant velocity unless acted on by a net force.</p>
+				<div class="metrics" id="metrics"></div>
+			</section>
+		</div>
+	</main>
+	<script>
+		(() => {
+			const canvas = document.querySelector('#scene');
+			const ctx = canvas.getContext('2d');
+			const controls = document.querySelector('#controls');
+			const play = document.querySelector('#play');
+			const push = document.querySelector('#push');
+			const status = document.querySelector('#status');
+			const values = { speed: 3, friction: 0, mass: 3, force: 6, leftMass: 2, rightMass: 4 };
+			const sim = { mode: 1, running: false, last: 0, x: 0, v: 0, leftX: 0, rightX: 0, leftV: 0, rightV: 0, impulse: 0 };
+			const modes = {
+				1: { title: 'An object in motion', law: "Newton's first law", eq: 'ΣF = 0 → constant velocity', desc: 'An object remains at rest or moves at constant velocity unless acted on by a net force.', button: 'Give a push', fields: [['speed','Initial velocity',0,8,.5,'m/s'],['friction','Friction',0,1,.05,'']] },
+				2: { title: 'Force changes motion', law: "Newton's second law", eq: 'F = m × a', desc: 'Acceleration increases with net force and decreases as mass increases.', button: 'Apply force', fields: [['mass','Mass',1,10,1,'kg'],['force','Applied force',0,20,1,'N']] },
+				3: { title: 'Two carts push apart', law: "Newton's third law", eq: 'F₁₂ = −F₂₁', desc: 'When the carts push on each other, each experiences an equal and opposite force.', button: 'Push apart', fields: [['leftMass','Left cart mass',1,8,1,'kg'],['rightMass','Right cart mass',1,8,1,'kg']] }
+			};
+			const number = n => Number(n).toFixed(1);
+
+			function buildControls() {
+				const config = modes[sim.mode];
+				controls.innerHTML = config.fields.map(([id,label,min,max,step,unit]) => `<div class="control"><label for="${id}">${label}<output id="${id}Out"></output></label><input id="${id}" type="range" min="${min}" max="${max}" step="${step}" value="${values[id]}"></div>`).join('');
+				config.fields.forEach(([id,, , , ,unit]) => {
+					const input = document.getElementById(id), output = document.getElementById(id + 'Out');
+					const update = () => { values[id] = Number(input.value); output.value = input.value + (unit ? ` ${unit}` : ''); output.textContent = output.value; updateMetrics(); draw(); };
+					input.addEventListener('input', update); update();
+				});
+				document.querySelector('#sceneTitle').textContent = config.title;
+				document.querySelector('#lawTitle').textContent = config.law;
+				document.querySelector('#equation').textContent = config.eq;
+				document.querySelector('#description').textContent = config.desc;
+				push.textContent = config.button;
+				updateMetrics();
+			}
+
+			function updateMetrics() {
+				let data;
+				if (sim.mode === 1) data = [['Velocity', `${number(sim.v)} m/s`], ['Net force', `${values.friction ? '−' + number(values.friction * 2) : '0'} N`]];
+				if (sim.mode === 2) data = [['Acceleration', `${number(values.force / values.mass)} m/s²`], ['Net force', `${number(values.force)} N`]];
+				if (sim.mode === 3) data = [['Left acceleration', `${number(4 / values.leftMass)} m/s²`], ['Right acceleration', `${number(4 / values.rightMass)} m/s²`]];
+				document.querySelector('#metrics').innerHTML = data.map(([label,value]) => `<div class="metric"><small>${label}</small><strong>${value}</strong></div>`).join('');
+			}
+
+			function resize() {
+				const rect = canvas.getBoundingClientRect(), dpr = Math.min(devicePixelRatio || 1, 2);
+				canvas.width = rect.width * dpr; canvas.height = rect.height * dpr;
+				ctx.setTransform(dpr, 0, 0, dpr, 0, 0); draw();
+			}
+			function arrow(x1,y1,x2,y2,color,label) {
+				const angle = Math.atan2(y2-y1,x2-x1), head = 8;
+				ctx.strokeStyle = ctx.fillStyle = color; ctx.lineWidth = 3;
+				ctx.beginPath(); ctx.moveTo(x1,y1); ctx.lineTo(x2,y2); ctx.stroke();
+				ctx.beginPath(); ctx.moveTo(x2,y2); ctx.lineTo(x2-head*Math.cos(angle-.5),y2-head*Math.sin(angle-.5)); ctx.lineTo(x2-head*Math.cos(angle+.5),y2-head*Math.sin(angle+.5)); ctx.fill();
+				ctx.fillStyle = color; ctx.font = '12px system-ui'; ctx.fillText(label,(x1+x2)/2,y1-9);
+			}
+			function cart(x,y,color,label) {
+				ctx.fillStyle = color; ctx.beginPath(); ctx.roundRect(x-29,y-24,58,32,7); ctx.fill();
+				ctx.fillStyle = '#dce8f8'; ctx.beginPath(); ctx.arc(x-17,y+12,6,0,Math.PI*2); ctx.arc(x+17,y+12,6,0,Math.PI*2); ctx.fill();
+				ctx.fillStyle = '#102033'; ctx.font = 'bold 12px system-ui'; ctx.textAlign = 'center'; ctx.fillText(label,x,y-4); ctx.textAlign = 'left';
+			}
+			function draw() {
+				const w = canvas.clientWidth, h = canvas.clientHeight;
+				if (!w || !h) return;
+				ctx.clearRect(0,0,w,h);
+				const floor = h*.72;
+				ctx.strokeStyle = '#354760'; ctx.lineWidth = 2; ctx.beginPath(); ctx.moveTo(18,floor+18); ctx.lineTo(w-18,floor+18); ctx.stroke();
+				if (sim.mode === 3) {
+					const center = w/2;
+					const lx = Math.max(35,Math.min(center-42,center-78+sim.leftX));
+					const rx = Math.min(w-35,Math.max(center+42,center+78+sim.rightX));
+					cart(lx,floor-1,'#58d5df','m₁'); cart(rx,floor-1,'#b69aff','m₂');
+					if (sim.impulse > 0) { arrow(lx+30,floor-33,lx+65,floor-33,'#ffb15e','F'); arrow(rx-30,floor-33,rx-65,floor-33,'#ffb15e','F'); }
+				} else {
+					const x = Math.max(34,Math.min(w-34,42+sim.x));
+					cart(x,floor-1,sim.mode===1?'#58d5df':'#ffb15e',sim.mode===1?'m':`${values.mass} kg`);
+					if (sim.mode===1 && sim.v>.1) arrow(x,floor-48,x+Math.min(58,sim.v*8),floor-48,'#58d5df','v');
+					if (sim.mode===1 && sim.impulse>0) arrow(x+30,floor-34,x+68,floor-34,'#ffb15e','F');
+					if (sim.mode===2 && sim.running && values.force>0) arrow(x+30,floor-34,x+70,floor-34,'#ffb15e','F');
+				}
+			}
+			function reset() {
+				sim.running = false; sim.last = 0; sim.x = 0; sim.v = sim.mode===1 ? values.speed : 0;
+				sim.leftX=0; sim.rightX=0; sim.leftV=0; sim.rightV=0; sim.impulse=0;
+				play.textContent='▶ Start'; status.textContent='Paused'; updateMetrics(); draw();
+			}
+			function animate(now) {
+				if (sim.running) {
+					const dt = Math.min((now-(sim.last||now))/1000,.04); sim.last=now;
+					if (sim.mode===1) { sim.v=Math.max(0,sim.v-values.friction*dt); sim.x+=sim.v*20*dt; sim.impulse=Math.max(0,sim.impulse-dt); }
+					if (sim.mode===2) { sim.v+=values.force/values.mass*dt; sim.x+=sim.v*15*dt; }
+					if (sim.mode===3) {
+						if (sim.impulse>0) { sim.leftV-=4/values.leftMass*dt; sim.rightV+=4/values.rightMass*dt; sim.impulse=Math.max(0,sim.impulse-dt); }
+						sim.leftX+=sim.leftV*15*dt; sim.rightX+=sim.rightV*15*dt;
+					}
+					updateMetrics(); draw();
+				}
+				requestAnimationFrame(animate);
+			}
+			document.querySelectorAll('.tab').forEach(button => button.addEventListener('click', () => {
+				sim.mode=Number(button.dataset.mode);
+				document.querySelectorAll('.tab').forEach(tab=>tab.classList.toggle('active',tab===button));
+				reset(); buildControls();
+			}));
+			play.addEventListener('click', () => {
+				sim.running=!sim.running; sim.last=0; play.textContent=sim.running?'❚❚ Pause':'▶ Start'; status.textContent=sim.running?'Running':'Paused';
+			});
+			push.addEventListener('click', () => {
+				if (sim.mode===1) { sim.v+=3; sim.impulse=.3; }
+				if (sim.mode===3) sim.impulse=1;
+				sim.running=true; sim.last=0; play.textContent='❚❚ Pause'; status.textContent='Running'; updateMetrics(); draw();
+			});
+			document.querySelector('#reset').addEventListener('click',reset);
+			window.addEventListener('resize',resize);
+			sim.v=values.speed; buildControls(); resize(); requestAnimationFrame(animate);
+		})();
+	</script>
+</body>
+</html>

@@ -1,0 +1,155 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+	<meta charset="UTF-8">
+	<meta name="viewport" content="width=device-width, initial-scale=1">
+	<title>Light Refraction Simulation</title>
+	<style>
+		* { box-sizing: border-box; }
+		body { margin: 0; min-height: 100vh; padding: 28px 16px; color: #eef6ff; background: #081321; font: 15px/1.5 system-ui, sans-serif; }
+		main { width: min(1000px, 100%); margin: auto; }
+		h1 { margin: 0 0 4px; font-size: clamp(26px, 5vw, 38px); }
+		header p { margin: 0 0 20px; color: #a9bacb; }
+		.layout { display: grid; grid-template-columns: minmax(0, 1fr) 270px; gap: 16px; }
+		.card { overflow: hidden; border: 1px solid #293d54; border-radius: 14px; background: #101e2e; }
+		.visual { position: relative; }
+		canvas { display: block; width: 100%; height: 430px; }
+		.legend { position: absolute; top: 14px; left: 14px; display: flex; flex-wrap: wrap; gap: 12px; color: #d3deeb; font-size: 12px; }
+		.legend span { display: flex; align-items: center; gap: 6px; }
+		.swatch { width: 9px; height: 9px; border-radius: 50%; background: #61e5ff; }
+		.purple { background: #bd9cff; } .green { background: #75ffbd; }
+		aside { padding: 18px; }
+		h2 { margin: 0 0 18px; font-size: 17px; }
+		.control { margin: 0 0 18px; }
+		.labels { display: flex; justify-content: space-between; gap: 8px; margin-bottom: 6px; font-size: 13px; }
+		output { color: #61e5ff; font-variant-numeric: tabular-nums; }
+		input { width: 100%; accent-color: #61e5ff; }
+		.hint { margin: 4px 0 0; color: #91a5ba; font-size: 11px; }
+		.result { margin-top: 20px; padding: 12px; border: 1px solid #293d54; border-radius: 10px; background: #0a1624; }
+		.result small { color: #9fb2c6; text-transform: uppercase; letter-spacing: .08em; }
+		.result strong { display: block; font-size: 21px; }
+		#status { min-height: 36px; margin: 4px 0 0; color: #a9bacb; font-size: 12px; }
+		.buttons { display: flex; gap: 8px; margin-top: 14px; }
+		button { flex: 1; padding: 9px; border: 1px solid #38516b; border-radius: 8px; color: #eef6ff; background: #1a2c40; font: inherit; cursor: pointer; }
+		button:hover { border-color: #61e5ff; }
+		.law { margin: 14px 0 0; color: #9fb2c6; font-size: 12px; }
+		@media (max-width: 720px) { .layout { grid-template-columns: 1fr; } canvas { height: 350px; } }
+	</style>
+</head>
+<body>
+	<main>
+		<header>
+			<h1>Light Refraction</h1>
+			<p>Adjust the materials and incidence angle to explore Snell’s law.</p>
+		</header>
+		<section class="layout">
+			<div class="card visual">
+				<canvas id="scene" aria-label="Animated light rays at the boundary between two materials"></canvas>
+				<div class="legend" aria-hidden="true">
+					<span><i class="swatch"></i>Incident</span><span><i class="swatch purple"></i>Reflected</span><span><i class="swatch green"></i>Refracted</span>
+				</div>
+			</div>
+			<aside class="card">
+				<h2>Simulation controls</h2>
+				<div class="control">
+					<div class="labels"><label for="angle">Incidence angle</label><output id="angleOut">40°</output></div>
+					<input id="angle" type="range" min="0" max="80" value="40">
+					<p class="hint">Measured from the dashed normal.</p>
+				</div>
+				<div class="control">
+					<div class="labels"><label for="n1">First medium (n₁)</label><output id="n1Out">1.00</output></div>
+					<input id="n1" type="range" min="1" max="2.5" step="0.01" value="1">
+				</div>
+				<div class="control">
+					<div class="labels"><label for="n2">Second medium (n₂)</label><output id="n2Out">1.50</output></div>
+					<input id="n2" type="range" min="1" max="2.5" step="0.01" value="1.5">
+				</div>
+				<div class="result"><small>Refraction angle</small><strong id="answer">25.4°</strong><p id="status" aria-live="polite">Light bends toward the normal.</p></div>
+				<div class="buttons"><button id="pause" type="button">Pause</button><button id="reset" type="button">Reset</button></div>
+				<p class="law"><b>Snell’s law</b><br>n₁ sin θ₁ = n₂ sin θ₂</p>
+			</aside>
+		</section>
+	</main>
+	<script>
+		(() => {
+			const canvas = document.getElementById('scene');
+			const ctx = canvas.getContext('2d');
+			const angle = document.getElementById('angle');
+			const n1 = document.getElementById('n1');
+			const n2 = document.getElementById('n2');
+			const $ = id => document.getElementById(id);
+			let w = 0, h = 0, time = 0, playing = true;
+
+			function resize() {
+				const box = canvas.getBoundingClientRect();
+				const ratio = Math.min(devicePixelRatio || 1, 2);
+				w = box.width; h = box.height;
+				canvas.width = Math.round(w * ratio); canvas.height = Math.round(h * ratio);
+				ctx.setTransform(ratio, 0, 0, ratio, 0, 0);
+			}
+			function ray(x1, y1, x2, y2, color) {
+				ctx.save(); ctx.strokeStyle = color; ctx.lineWidth = 2.5; ctx.lineCap = 'round';
+				ctx.shadowColor = color; ctx.shadowBlur = 12; ctx.setLineDash([9, 10]); ctx.lineDashOffset = -time * .04;
+				ctx.beginPath(); ctx.moveTo(x1, y1); ctx.lineTo(x2, y2); ctx.stroke(); ctx.restore();
+			}
+			function photon(x1, y1, x2, y2, color, offset) {
+				const p = (time * .00022 + offset) % 1;
+				ctx.save(); ctx.fillStyle = '#fff'; ctx.shadowColor = color; ctx.shadowBlur = 14;
+				ctx.beginPath(); ctx.arc(x1 + (x2 - x1) * p, y1 + (y2 - y1) * p, 3, 0, Math.PI * 2); ctx.fill(); ctx.restore();
+			}
+			function draw() {
+				if (!w || !h) return;
+				const boundary = h * .56, cx = w * .52;
+				const a = Number(angle.value) * Math.PI / 180;
+				const first = Number(n1.value), second = Number(n2.value);
+				const sine = first / second * Math.sin(a), totalReflection = Math.abs(sine) > 1;
+				const refracted = totalReflection ? 0 : Math.asin(Math.max(-1, Math.min(1, sine)));
+				const upper = Math.max(100, boundary - 35), lower = Math.max(100, h - boundary - 25);
+				const startLen = Math.min(upper * .86 / Math.max(Math.cos(a), .25), w * .48);
+				const sx = cx - Math.sin(a) * startLen, sy = boundary - Math.cos(a) * startLen;
+				const rx = cx + Math.sin(a) * upper, ry = boundary - Math.cos(a) * upper;
+				const tx = cx + Math.sin(refracted) * lower, ty = boundary + Math.cos(refracted) * lower;
+
+				ctx.clearRect(0, 0, w, h);
+				const top = ctx.createLinearGradient(0, 0, 0, boundary);
+				top.addColorStop(0, '#0b1928'); top.addColorStop(1, '#14283a');
+				ctx.fillStyle = top; ctx.fillRect(0, 0, w, boundary);
+				const bottom = ctx.createLinearGradient(0, boundary, 0, h);
+				bottom.addColorStop(0, '#153543'); bottom.addColorStop(1, '#0a202b');
+				ctx.fillStyle = bottom; ctx.fillRect(0, boundary, w, h - boundary);
+				ctx.font = '12px system-ui'; ctx.fillStyle = '#b7c9d9';
+				ctx.fillText(`Medium 1  ·  n₁ = ${first.toFixed(2)}`, 16, boundary - 16);
+				ctx.fillText(`Medium 2  ·  n₂ = ${second.toFixed(2)}`, 16, boundary + 24);
+				ctx.strokeStyle = '#71899d'; ctx.lineWidth = 1;
+				ctx.beginPath(); ctx.moveTo(0, boundary); ctx.lineTo(w, boundary); ctx.stroke();
+				ctx.save(); ctx.setLineDash([5, 6]); ctx.strokeStyle = '#71899d';
+				ctx.beginPath(); ctx.moveTo(cx, 28); ctx.lineTo(cx, h - 18); ctx.stroke(); ctx.restore();
+				ray(sx, sy, cx, boundary, '#61e5ff'); ray(cx, boundary, rx, ry, '#bd9cff');
+				if (!totalReflection) ray(cx, boundary, tx, ty, '#75ffbd');
+				photon(sx, sy, cx, boundary, '#61e5ff', 0); photon(cx, boundary, rx, ry, '#bd9cff', .45);
+				if (!totalReflection) photon(cx, boundary, tx, ty, '#75ffbd', .2);
+				ctx.fillStyle = '#fff'; ctx.beginPath(); ctx.arc(cx, boundary, 4, 0, Math.PI * 2); ctx.fill();
+				ctx.strokeStyle = '#c4d2df'; ctx.lineWidth = 1.3;
+				ctx.beginPath(); ctx.arc(cx, boundary, 30, -Math.PI / 2, -Math.PI / 2 - a, true); ctx.stroke();
+				ctx.fillStyle = '#e0ebf4'; ctx.fillText(`θ₁ ${angle.value}°`, cx - 58, boundary - 40);
+				if (!totalReflection) {
+					ctx.beginPath(); ctx.arc(cx, boundary, 30, Math.PI / 2, Math.PI / 2 - refracted, true); ctx.stroke();
+					ctx.fillText(`θ₂ ${(refracted * 180 / Math.PI).toFixed(1)}°`, cx + 35, boundary + 45);
+				} else {
+					ctx.fillStyle = '#ffd18a'; ctx.fillText('Total internal reflection', cx + 14, boundary + 40);
+				}
+				$('angleOut').value = `${angle.value}°`; $('n1Out').value = first.toFixed(2); $('n2Out').value = second.toFixed(2);
+				$('answer').textContent = totalReflection ? 'No transmitted ray' : `${(refracted * 180 / Math.PI).toFixed(1)}°`;
+				$('status').textContent = totalReflection ? 'Total internal reflection: light remains in medium 1.' :
+					first > second ? 'Light bends away from the normal.' : first < second ? 'Light bends toward the normal.' : 'The ray continues straight into medium 2.';
+			}
+			function animate(now) { if (playing) time = now; draw(); requestAnimationFrame(animate); }
+			[angle, n1, n2].forEach(input => input.addEventListener('input', draw));
+			$('pause').addEventListener('click', event => { playing = !playing; event.currentTarget.textContent = playing ? 'Pause' : 'Resume'; });
+			$('reset').addEventListener('click', () => { angle.value = 40; n1.value = 1; n2.value = 1.5; time = 0; draw(); });
+			window.addEventListener('resize', () => { resize(); draw(); });
+			resize(); requestAnimationFrame(animate);
+		})();
+	</script>
+</body>
+</html>

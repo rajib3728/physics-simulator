@@ -1,0 +1,84 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>Centripetal Force Simulator</title>
+  <style>
+    :root { --blue: #2563eb; --ink: #172033; --panel: #f5f8ff; }
+    * { box-sizing: border-box; }
+    body { margin: 0; min-height: 100vh; display: grid; place-items: center; font-family: Arial, sans-serif; color: var(--ink); background: linear-gradient(135deg, #eef4ff, #fff); }
+    .card { width: min(920px, 92vw); background: white; border-radius: 18px; padding: 28px; box-shadow: 0 14px 40px rgba(37,99,235,.14); }
+    h1 { margin: 0 0 22px; text-align: center; }
+    .layout { display: grid; grid-template-columns: 280px 1fr; gap: 24px; }
+    .controls { background: var(--panel); border-radius: 14px; padding: 18px; }
+    label { display: block; font-weight: 700; margin: 14px 0 7px; }
+    input { width: 100%; padding: 10px; border: 1px solid #bcc8df; border-radius: 8px; }
+    .result { margin-top: 18px; padding: 14px; border-radius: 10px; background: #dbeafe; text-align: center; }
+    .result strong { display: block; color: #1d4ed8; font-size: 28px; }
+    .stage { min-height: 340px; display: grid; place-items: center; overflow: hidden; border-radius: 14px; background: #fbfdff; border: 1px solid #e4e9f2; }
+    .orbit { position: relative; width: 260px; height: 260px; border: 2px dashed #94a3b8; border-radius: 50%; }
+    .ball { position: absolute; width: 32px; height: 32px; border-radius: 50%; background: #ef4444; }
+    .rope { position: absolute; width: 130px; height: 3px; background: #475569; left: 130px; top: 128.5px; transform-origin: left center; }
+    .center { position: absolute; width: 12px; height: 12px; border-radius: 50%; background: #0f172a; left: 124px; top: 124px; }
+    .formula { text-align: center; margin-top: 12px; color: #526078; }
+    @media (max-width: 700px) { .layout { grid-template-columns: 1fr; } }
+  </style>
+</head>
+<body>
+  <main class="card">
+    <h1>Centripetal Force / Rope Tension Simulator</h1>
+    <div class="layout">
+      <section class="controls">
+        <label for="speed">Speed (m/s)</label>
+        <input id="speed" type="number" min="0" max="50" step="0.1" value="5">
+        <label for="mass">Mass (kg)</label>
+        <input id="mass" type="number" min="0.01" step="0.01" value="1">
+        <label for="radius">Radius (m)</label>
+        <input id="radius" type="number" min="0.1" step="0.1" value="2">
+        <div class="result">Tension in rope<strong id="tension">12.50 N</strong></div>
+      </section>
+      <section>
+        <div class="stage">
+          <div class="orbit" id="orbit">
+            <div class="rope" id="rope"></div>
+            <div class="center"></div>
+            <div class="ball" id="ball"></div>
+          </div>
+        </div>
+        <p class="formula"><b>Formula:</b> T = mv²/r</p>
+      </section>
+    </div>
+  </main>
+  <script>
+    const speedInput = document.getElementById('speed');
+    const massInput = document.getElementById('mass');
+    const radiusInput = document.getElementById('radius');
+    const tensionOutput = document.getElementById('tension');
+    const ball = document.getElementById('ball');
+    const rope = document.getElementById('rope');
+    let angle = 0;
+
+    function update() {
+      const v = Math.max(0, Number(speedInput.value) || 0);
+      const m = Math.max(0.01, Number(massInput.value) || 0.01);
+      const r = Math.max(0.1, Number(radiusInput.value) || 0.1);
+      tensionOutput.textContent = (m * v * v / r).toFixed(2) + ' N';
+    }
+
+    function animate() {
+      const v = Math.max(0, Number(speedInput.value) || 0);
+      angle = (angle + Math.min(v * 0.025, 0.18)) % 360;
+      const radians = angle * Math.PI / 180;
+      ball.style.left = (114 + 130 * Math.cos(radians)) + 'px';
+      ball.style.top = (114 + 130 * Math.sin(radians)) + 'px';
+      rope.style.transform = 'rotate(' + angle + 'deg)';
+      requestAnimationFrame(animate);
+    }
+
+    [speedInput, massInput, radiusInput].forEach(input => input.addEventListener('input', update));
+    update();
+    animate();
+  </script>
+</body>
+</html>

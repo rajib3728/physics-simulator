@@ -1,0 +1,140 @@
+<!doctype html>
+<html lang="en">
+<head>
+	<meta charset="utf-8">
+	<meta name="viewport" content="width=device-width, initial-scale=1">
+	<title>Rocket Speed Simulator</title>
+	<style>
+		* { box-sizing: border-box; }
+		body { margin: 0; min-height: 100vh; padding: 28px 16px; color: #eef5ff; background: #0a1422; font: 16px/1.5 system-ui, sans-serif; }
+		main { width: min(900px, 100%); margin: auto; }
+		h1 { margin: 0; }
+		.subtle { color: #a9bad0; }
+		.grid { display: grid; grid-template-columns: minmax(250px, .8fr) minmax(300px, 1.2fr); gap: 18px; margin-top: 20px; }
+		section { padding: 20px; border: 1px solid #293d55; border-radius: 14px; background: #121f30; }
+		label { display: block; margin: 13px 0 5px; font-weight: 600; }
+		input { width: 100%; padding: 10px; border: 1px solid #405672; border-radius: 7px; color: #fff; background: #091421; font: inherit; }
+		input:focus { outline: 2px solid #61d9ff; }
+		button { width: 100%; margin-top: 18px; padding: 12px; border: 0; border-radius: 7px; color: #06121d; background: #61d9ff; font: 700 1rem system-ui; cursor: pointer; }
+		button:hover { background: #8be5ff; }
+		.results { display: grid; grid-template-columns: repeat(2, 1fr); gap: 10px; margin: 16px 0; }
+		.tile { padding: 12px; border-radius: 8px; background: #091725; }
+		.tile span { display: block; color: #a9bad0; font-size: .9rem; }
+		.tile strong { color: #61d9ff; font-size: 1.25rem; }
+		canvas { display: block; width: 100%; height: 260px; border-radius: 8px; background: #091725; }
+		#message { min-height: 1.5em; color: #ffd28b; }
+		@media (max-width: 680px) { .grid { grid-template-columns: 1fr; } }
+	</style>
+</head>
+<body>
+	<main>
+		<h1>Rocket Speed Simulator</h1>
+		<p class="subtle">Set the rocket and engine values, then estimate speed and altitude at fuel cutoff.</p>
+		<div class="grid">
+			<section>
+				<h2>Inputs</h2>
+				<form id="rocket-form">
+					<label for="dry">Dry mass <span class="subtle">(kg, excluding fuel)</span></label>
+					<input id="dry" type="number" min="1" step="any" value="1000" required>
+					<label for="fuel">Propellant mass <span class="subtle">(kg)</span></label>
+					<input id="fuel" type="number" min="0.01" step="any" value="500" required>
+					<label for="thrust">Engine thrust <span class="subtle">(N)</span></label>
+					<input id="thrust" type="number" min="1" step="any" value="30000" required>
+					<label for="exhaust">Exhaust velocity <span class="subtle">(m/s)</span></label>
+					<input id="exhaust" type="number" min="1" step="any" value="2500" required>
+					<button type="submit">Simulate launch</button>
+					<p id="message" role="status" aria-live="polite"></p>
+				</form>
+				<p class="subtle">Idealized vertical flight: constant thrust, Earth gravity (9.81 m/s²), and no air resistance.</p>
+			</section>
+			<section>
+				<h2>Simulation results</h2>
+				<div class="results">
+					<div class="tile"><span>Speed at cutoff</span><strong id="speed">—</strong></div>
+					<div class="tile"><span>Altitude at cutoff</span><strong id="altitude">—</strong></div>
+					<div class="tile"><span>Burn duration</span><strong id="duration">—</strong></div>
+					<div class="tile"><span>Initial mass</span><strong id="mass">—</strong></div>
+				</div>
+				<h3>Altitude during burn</h3>
+				<canvas id="chart" aria-label="Rocket altitude versus time graph">Altitude graph</canvas>
+			</section>
+		</div>
+	</main>
+	<script>
+		const form = document.getElementById('rocket-form');
+		const chart = document.getElementById('chart');
+		const ctx = chart.getContext('2d');
+		let points = [];
+
+		function drawChart() {
+			const w = chart.clientWidth, h = chart.clientHeight, ratio = window.devicePixelRatio || 1;
+			chart.width = w * ratio;
+			chart.height = h * ratio;
+			ctx.setTransform(ratio, 0, 0, ratio, 0, 0);
+			ctx.clearRect(0, 0, w, h);
+			const pad = { left: 58, right: 12, top: 12, bottom: 30 };
+			const pw = w - pad.left - pad.right, ph = h - pad.top - pad.bottom;
+			if (!points.length) {
+				ctx.fillStyle = '#a9bad0'; ctx.font = '14px system-ui';
+				ctx.fillText('Run a simulation to display the flight profile.', 12, h / 2);
+				return;
+			}
+			const maxT = points[points.length - 1].t || 1;
+			const maxH = Math.max(1, ...points.map(p => p.h));
+			ctx.font = '11px system-ui'; ctx.fillStyle = '#a9bad0'; ctx.strokeStyle = '#293d55';
+			for (let i = 0; i <= 4; i++) {
+				const y = pad.top + ph * i / 4;
+				ctx.beginPath(); ctx.moveTo(pad.left, y); ctx.lineTo(w - pad.right, y); ctx.stroke();
+				ctx.fillText(`${(maxH * (4 - i) / 4).toFixed(0)} m`, 3, y + 4);
+			}
+			ctx.fillText('0 s', pad.left, h - 8);
+			ctx.fillText(`${maxT.toFixed(1)} s`, w - pad.right - 38, h - 8);
+			ctx.beginPath();
+			points.forEach((p, i) => {
+				const x = pad.left + p.t / maxT * pw;
+				const y = pad.top + ph - p.h / maxH * ph;
+				if (i === 0) ctx.moveTo(x, y); else ctx.lineTo(x, y);
+			});
+			ctx.strokeStyle = '#61d9ff'; ctx.lineWidth = 2.5; ctx.stroke();
+		}
+
+		form.addEventListener('submit', event => {
+			event.preventDefault();
+			const dry = Number(document.getElementById('dry').value);
+			const fuel = Number(document.getElementById('fuel').value);
+			const thrust = Number(document.getElementById('thrust').value);
+			const exhaust = Number(document.getElementById('exhaust').value);
+			const message = document.getElementById('message');
+			if (![dry, fuel, thrust, exhaust].every(Number.isFinite) || dry <= 0 || fuel <= 0 || thrust <= 0 || exhaust <= 0) {
+				message.textContent = 'Please enter positive values for all inputs.';
+				return;
+			}
+
+			const g = 9.81, initialMass = dry + fuel;
+			const flow = thrust / exhaust;
+			const burnTime = fuel / flow;
+			const step = Math.min(0.02, burnTime / 1000);
+			let t = 0, altitude = 0, velocity = 0;
+			points = [{ t, h: altitude }];
+			while (t < burnTime) {
+				const dt = Math.min(step, burnTime - t);
+				const currentMass = initialMass - flow * t;
+				const acceleration = thrust / currentMass - g;
+				altitude += velocity * dt + 0.5 * acceleration * dt * dt;
+				velocity += acceleration * dt;
+				t += dt;
+				points.push({ t, h: Math.max(0, altitude) });
+			}
+			document.getElementById('speed').textContent = `${Math.max(0, velocity).toFixed(1)} m/s`;
+			document.getElementById('altitude').textContent = `${Math.max(0, altitude).toFixed(1)} m`;
+			document.getElementById('duration').textContent = `${burnTime.toFixed(2)} s`;
+			document.getElementById('mass').textContent = `${initialMass.toFixed(1)} kg`;
+			message.textContent = thrust / initialMass <= g ? 'Warning: initial thrust is not enough to lift off against gravity.' : '';
+			drawChart();
+		});
+
+		drawChart();
+		window.addEventListener('resize', drawChart);
+	</script>
+</body>
+</html>

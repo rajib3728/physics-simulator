@@ -1,0 +1,393 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Pulley System</title>
+  <style>
+    :root {
+      --primary: #4facfe;
+      --secondary: #00f2fe;
+      --glass: rgba(255, 255, 255, 0.11);
+      --line: rgba(255, 255, 255, 0.18);
+      --text: #ffffff;
+      --muted: #c9d9ef;
+    }
+
+    * { box-sizing: border-box; }
+
+    body {
+      margin: 0;
+      min-height: 100vh;
+      font-family: "Segoe UI", Arial, sans-serif;
+      color: var(--text);
+      background:
+        radial-gradient(circle at 18% 15%, rgba(79, 172, 254, 0.28), transparent 28%),
+        linear-gradient(135deg, #091b33 0%, #0d3a63 50%, #075985 100%);
+      padding: 24px;
+    }
+
+    .container {
+      width: min(1120px, 100%);
+      margin: auto;
+    }
+
+    h1 {
+      text-align: center;
+      margin: 0 0 22px;
+      text-shadow: 0 3px 18px rgba(0, 242, 254, 0.28);
+    }
+
+    .layout {
+      display: grid;
+      grid-template-columns: 330px 1fr;
+      gap: 20px;
+      align-items: stretch;
+    }
+
+    .panel {
+      background: var(--glass);
+      border: 1px solid var(--line);
+      border-radius: 16px;
+      backdrop-filter: blur(12px);
+      box-shadow: 0 14px 36px rgba(0, 0, 0, 0.22);
+    }
+
+    .controls { padding: 22px; }
+
+    .field { margin-bottom: 17px; }
+
+    label {
+      display: block;
+      margin-bottom: 7px;
+      color: var(--muted);
+      font-weight: 600;
+    }
+
+    input {
+      width: 100%;
+      height: 44px;
+      border: 1px solid rgba(255, 255, 255, 0.22);
+      border-radius: 9px;
+      background: rgba(4, 20, 43, 0.42);
+      color: white;
+      padding: 0 12px;
+      font-size: 16px;
+      outline: none;
+    }
+
+    input:focus {
+      border-color: var(--secondary);
+      box-shadow: 0 0 0 3px rgba(0, 242, 254, 0.12);
+    }
+
+    .buttons { display: grid; grid-template-columns: 1fr 1fr; gap: 10px; }
+
+    button {
+      height: 43px;
+      border: 0;
+      border-radius: 9px;
+      color: #06233d;
+      font-weight: 800;
+      cursor: pointer;
+      background: linear-gradient(135deg, var(--primary), var(--secondary));
+      transition: transform 0.15s ease, opacity 0.15s ease;
+    }
+
+    button:hover { transform: translateY(-2px); }
+    button:active { transform: translateY(0); }
+    button.secondary { background: rgba(255, 255, 255, 0.17); color: white; }
+
+    .results {
+      margin-top: 18px;
+      padding-top: 14px;
+      border-top: 1px solid var(--line);
+    }
+
+    .result {
+      display: flex;
+      justify-content: space-between;
+      margin: 10px 0;
+      color: var(--muted);
+    }
+
+    .result strong { color: white; }
+
+    .stage {
+      position: relative;
+      min-height: 560px;
+      overflow: hidden;
+      background: linear-gradient(rgba(255,255,255,.025) 1px, transparent 1px),
+                  linear-gradient(90deg, rgba(255,255,255,.025) 1px, transparent 1px);
+      background-size: 28px 28px;
+    }
+
+    canvas {
+      display: block;
+      width: 100%;
+      height: 100%;
+      min-height: 560px;
+    }
+
+    .status {
+      position: absolute;
+      left: 16px;
+      bottom: 14px;
+      color: var(--muted);
+      background: rgba(4, 20, 43, 0.62);
+      border-radius: 8px;
+      padding: 8px 11px;
+      font-size: 14px;
+    }
+
+    @media (max-width: 780px) {
+      body { padding: 14px; }
+      .layout { grid-template-columns: 1fr; }
+      .stage, canvas { min-height: 430px; }
+    }
+  </style>
+</head>
+<body>
+  <main class="container">
+    <h1>Pulley System</h1>
+
+    <div class="layout">
+      <section class="panel controls">
+        <div class="field">
+          <label for="massA">Mass A (kg)</label>
+          <input id="massA" type="number" value="5" min="0.1" step="0.1">
+        </div>
+
+        <div class="field">
+          <label for="massB">Mass B (kg)</label>
+          <input id="massB" type="number" type="number" value="3" min="0.1" step="0.1">
+        </div>
+
+        <div class="buttons">
+          <button id="startBtn" type="button">Start</button>
+          <button id="resetBtn" class="secondary" type="button">Reset</button>
+        </div>
+
+        <div class="results">
+          <div class="result"><span>Acceleration</span><strong id="acceleration">—</strong></div>
+          <div class="result"><span>Tension</span><strong id="tension">—</strong></div>
+          <div class="result"><span>Elapsed time</span><strong id="time">0.00 s</strong></div>
+        </div>
+      </section>
+
+      <section class="panel stage">
+        <canvas id="canvas"></canvas>
+        <div id="status" class="status">Enter masses and press Start</div>
+      </section>
+    </div>
+  </main>
+
+  <script>
+    const canvas = document.getElementById("canvas");
+    const ctx = canvas.getContext("2d");
+    const massAInput = document.getElementById("massA");
+    const massBInput = document.getElementById("massB");
+    const startBtn = document.getElementById("startBtn");
+    const resetBtn = document.getElementById("resetBtn");
+    const accelerationOut = document.getElementById("acceleration");
+    const tensionOut = document.getElementById("tension");
+    const timeOut = document.getElementById("time");
+    const statusOut = document.getElementById("status");
+
+    const g = 9.81;
+    let animationId = null;
+    let running = false;
+    let elapsed = 0;
+    let lastTimestamp = 0;
+    let displacement = 0;
+
+    function resizeCanvas() {
+      const rect = canvas.getBoundingRect;
+      const bounds = canvas.getBoundingClientRect();
+      const ratio = window.devicePixelRatio || 1;
+      canvas.width = bounds.width * ratio;
+      canvas.height = bounds.height * ratio;
+      ctx.setTransform(ratio, 0, 0, ratio, 0, 0);
+      draw();
+    }
+
+    function getValues() {
+      const mA = Number(massAInput.value);
+      const mB = Number(massBInput.value);
+      if (!Number.isFinite(mA) || !Number.isFinite(mB) || mA <= 0 || mB <= 0) {
+        statusOut.textContent = "Masses must be greater than zero";
+        return null;
+      }
+      const acceleration = (mA - mB) * g / (mA + mB);
+      const tension = (2 * mA * mB * g) / (mA + mB);
+      return { mA, mB, acceleration, tension };
+    }
+
+    function draw() {
+      const values = getValues();
+      const width = canvas.clientWidth;
+      const height = canvas.clientHeight;
+      ctx.clearRect(0, 0, width, height);
+
+      const centerX = width / 2;
+      const pulleyY = 110;
+      const sideDistance = Math.min(width * 0.24, 170);
+      const leftX = centerX - sideDistance;
+      const rightX = centerX + sideDistance;
+      const ropeTop = pulleyY;
+
+      ctx.save();
+      ctx.strokeStyle = "#dcecff";
+      ctx.fillStyle = "#dcecff";
+      ctx.lineWidth = 3;
+
+      ctx.beginPath();
+      ctx.moveTo(leftX, pulleyY);
+      ctx.lineTo(leftX, ropeTop);
+      ctx.arc(centerX, pulleyY, sideDistance, Math.PI, 0, true);
+      ctx.lineTo(rightX, pulleyY);
+      ctx.stroke();
+
+      ctx.beginPath();
+      ctx.arc(centerX, pulleyY, 28, 0, Math.PI * 2);
+      ctx.fillStyle = "#74c8ff";
+      ctx.fill();
+      ctx.strokeStyle = "#dcecff";
+      ctx.stroke();
+
+      ctx.beginPath();
+      ctx.moveTo(centerX - 46, 70);
+      ctx.lineTo(centerX + 46, 70);
+      ctx.lineWidth = 7;
+      ctx.stroke();
+
+      ctx.beginPath();
+      ctx.moveTo(centerX, 70);
+      ctx.lineTo(centerX, pulleyY - 28);
+      ctx.lineWidth = 5;
+      ctx.stroke();
+
+      const maxTravel = Math.max(60, height - pulleyY - 150);
+      const travel = running || elapsed > 0 ? displacement : 0;
+      const a = values ? values.acceleration : 0;
+      const directionA = Math.sign(a);
+
+      const leftY = pulleyY + 80 - directionA * travel * maxTravel;
+      const rightY = pulleyY + 80 + directionA * travel * maxTravel;
+
+      ctx.beginPath();
+      ctx.moveTo(leftX, pulleyY);
+      ctx.lineTo(leftX, leftY);
+      ctx.moveTo(rightX, pulleyY);
+      ctx.lineTo(rightX, rightY);
+      ctx.lineWidth = 3;
+      ctx.stroke();
+
+      drawMass(leftX, leftY, values ? values.mA : 5, "A", "#4facfe");
+      drawMass(rightX, rightY, values ? values.mB : 3, "B", "#8be9fd");
+      ctx.restore();
+
+      if (values) {
+        accelerationOut.textContent = Math.abs(values.acceleration).toFixed(2) + " m/s²";
+        tensionOut.textContent = values.tension.toFixed(2) + " N";
+      }
+    }
+
+    function drawMass(x, y, mass, label, color) {
+      const size = Math.min(82, Math.max(48, 40 + mass * 3));
+      ctx.fillStyle = color;
+      ctx.strokeStyle = "#ffffff";
+      ctx.lineWidth = 2;
+      ctx.beginPath();
+      ctx.roundRect(x - size / 2, y, size, size, 9);
+      ctx.fill();
+      ctx.stroke();
+      ctx.fillStyle = "#08243d";
+      ctx.font = "700 14px Segoe UI";
+      ctx.textAlign = "center";
+      ctx.fillText(label + "  " + mass + " kg", x, y + size / 2 + 5);
+    }
+
+    function animate(timestamp) {
+      if (!running) return;
+      if (!lastTimestamp) lastTimestamp = timestamp;
+      const dt = Math.min((timestamp - lastTimestamp) / 1000, 0.035);
+      lastTimestamp = timestamp;
+      elapsed += dt;
+
+      const values = getValues();
+      if (!values) {
+        stop();
+        return;
+      }
+
+      const theoretical = 0.5 * Math.abs(values.acceleration) * elapsed * elapsed;
+      displacement = Math.min(theoretical / 2.5, 1);
+      timeOut.textContent = elapsed.toFixed(2) + " s";
+
+      if (displacement >= 1) {
+        running = false;
+        startBtn.textContent = "Start";
+        statusOut.textContent = "System reached the bottom";
+        draw();
+        return;
+      }
+
+      draw();
+      animationId = requestAnimationFrame(animate);
+    }
+
+    function stop() {
+      running = false;
+      cancelAnimationFrame(animationId);
+      animationId = null;
+      startBtn.textContent = "Start";
+    }
+
+    startBtn.addEventListener("click", () => {
+      if (running) {
+        stop();
+        statusOut.textContent = "Simulation paused";
+        return;
+      }
+
+      const values = getValues();
+      if (!values) return;
+
+      if (Math.abs(values.acceleration) < 0.001) {
+        statusOut.textContent = "The masses are balanced — no motion";
+        draw();
+        return;
+      }
+
+      if (elapsed >= 4 || displacement >= 1) {
+        elapsed = 0;
+        displacement = 0;
+      }
+
+      running = true;
+      lastTimestamp = 0;
+      startBtn.textContent = "Pause";
+      statusOut.textContent = values.acceleration > 0 ? "Mass A is moving downward" : "Mass B is moving downward";
+      animationId = requestAnimationFrame(animate);
+    });
+
+    resetBtn.addEventListener("click", () => {
+      stop();
+      elapsed = 0;
+      displacement = 0;
+      lastTimestamp = 0;
+      timeOut.textContent = "0.00 s";
+      statusOut.textContent = "Enter masses and press Start";
+      draw();
+    });
+
+    massAInput.addEventListener("input", () => { if (!running) draw(); });
+    massBInput.addEventListener("input", () => { if (!running) draw(); });
+    window.addEventListener("resize", resizeCanvas);
+
+    window.addEventListener("load", resizeCanvas);
+    resizeCanvas();
+  </script>
+</body>
+</html>

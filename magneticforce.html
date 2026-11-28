@@ -1,0 +1,197 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+	<meta charset="UTF-8">
+	<meta name="viewport" content="width=device-width, initial-scale=1">
+	<title>Magnetic Force Simulation</title>
+	<style>
+		:root { color-scheme: dark; --bg:#0b1220; --panel:#121d31; --line:#2a3a56; --text:#edf4ff; --muted:#aab8cf; --cyan:#56dcff; --pink:#ff709d; --gold:#ffd166; }
+		* { box-sizing:border-box; }
+		body { margin:0; padding:28px; min-height:100vh; color:var(--text); background:radial-gradient(ellipse at 75% 0,#1a2b4d,var(--bg) 62%); font:15px/1.5 system-ui,sans-serif; }
+		main { width:min(1100px,100%); margin:auto; }
+		header { margin-bottom:20px; }
+		.eyebrow { color:var(--cyan); font-size:12px; font-weight:800; letter-spacing:.15em; text-transform:uppercase; }
+		h1 { margin:4px 0; font-size:clamp(28px,4vw,40px); letter-spacing:-.04em; }
+		header p { margin:0; color:var(--muted); }
+		.layout { display:grid; grid-template-columns:minmax(0,1fr) 290px; gap:18px; align-items:start; }
+		.card { overflow:hidden; border:1px solid var(--line); border-radius:15px; background:#111a2c; box-shadow:0 15px 40px #0003; }
+		.canvas-wrap { position:relative; height:min(62vh,500px); min-height:320px; background:#0c1423; }
+		canvas { display:block; width:100%; height:100%; }
+		.legend { position:absolute; top:14px; left:15px; display:flex; flex-wrap:wrap; gap:8px 14px; color:#c0cde1; font-size:12px; pointer-events:none; }
+		.legend span { display:flex; align-items:center; gap:6px; }
+		.dot { width:9px; height:9px; border-radius:50%; }
+		.status { padding:11px 15px; border-top:1px solid var(--line); color:var(--muted); font-size:13px; }
+		aside { padding:19px; }
+		h2 { margin:0 0 17px; font-size:17px; }
+		.field { margin-bottom:18px; }
+		.field-head { display:flex; justify-content:space-between; margin-bottom:6px; font-size:13px; }
+		output { color:var(--cyan); font-variant-numeric:tabular-nums; }
+		input[type=range] { width:100%; accent-color:var(--cyan); cursor:pointer; }
+		.charge-choice,.actions { display:grid; grid-template-columns:1fr 1fr; gap:8px; }
+		button { padding:9px 10px; border:1px solid #344663; border-radius:9px; background:#192640; color:var(--text); font:inherit; font-weight:650; cursor:pointer; }
+		button:hover { background:#243653; }
+		.charge-choice .active,.primary { border-color:var(--cyan); background:var(--cyan); color:#071321; }
+		.actions { margin-top:20px; }
+		.equation { margin-top:15px; padding:12px; border-radius:9px; background:#0b1321; color:#bdcbe0; font-size:13px; }
+		.equation strong { display:block; color:var(--text); font-size:14px; }
+		.readout { display:grid; grid-template-columns:1fr 1fr; gap:8px; margin-top:10px; }
+		.metric { padding:9px; border:1px solid var(--line); border-radius:8px; }
+		.metric small { display:block; color:var(--muted); font-size:11px; }
+		.metric b { font-size:14px; }
+		@media(max-width:740px) { body{padding:18px 12px}.layout{grid-template-columns:1fr}.canvas-wrap{height:52vh;min-height:290px} }
+	</style>
+</head>
+<body>
+	<main>
+		<header>
+			<div class="eyebrow">Interactive physics lab</div>
+			<h1>Magnetic force</h1>
+			<p>See how a magnetic field bends the path of a moving charged particle.</p>
+		</header>
+		<section class="layout" aria-label="Magnetic force simulation">
+			<div class="card">
+				<div class="canvas-wrap" id="canvasWrap">
+					<canvas id="scene" aria-label="Charged particle moving through a magnetic field"></canvas>
+					<div class="legend">
+						<span><i class="dot" style="background:var(--cyan)"></i>Particle path</span>
+						<span><i class="dot" style="background:var(--gold)"></i>Velocity</span>
+						<span><i class="dot" style="background:var(--pink)"></i>Magnetic force</span>
+					</div>
+				</div>
+				<div class="status" id="status">Magnetic field points out of the screen (⊙). A positive particle initially curves upward.</div>
+			</div>
+			<aside class="card">
+				<h2>Particle &amp; field</h2>
+				<div class="field">
+					<div class="field-head"><label for="speed">Initial speed</label><output id="speedOut">1.0</output></div>
+					<input id="speed" type="range" min="0.5" max="2" step="0.1" value="1">
+				</div>
+				<div class="field">
+					<div class="field-head"><label for="magneticField">Magnetic field strength</label><output id="fieldOut">1.0</output></div>
+					<input id="magneticField" type="range" min="0.3" max="2" step="0.1" value="1">
+				</div>
+				<div class="field">
+					<div class="field-head"><span>Particle charge</span></div>
+					<div class="charge-choice" role="group" aria-label="Particle charge">
+						<button type="button" class="active" data-charge="1" aria-pressed="true">Positive (+)</button>
+						<button type="button" data-charge="-1" aria-pressed="false">Negative (−)</button>
+					</div>
+				</div>
+				<div class="actions">
+					<button type="button" class="primary" id="play">Pause</button>
+					<button type="button" id="reset">Reset</button>
+				</div>
+				<div class="equation"><strong>Lorentz force</strong>F = q(v × B) &nbsp;·&nbsp; r = mv / |q|B</div>
+				<div class="readout">
+					<div class="metric"><small>Path shape</small><b>Circular</b></div>
+					<div class="metric"><small>Orbit radius</small><b id="radiusOut">1.00 units</b></div>
+				</div>
+			</aside>
+		</section>
+	</main>
+	<script>
+		(() => {
+			const canvas = document.getElementById('scene');
+			const ctx = canvas.getContext('2d');
+			const wrap = document.getElementById('canvasWrap');
+			const speedInput = document.getElementById('speed');
+			const fieldInput = document.getElementById('magneticField');
+			let width = 0, height = 0, scale = 1, charge = 1, running = true;
+			let particle, trail = [], lastTime = 0;
+			const speed = () => Number(speedInput.value);
+			const field = () => Number(fieldInput.value);
+			const radius = () => speed() / field();
+			const origin = () => ({ x: width * 0.53, y: height * 0.55 });
+
+			function resetParticle() {
+				const o = origin();
+				particle = { x:o.x, y:o.y, vx:speed()*scale, vy:0 };
+				trail = [{x:particle.x,y:particle.y}];
+				document.getElementById('radiusOut').textContent = radius().toFixed(2) + ' units';
+			}
+			function resize() {
+				const rect = wrap.getBoundingClientRect();
+				const dpr = Math.min(window.devicePixelRatio || 1, 2);
+				width = rect.width; height = rect.height;
+				canvas.width = Math.round(width*dpr); canvas.height = Math.round(height*dpr);
+				ctx.setTransform(dpr,0,0,dpr,0,0);
+				scale = Math.min(width*.28,height*.36);
+				resetParticle(); draw();
+			}
+			function arrow(x,y,dx,dy,color,label) {
+				const ex=x+dx, ey=y+dy, a=Math.atan2(dy,dx);
+				ctx.strokeStyle=color; ctx.fillStyle=color; ctx.lineWidth=2.3;
+				ctx.beginPath(); ctx.moveTo(x,y); ctx.lineTo(ex,ey); ctx.stroke();
+				ctx.beginPath(); ctx.moveTo(ex,ey);
+				ctx.lineTo(ex-8*Math.cos(a-.5),ey-8*Math.sin(a-.5));
+				ctx.lineTo(ex-8*Math.cos(a+.5),ey-8*Math.sin(a+.5)); ctx.closePath(); ctx.fill();
+				ctx.font='12px system-ui'; ctx.fillText(label,ex+6,ey-6);
+			}
+			function draw() {
+				if (!width || !particle) return;
+				ctx.clearRect(0,0,width,height);
+				// Dots in circles show the magnetic field directed out of the screen.
+				ctx.strokeStyle='#293a56'; ctx.fillStyle='#49617f'; ctx.lineWidth=1;
+				for(let y=52;y<height;y+=38) for(let x=20;x<width;x+=38) {
+					ctx.beginPath(); ctx.arc(x,y,6,0,Math.PI*2); ctx.stroke();
+					ctx.beginPath(); ctx.arc(x,y,1.5,0,Math.PI*2); ctx.fill();
+				}
+				const r=radius()*scale, o=origin();
+				ctx.setLineDash([5,7]); ctx.strokeStyle='#405170'; ctx.lineWidth=1;
+				ctx.beginPath(); ctx.arc(o.x,o.y+charge*r,r,0,Math.PI*2); ctx.stroke(); ctx.setLineDash([]);
+				if(trail.length>1) {
+					ctx.beginPath(); ctx.moveTo(trail[0].x,trail[0].y);
+					for(let i=1;i<trail.length;i++) ctx.lineTo(trail[i].x,trail[i].y);
+					ctx.strokeStyle='#56dcff'; ctx.lineWidth=2.5; ctx.globalAlpha=.85; ctx.stroke(); ctx.globalAlpha=1;
+				}
+				const p=particle, vlen=Math.hypot(p.vx,p.vy)||1;
+				arrow(p.x,p.y,p.vx/vlen*42,p.vy/vlen*42,'#ffd166','v');
+				// For B out of screen, v × B points right-handed downward; q sets the sign.
+				const fx=charge*field()*p.vy, fy=-charge*field()*p.vx, flen=Math.hypot(fx,fy)||1;
+				arrow(p.x,p.y,fx/flen*35,fy/flen*35,'#ff709d','F');
+				ctx.beginPath(); ctx.arc(p.x,p.y,8,0,Math.PI*2);
+				ctx.fillStyle=charge>0?'#56dcff':'#ff709d'; ctx.shadowColor=ctx.fillStyle; ctx.shadowBlur=16; ctx.fill(); ctx.shadowBlur=0;
+				ctx.fillStyle='#071321'; ctx.font='bold 12px system-ui'; ctx.textAlign='center'; ctx.textBaseline='middle';
+				ctx.fillText(charge>0?'+':'−',p.x,p.y); ctx.textAlign='left'; ctx.textBaseline='alphabetic';
+			}
+			function animate(time) {
+				const dt=Math.min((time-(lastTime||time))/1000,.03); lastTime=time;
+				if(running && particle) {
+					// Uniform-field Lorentz acceleration keeps speed constant and makes a circle.
+					const ax=charge*field()*particle.vy;
+					const ay=-charge*field()*particle.vx;
+					particle.vx+=ax*dt; particle.vy+=ay*dt;
+					particle.x+=particle.vx*dt; particle.y+=particle.vy*dt;
+					trail.push({x:particle.x,y:particle.y});
+					if(trail.length>900) trail.shift();
+					if(Math.hypot(particle.x-origin().x,particle.y-origin().y)>Math.max(width,height)*1.2) resetParticle();
+				}
+				draw(); requestAnimationFrame(animate);
+			}
+			function updateControls() {
+				document.getElementById('speedOut').value=speed().toFixed(1);
+				document.getElementById('fieldOut').value=field().toFixed(1);
+				resetParticle(); draw();
+			}
+			speedInput.addEventListener('input',updateControls);
+			fieldInput.addEventListener('input',updateControls);
+			document.querySelectorAll('[data-charge]').forEach(button=>button.addEventListener('click',()=>{
+				charge=Number(button.dataset.charge);
+				document.querySelectorAll('[data-charge]').forEach(item=>{
+					const active=item===button; item.classList.toggle('active',active); item.setAttribute('aria-pressed',String(active));
+				});
+				document.getElementById('status').textContent=charge>0
+					? 'Magnetic field points out of the screen (⊙). A positive particle initially curves upward.'
+					: 'Magnetic field points out of the screen (⊙). A negative particle initially curves downward.';
+				resetParticle(); draw();
+			}));
+			document.getElementById('play').addEventListener('click',event=>{
+				running=!running; event.currentTarget.textContent=running?'Pause':'Resume';
+			});
+			document.getElementById('reset').addEventListener('click',()=>{resetParticle();draw();});
+			new ResizeObserver(resize).observe(wrap);
+			resize(); requestAnimationFrame(animate);
+		})();
+	</script>
+</body>
+</html>

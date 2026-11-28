@@ -1,0 +1,148 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+	<meta charset="UTF-8">
+	<meta name="viewport" content="width=device-width, initial-scale=1.0">
+	<title>Wave Motion Simulator</title>
+	<style>
+		:root {
+			color-scheme: dark;
+			--background: #08111f;
+			--panel: #111e30;
+			--text: #eef5ff;
+			--muted: #9dafc5;
+			--accent: #55d6c2;
+		}
+		* { box-sizing: border-box; }
+		body {
+			margin: 0;
+			min-height: 100vh;
+			display: grid;
+			place-items: center;
+			padding: 24px;
+			background: radial-gradient(circle at top, #172b43, var(--background) 60%);
+			color: var(--text);
+			font: 16px/1.5 system-ui, sans-serif;
+		}
+		main { width: min(900px, 100%); }
+		h1 { margin: 0 0 6px; font-size: clamp(1.7rem, 4vw, 2.4rem); }
+		.intro { margin: 0 0 24px; color: var(--muted); }
+		.panel {
+			padding: clamp(18px, 4vw, 30px);
+			border: 1px solid #263952;
+			border-radius: 18px;
+			background: color-mix(in srgb, var(--panel) 94%, transparent);
+			box-shadow: 0 18px 50px #0005;
+		}
+		.controls { display: grid; grid-template-columns: repeat(auto-fit, minmax(210px, 1fr)); gap: 18px; }
+		label { display: block; margin-bottom: 7px; color: var(--muted); font-size: .92rem; }
+		input {
+			width: 100%; padding: 12px 14px; border: 1px solid #38506b; border-radius: 10px;
+			outline: none; background: #0a1626; color: var(--text); font: inherit;
+		}
+		input:focus { border-color: var(--accent); box-shadow: 0 0 0 3px #55d6c222; }
+		.result {
+			display: flex; flex-wrap: wrap; align-items: baseline; gap: 10px;
+			margin: 24px 0 18px; padding: 16px 18px; border-radius: 12px;
+			background: #55d6c211; border: 1px solid #55d6c244;
+		}
+		.result-label { color: var(--muted); }
+		#speed { color: var(--accent); font-size: clamp(1.6rem, 5vw, 2.2rem); font-weight: 750; }
+		.formula { margin-left: auto; color: var(--muted); font-size: .9rem; }
+		.canvas-wrap { overflow: hidden; border: 1px solid #263952; border-radius: 12px; background: #091525; }
+		canvas { display: block; width: 100%; height: 280px; }
+		.caption { margin: 10px 0 0; color: var(--muted); font-size: .88rem; }
+		@media (max-width: 520px) { .formula { width: 100%; margin-left: 0; } canvas { height: 230px; } }
+	</style>
+</head>
+<body>
+	<main>
+		<h1>Wave Motion Simulator</h1>
+		<p class="intro">Change the frequency and wavelength to see a traveling wave and calculate its speed.</p>
+		<section class="panel" aria-label="Wave simulator">
+			<div class="controls">
+				<div>
+					<label for="frequency">Frequency (Hz)</label>
+					<input id="frequency" type="number" min="0.01" max="100" step="0.1" value="2" inputmode="decimal">
+				</div>
+				<div>
+					<label for="wavelength">Wavelength (m)</label>
+					<input id="wavelength" type="number" min="0.01" max="100" step="0.1" value="3" inputmode="decimal">
+				</div>
+			</div>
+			<div class="result" aria-live="polite">
+				<span class="result-label">Wave speed</span>
+				<output id="speed">6.00 m/s</output>
+				<span class="formula">v = f × λ</span>
+			</div>
+			<div class="canvas-wrap">
+				<canvas id="wave" aria-label="Animated traveling wave visualization"></canvas>
+			</div>
+			<p class="caption">The wave moves to the right. One wavelength (λ) is the distance between repeating peaks.</p>
+		</section>
+	</main>
+	<script>
+		const frequencyInput = document.querySelector('#frequency');
+		const wavelengthInput = document.querySelector('#wavelength');
+		const speedOutput = document.querySelector('#speed');
+		const canvas = document.querySelector('#wave');
+		const context = canvas.getContext('2d');
+		let frequency = Number(frequencyInput.value);
+		let wavelength = Number(wavelengthInput.value);
+		let startTime = performance.now();
+
+		function updateValues() {
+			const nextFrequency = Number(frequencyInput.value);
+			const nextWavelength = Number(wavelengthInput.value);
+			if (Number.isFinite(nextFrequency) && nextFrequency > 0) frequency = nextFrequency;
+			if (Number.isFinite(nextWavelength) && nextWavelength > 0) wavelength = nextWavelength;
+			speedOutput.textContent = `${(frequency * wavelength).toFixed(2)} m/s`;
+			startTime = performance.now();
+		}
+		frequencyInput.addEventListener('input', updateValues);
+		wavelengthInput.addEventListener('input', updateValues);
+
+		function resizeCanvas() {
+			const bounds = canvas.getBoundingClientRect();
+			const ratio = window.devicePixelRatio || 1;
+			canvas.width = Math.round(bounds.width * ratio);
+			canvas.height = Math.round(bounds.height * ratio);
+			context.setTransform(ratio, 0, 0, ratio, 0, 0);
+		}
+		new ResizeObserver(resizeCanvas).observe(canvas);
+
+		function draw(now) {
+			const width = canvas.clientWidth;
+			const height = canvas.clientHeight;
+			const midline = height / 2;
+			const scale = Math.min(width / (wavelength * 2.5), 100);
+			const waveLengthPixels = Math.max(24, wavelength * scale);
+			const elapsed = (now - startTime) / 1000;
+			const phaseOffset = elapsed * frequency * Math.PI * 2;
+
+			context.clearRect(0, 0, width, height);
+			context.strokeStyle = '#263952';
+			context.lineWidth = 1;
+			context.beginPath();
+			context.moveTo(0, midline);
+			context.lineTo(width, midline);
+			context.stroke();
+
+			context.strokeStyle = '#55d6c2';
+			context.lineWidth = 3;
+			context.shadowColor = '#55d6c288';
+			context.shadowBlur = 12;
+			context.beginPath();
+			for (let x = 0; x <= width; x += 2) {
+				const y = midline - Math.sin((x / waveLengthPixels) * Math.PI * 2 - phaseOffset) * height * 0.3;
+				if (x === 0) context.moveTo(x, y);
+				else context.lineTo(x, y);
+			}
+			context.stroke();
+			context.shadowBlur = 0;
+			requestAnimationFrame(draw);
+		}
+		requestAnimationFrame(draw);
+	</script>
+</body>
+</html>

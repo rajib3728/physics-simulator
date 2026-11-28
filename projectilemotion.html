@@ -1,0 +1,291 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+	<meta charset="UTF-8">
+	<meta name="viewport" content="width=device-width, initial-scale=1.0">
+	<title>Projectile Motion Simulation</title>
+	<style>
+		:root {
+			color-scheme: dark;
+			--bg: #0b1220;
+			--panel: #121d30;
+			--muted: #9aabc3;
+			--text: #eef5ff;
+			--accent: #54d6ff;
+			--line: #273951;
+		}
+		* { box-sizing: border-box; }
+		body {
+			margin: 0;
+			min-height: 100vh;
+			padding: 28px 18px;
+			background: radial-gradient(ellipse at 50% 0%, #172b45 0, var(--bg) 62%);
+			color: var(--text);
+			font: 15px/1.5 system-ui, -apple-system, Segoe UI, sans-serif;
+		}
+		main { width: min(1050px, 100%); margin: auto; }
+		header { margin: 0 0 20px; }
+		h1 { margin: 0 0 5px; font-size: clamp(1.6rem, 4vw, 2.25rem); letter-spacing: -.03em; }
+		header p { margin: 0; color: var(--muted); }
+		.layout { display: grid; grid-template-columns: minmax(0, 1fr) 290px; gap: 16px; }
+		.card { background: color-mix(in srgb, var(--panel) 94%, transparent); border: 1px solid var(--line); border-radius: 14px; box-shadow: 0 16px 40px #0003; }
+		.stage { padding: 12px; min-width: 0; }
+		canvas { display: block; width: 100%; aspect-ratio: 1.65; min-height: 250px; border-radius: 9px; background: #0a1625; }
+		.controls { padding: 18px; }
+		.controls h2 { margin: 0 0 15px; font-size: 1.05rem; }
+		.control { margin: 0 0 17px; }
+		.label-row { display: flex; justify-content: space-between; gap: 12px; margin-bottom: 5px; color: var(--muted); font-size: .88rem; }
+		output { color: var(--text); font-variant-numeric: tabular-nums; }
+		input[type="range"] { width: 100%; accent-color: var(--accent); cursor: pointer; }
+		.buttons { display: grid; grid-template-columns: 1fr 1fr; gap: 9px; margin-top: 21px; }
+		button { border: 1px solid #36506d; border-radius: 8px; padding: 10px 12px; background: #1b2b42; color: var(--text); font: inherit; font-weight: 650; cursor: pointer; }
+		button:hover { border-color: var(--accent); background: #223b55; }
+		button.primary { background: #087ea4; border-color: #159bc4; }
+		button.primary:hover { background: #0994bd; }
+		.readouts { display: grid; grid-template-columns: repeat(3, 1fr); gap: 10px; margin-top: 16px; }
+		.metric { padding: 12px 14px; }
+		.metric span { display: block; color: var(--muted); font-size: .8rem; }
+		.metric strong { display: block; margin-top: 3px; font-size: 1.15rem; font-variant-numeric: tabular-nums; }
+		.hint { margin: 13px 3px 0; color: var(--muted); font-size: .82rem; }
+		@media (max-width: 760px) {
+			body { padding: 20px 12px; }
+			.layout { grid-template-columns: 1fr; }
+			.controls { display: grid; grid-template-columns: 1fr 1fr; column-gap: 18px; }
+			.controls h2, .buttons { grid-column: 1 / -1; }
+			.control { margin-bottom: 10px; }
+		}
+		@media (max-width: 480px) {
+			.controls { display: block; }
+			canvas { min-height: 210px; }
+			.readouts { gap: 7px; }
+			.metric { padding: 10px; }
+			.metric strong { font-size: 1rem; }
+		}
+	</style>
+</head>
+<body>
+	<main>
+		<header>
+			<h1>Projectile Motion</h1>
+			<p>Adjust the launch conditions and watch the projectile follow its path.</p>
+		</header>
+
+		<section class="layout" aria-label="Projectile motion simulator">
+			<div class="card stage">
+				<canvas id="simulation" aria-label="Animated projectile trajectory"></canvas>
+			</div>
+			<aside class="card controls">
+				<h2>Launch conditions</h2>
+				<div class="control">
+					<div class="label-row"><label for="speed">Initial speed</label><output id="speedValue">30 m/s</output></div>
+					<input id="speed" type="range" min="10" max="60" value="30" step="1">
+				</div>
+				<div class="control">
+					<div class="label-row"><label for="angle">Launch angle</label><output id="angleValue">45°</output></div>
+					<input id="angle" type="range" min="10" max="80" value="45" step="1">
+				</div>
+				<div class="control">
+					<div class="label-row"><label for="gravity">Gravity</label><output id="gravityValue">9.8 m/s²</output></div>
+					<input id="gravity" type="range" min="1.6" max="20" value="9.8" step="0.1">
+				</div>
+				<div class="buttons">
+					<button class="primary" id="playButton" type="button">▶ Play</button>
+					<button id="resetButton" type="button">↻ Reset</button>
+				</div>
+			</aside>
+		</section>
+
+		<section class="readouts" aria-label="Calculated results">
+			<div class="card metric"><span>Flight time</span><strong id="timeResult">—</strong></div>
+			<div class="card metric"><span>Maximum height</span><strong id="heightResult">—</strong></div>
+			<div class="card metric"><span>Horizontal range</span><strong id="rangeResult">—</strong></div>
+		</section>
+		<p class="hint">Ideal model: air resistance is ignored. The animation uses a scaled view of the calculated trajectory.</p>
+	</main>
+
+	<script>
+		(() => {
+			const canvas = document.getElementById('simulation');
+			const ctx = canvas.getContext('2d');
+			const speedInput = document.getElementById('speed');
+			const angleInput = document.getElementById('angle');
+			const gravityInput = document.getElementById('gravity');
+			const playButton = document.getElementById('playButton');
+			const resetButton = document.getElementById('resetButton');
+			const speedValue = document.getElementById('speedValue');
+			const angleValue = document.getElementById('angleValue');
+			const gravityValue = document.getElementById('gravityValue');
+			const timeResult = document.getElementById('timeResult');
+			const heightResult = document.getElementById('heightResult');
+			const rangeResult = document.getElementById('rangeResult');
+
+			let animationFrame = 0;
+			let elapsed = 0;
+			let playing = false;
+			let lastTimestamp = 0;
+			let trajectory = null;
+			let view = null;
+
+			function getMotion() {
+				const speed = Number(speedInput.value);
+				const angle = Number(angleInput.value) * Math.PI / 180;
+				const gravity = Number(gravityInput.value);
+				const vx = speed * Math.cos(angle);
+				const vy = speed * Math.sin(angle);
+				const flightTime = 2 * vy / gravity;
+				return { speed, angle, gravity, vx, vy, flightTime, range: vx * flightTime, maxHeight: vy * vy / (2 * gravity) };
+			}
+
+			function updateConditions() {
+				const motion = getMotion();
+				speedValue.value = `${motion.speed} m/s`;
+				angleValue.value = `${angleInput.value}°`;
+				gravityValue.value = `${motion.gravity.toFixed(1)} m/s²`;
+				timeResult.textContent = `${motion.flightTime.toFixed(2)} s`;
+				heightResult.textContent = `${motion.maxHeight.toFixed(2)} m`;
+				rangeResult.textContent = `${motion.range.toFixed(2)} m`;
+				trajectory = motion;
+				elapsed = 0;
+				playing = false;
+				lastTimestamp = 0;
+				playButton.textContent = '▶ Play';
+				draw();
+			}
+
+			function resizeCanvas() {
+				const rect = canvas.getBoundingClientRect();
+				if (!rect.width || !rect.height) return;
+				const ratio = window.devicePixelRatio || 1;
+				canvas.width = Math.round(rect.width * ratio);
+				canvas.height = Math.round(rect.height * ratio);
+				ctx.setTransform(ratio, 0, 0, ratio, 0, 0);
+				view = { width: rect.width, height: rect.height, ratio };
+				draw();
+			}
+
+			function draw() {
+				if (!view || !trajectory) return;
+				const { width, height } = view;
+				const { range, maxHeight, vx, vy, gravity, flightTime } = trajectory;
+				const margin = { left: 48, right: 24, top: 24, bottom: 38 };
+				const plotWidth = width - margin.left - margin.right;
+				const plotHeight = height - margin.top - margin.bottom;
+				if (plotWidth <= 0 || plotHeight <= 0) return;
+				const scaleX = plotWidth / (range * 1.12);
+				const scaleY = plotHeight / (maxHeight * 1.3);
+				const scale = Math.min(scaleX, scaleY);
+				const originX = margin.left;
+				const originY = height - margin.bottom;
+				const px = x => originX + x * scale;
+				const py = y => originY - y * scale;
+
+				ctx.clearRect(0, 0, width, height);
+				// Subtle plotting grid
+				ctx.lineWidth = 1;
+				ctx.strokeStyle = '#1c2c40';
+				const gridStep = Math.max(34, Math.min(70, plotWidth / 6));
+				for (let x = originX; x <= width - margin.right; x += gridStep) {
+					ctx.beginPath(); ctx.moveTo(x, margin.top); ctx.lineTo(x, originY); ctx.stroke();
+				}
+				for (let y = originY; y >= margin.top; y -= gridStep) {
+					ctx.beginPath(); ctx.moveTo(originX, y); ctx.lineTo(width - margin.right, y); ctx.stroke();
+				}
+				ctx.strokeStyle = '#8294aa';
+				ctx.lineWidth = 1.5;
+				ctx.beginPath(); ctx.moveTo(originX, margin.top); ctx.lineTo(originX, originY); ctx.lineTo(width - margin.right, originY); ctx.stroke();
+				ctx.fillStyle = '#9aabc3';
+				ctx.font = '12px system-ui, sans-serif';
+				ctx.fillText('Height (m)', 8, 17);
+				ctx.fillText('Distance (m)', Math.max(originX + 8, width - 94), height - 8);
+
+				// Dashed full trajectory
+				ctx.beginPath();
+				for (let i = 0; i <= 100; i++) {
+					const t = flightTime * i / 100;
+					const x = vx * t;
+					const y = Math.max(0, vy * t - 0.5 * gravity * t * t);
+					if (i === 0) ctx.moveTo(px(x), py(y)); else ctx.lineTo(px(x), py(y));
+				}
+				ctx.setLineDash([5, 6]);
+				ctx.strokeStyle = '#426078';
+				ctx.lineWidth = 2;
+				ctx.stroke();
+				ctx.setLineDash([]);
+
+				const t = Math.min(elapsed, flightTime);
+				const xNow = vx * t;
+				const yNow = Math.max(0, vy * t - 0.5 * gravity * t * t);
+				ctx.beginPath();
+				for (let i = 0; i <= 70; i++) {
+					const sampleT = t * i / 70;
+					const x = vx * sampleT;
+					const y = Math.max(0, vy * sampleT - 0.5 * gravity * sampleT * sampleT);
+					if (i === 0) ctx.moveTo(px(x), py(y)); else ctx.lineTo(px(x), py(y));
+				}
+				ctx.strokeStyle = '#54d6ff';
+				ctx.lineWidth = 3;
+				ctx.lineCap = 'round';
+				ctx.stroke();
+
+				// Initial velocity vector
+				if (elapsed < 0.35) {
+					const arrowLength = Math.min(60, plotWidth * 0.17);
+					const endX = originX + Math.cos(trajectory.angle) * arrowLength;
+					const endY = originY - Math.sin(trajectory.angle) * arrowLength;
+					ctx.strokeStyle = '#ffcb70';
+					ctx.fillStyle = '#ffcb70';
+					ctx.lineWidth = 2;
+					ctx.beginPath(); ctx.moveTo(originX, originY); ctx.lineTo(endX, endY); ctx.stroke();
+					const a = Math.atan2(endY - originY, endX - originX);
+					ctx.beginPath(); ctx.moveTo(endX, endY);
+					ctx.lineTo(endX - 9 * Math.cos(a - 0.45), endY - 9 * Math.sin(a - 0.45));
+					ctx.lineTo(endX - 9 * Math.cos(a + 0.45), endY - 9 * Math.sin(a + 0.45));
+					ctx.closePath(); ctx.fill();
+				}
+
+				const ballX = px(xNow), ballY = py(yNow);
+				ctx.shadowColor = '#54d6ff'; ctx.shadowBlur = 14;
+				ctx.beginPath(); ctx.arc(ballX, ballY, 7, 0, Math.PI * 2);
+				ctx.fillStyle = '#e9fbff'; ctx.fill();
+				ctx.shadowBlur = 0;
+				ctx.beginPath(); ctx.arc(ballX, ballY, 3, 0, Math.PI * 2);
+				ctx.fillStyle = '#54d6ff'; ctx.fill();
+			}
+
+			function animate(timestamp) {
+				if (!playing) return;
+				if (!lastTimestamp) lastTimestamp = timestamp;
+				const delta = Math.min((timestamp - lastTimestamp) / 1000, 0.05);
+				lastTimestamp = timestamp;
+				elapsed += delta * Math.max(0.7, trajectory.flightTime / 3.5);
+				if (elapsed >= trajectory.flightTime) {
+					elapsed = trajectory.flightTime;
+					playing = false;
+					playButton.textContent = '▶ Play again';
+				}
+				draw();
+				if (playing) animationFrame = requestAnimationFrame(animate);
+			}
+
+			playButton.addEventListener('click', () => {
+				if (playing) {
+					playing = false;
+					cancelAnimationFrame(animationFrame);
+					playButton.textContent = '▶ Resume';
+					return;
+				}
+				if (elapsed >= trajectory.flightTime) elapsed = 0;
+				playing = true;
+				lastTimestamp = 0;
+				playButton.textContent = '❚❚ Pause';
+				animationFrame = requestAnimationFrame(animate);
+			});
+			resetButton.addEventListener('click', updateConditions);
+			[speedInput, angleInput, gravityInput].forEach(input => input.addEventListener('input', updateConditions));
+			window.addEventListener('resize', resizeCanvas);
+			updateConditions();
+			resizeCanvas();
+		})();
+	</script>
+</body>
+</html>

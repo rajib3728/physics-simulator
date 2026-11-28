@@ -1,0 +1,337 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>Inclined Plane Simulation</title>
+  <style>
+    :root {
+      --primary: #1976d2;
+      --dark: #1a1a2e;
+      --card: #ffffff;
+      --muted: #64748b;
+      --slope: #aeb8c4;
+    }
+
+    * { box-sizing: border-box; }
+
+    body {
+      margin: 0;
+      min-height: 100vh;
+      font-family: Arial, Helvetica, sans-serif;
+      color: #243447;
+      background: linear-gradient(135deg, #eef5ff, #f8fbff);
+    }
+
+    header {
+      background: var(--dark);
+      color: white;
+      padding: 18px 30px;
+      box-shadow: 0 2px 8px rgba(0,0,0,.12);
+    }
+
+    header h1 {
+      margin: 0;
+      font-size: 24px;
+      letter-spacing: .3px;
+    }
+
+    main {
+      max-width: 1100px;
+      margin: 24px auto;
+      padding: 0 20px;
+      display: grid;
+      grid-template-columns: 280px 1fr;
+      gap: 20px;
+    }
+
+    .panel, .simulation {
+      background: var(--card);
+      border-radius: 10px;
+      box-shadow: 0 4px 16px rgba(30, 55, 90, .10);
+    }
+
+    .panel { padding: 20px; }
+
+    .panel h2 {
+      margin: 0 0 18px;
+      font-size: 18px;
+      color: var(--dark);
+    }
+
+    label {
+      display: block;
+      margin: 12px 0 7px;
+      font-weight: bold;
+      font-size: 14px;
+    }
+
+    input[type="number"] {
+      width: 100%;
+      padding: 10px;
+      border: 1px solid #ccd6e0;
+      border-radius: 6px;
+      font-size: 15px;
+    }
+
+    .button-row {
+      display: flex;
+      gap: 8px;
+      margin-top: 16px;
+    }
+
+    button {
+      flex: 1;
+      border: none;
+      border-radius: 6px;
+      padding: 10px;
+      color: white;
+      background: var(--primary);
+      cursor: pointer;
+      font-weight: bold;
+    }
+
+    button:hover { background: #125aa3; }
+
+    #resetBtn {
+      background: #64748b;
+    }
+
+    #resetBtn:hover { background: #475569; }
+
+    .results {
+      margin-top: 18px;
+      border-top: 1px solid #e4eaf1;
+      padding-top: 14px;
+      line-height: 1.8;
+      font-size: 14px;
+    }
+
+    .simulation {
+      min-height: 480px;
+      padding: 16px;
+      overflow: hidden;
+    }
+
+    canvas {
+      width: 100%;
+      height: 448px;
+      display: block;
+    }
+
+    @media (max-width: 760px) {
+      main { grid-template-columns: 1fr; }
+      .simulation { min-height: 380px; }
+      canvas { height: 348px; }
+    }
+  </style>
+</head>
+<body>
+  <header><h1>Inclined Plane: Sliding Object</h1></header>
+
+  <main>
+    <section class="panel">
+      <h2>Simulation Controls</h2>
+      <label for="angle">Inclination angle (degrees)</label>
+      <input id="angle" type="number" min="5" max="80" value="30">
+
+      <label for="friction">Coefficient of friction</label>
+      <input id="friction" type="number" min="0" max="2" step="0.01" value="0.10">
+
+      <div class="button-row">
+        <button id="startBtn" type="button">Start</button>
+        <button id="resetBtn" type="button">Reset</button>
+      </div>
+
+      <div class="results">
+        <div>Acceleration: <strong id="acceleration">—</strong> m/s²</div>
+        <div>Time: <strong id="time">0.00</strong> s</div>
+        <div>Status: <strong id="status">Ready</strong></div>
+      </div>
+    </section>
+
+    <section class="simulation">
+      <canvas id="canvas" aria-label="Sliding object on inclined plane"></canvas>
+    </section>
+  </main>
+
+  <script>
+    const canvas = document.getElementById('canvas');
+    const ctx = canvas.getContext('2d');
+    const angleInput = document.getElementById('angle');
+    const frictionInput = document.getElementById('friction');
+    const startBtn = document.getElementById('startBtn');
+    const resetBtn = document.getElementById('resetBtn');
+    const accelerationText = document.getElementById('acceleration');
+    const timeText = document.getElementById('time');
+    const statusText = document.getElementById('status');
+
+    const g = 9.8;
+    const planeLength = 8;
+    let angle = 30;
+    let progress = 0;
+    let velocity = 0;
+    let elapsed = 0;
+    let running = false;
+    let lastTimestamp = 0;
+
+    function resizeCanvas() {
+      const rect = canvas.getBoundingClientRect();
+      const ratio = window.devicePixelRatio || 1;
+      canvas.width = rect.width * ratio;
+      canvas.height = rect.height * ratio;
+      ctx.setTransform(ratio, 0, 0, ratio, 0, 0);
+      draw();
+    }
+
+    function draw() {
+      const width = canvas.clientWidth;
+      const height = canvas.clientHeight;
+      ctx.clearRect(0, 0, width, height);
+
+      angle = Math.max(5, Math.min(80, Number(angleInput.value) || 30));
+      const radians = angle * Math.PI / 180;
+
+      const groundY = height - 55;
+      const leftX = 55;
+      const planePixelLength = Math.min(width - 110, height * 1.35);
+      const planeTopX = leftX + planePixelLength * Math.cos(radians);
+      const planeTopY = groundY - planePixelLength * Math.sin(radians);
+
+      ctx.fillStyle = '#eef4f8';
+      ctx.fillRect(0, 0, width, height);
+
+      ctx.fillStyle = '#8b9aaa';
+      ctx.beginPath();
+      ctx.moveTo(leftX, groundY);
+      ctx.lineTo(planeTopX, planeTopY);
+      ctx.lineTo(planeTopX + 16, planeTopY + 16);
+      ctx.lineTo(leftX + 16, groundY);
+      ctx.closePath();
+      ctx.fill();
+
+      ctx.strokeStyle = '#6d7d8d';
+      ctx.lineWidth = 4;
+      ctx.beginPath();
+      ctx.moveTo(leftX, groundY);
+      ctx.lineTo(planeTopX, planeTopY);
+      ctx.stroke();
+
+      ctx.strokeStyle = '#9eabb8';
+      ctx.lineWidth = 2;
+      ctx.beginPath();
+      ctx.moveTo(leftX - 18, groundY);
+      ctx.lineTo(leftX + planePixelLength + 30, groundY);
+      ctx.stroke();
+
+      ctx.fillStyle = '#1976d2';
+      ctx.beginPath();
+      ctx.arc(leftX, groundY - 9, 7, 0, Math.PI * 2);
+      ctx.fill();
+
+      const objectDistance = progress * planePixelLength;
+      const objectX = planeTopX - objectDistance * Math.cos(radians);
+      const objectY = planeTopY + objectDistance * Math.sin(radians);
+
+      ctx.save();
+      ctx.translate(objectX, objectY);
+      ctx.rotate(radians);
+      ctx.fillStyle = '#f0a500';
+      ctx.fillRect(-15, -30, 30, 30);
+      ctx.strokeStyle = '#c47e00';
+      ctx.lineWidth = 2;
+      ctx.strokeRect(-15, -30, 30, 30);
+      ctx.restore();
+
+      ctx.fillStyle = '#243447';
+      ctx.font = 'bold 16px Arial';
+      ctx.fillText('Angle: ' + angle.toFixed(1) + '°', 18, 28);
+
+      ctx.strokeStyle = '#1976d2';
+      ctx.lineWidth = 2;
+      ctx.beginPath();
+      ctx.arc(leftX, groundY - 9, 34, -radians, 0);
+      ctx.stroke();
+    }
+
+    function reset() {
+      running = false;
+      progress = 0;
+      velocity = 0;
+      elapsed = 0;
+      lastTimestamp = 0;
+      timeText.textContent = '0.00';
+      statusText.textContent = 'Ready';
+      startBtn.textContent = 'Start';
+      updateAcceleration();
+      draw();
+    }
+
+    function updateAcceleration() {
+      const radians = Math.max(5, Math.min(80, Number(angleInput.value) || 30)) * Math.PI / 180;
+      const mu = Math.max(0, Math.min(2, Number(frictionInput.value) || 0));
+      const acceleration = Math.max(0, g * (Math.sin(radians) - mu * Math.cos(radians)));
+      accelerationText.textContent = acceleration.toFixed(2);
+      return acceleration;
+    }
+
+    function animate(timestamp) {
+      if (!running) return;
+      if (!lastTimestamp) lastTimestamp = timestamp;
+      const dt = Math.min((timestamp - lastTimestamp) / 1000, 0.03);
+      lastTimestamp = timestamp;
+
+      const acceleration = updateAcceleration();
+      if (acceleration <= 0) {
+        running = false;
+        statusText.textContent = 'Object does not slide';
+        startBtn.textContent = 'Start';
+        draw();
+        return;
+      }
+
+      velocity += acceleration * dt;
+      elapsed += dt;
+      const distance = planeLength * progress + velocity * dt;
+      progress = Math.min(1, distance / planeLength);
+
+      timeText.textContent = elapsed.toFixed(2);
+      draw();
+
+      if (progress >= 1) {
+        running = false;
+        statusText.textContent = 'At the bottom';
+        startBtn.textContent = 'Start';
+      } else {
+        requestAnimationFrame(animate);
+      }
+    }
+
+    startBtn.addEventListener('click', () => {
+      if (running) {
+        running = false;
+        statusText.textContent = 'Paused';
+        startBtn.textContent = 'Resume';
+        return;
+      }
+
+      if (progress >= 1) {
+        reset();
+      }
+      running = true;
+      statusText.textContent = 'Sliding';
+      startBtn.textContent = 'Pause';
+      lastTimestamp = 0;
+      requestAnimationFrame(animate);
+    });
+
+    resetBtn.addEventListener('click', reset);
+    angleInput.addEventListener('input', () => { if (!running) { updateAcceleration(); draw(); } });
+    frictionInput.addEventListener('input', updateAcceleration);
+    window.addEventListener('resize', resizeCanvas);
+
+    resizeCanvas();
+    reset();
+  </script>
+</body>
+</html>

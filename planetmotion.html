@@ -1,0 +1,245 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+	<meta charset="UTF-8">
+	<meta name="viewport" content="width=device-width, initial-scale=1.0">
+	<title>Planetary Motion Simulator</title>
+	<style>
+		:root {
+			color-scheme: dark;
+			--bg: #080d19;
+			--panel: #111a2b;
+			--muted: #9aa8c2;
+			--text: #edf3ff;
+			--line: #25334b;
+			--accent: #73d7ff;
+		}
+		* { box-sizing: border-box; }
+		body {
+			margin: 0;
+			min-height: 100vh;
+			padding: 28px;
+			color: var(--text);
+			background: radial-gradient(ellipse at 50% 5%, #172643 0, var(--bg) 58%);
+			font: 15px/1.5 system-ui, -apple-system, Segoe UI, sans-serif;
+		}
+		main { max-width: 1180px; margin: auto; }
+		header { margin: 0 0 22px; }
+		h1 { margin: 0 0 5px; font-size: clamp(1.7rem, 3vw, 2.4rem); letter-spacing: -.04em; }
+		header p { margin: 0; color: var(--muted); }
+		.layout { display: grid; grid-template-columns: minmax(0, 1fr) 285px; gap: 18px; }
+		.card { border: 1px solid var(--line); border-radius: 16px; background: rgba(17,26,43,.93); box-shadow: 0 18px 60px #0003; }
+		.stage { min-width: 0; overflow: hidden; }
+		.canvas-wrap { position: relative; height: min(66vh, 590px); min-height: 360px; background: #070c17; }
+		canvas { display: block; width: 100%; height: 100%; }
+		.hud { position: absolute; top: 14px; left: 16px; color: #b7c5dd; font-size: .82rem; pointer-events: none; }
+		.legend { display: flex; flex-wrap: wrap; gap: 12px 20px; padding: 14px 18px; border-top: 1px solid var(--line); }
+		.legend-item { display: flex; align-items: center; gap: 8px; color: #c8d3e6; font-size: .84rem; }
+		.dot { width: 9px; height: 9px; border-radius: 50%; }
+		aside { padding: 19px; }
+		h2 { margin: 0 0 16px; font-size: 1.05rem; }
+		.control { margin: 0 0 19px; }
+		.control label { display: flex; justify-content: space-between; gap: 8px; margin-bottom: 8px; color: #d7e1f1; font-size: .9rem; }
+		output { color: var(--accent); font-variant-numeric: tabular-nums; }
+		input[type="range"] { width: 100%; accent-color: var(--accent); }
+		select, button { width: 100%; min-height: 40px; border: 1px solid #34445f; border-radius: 9px; padding: 8px 10px; color: var(--text); background: #0c1423; font: inherit; }
+		.buttons { display: grid; grid-template-columns: 1fr 1fr; gap: 9px; margin: 17px 0 20px; }
+		button { cursor: pointer; font-weight: 650; transition: background .15s, border-color .15s; }
+		button:hover { border-color: var(--accent); background: #17243a; }
+		button.primary { color: #07111b; border-color: var(--accent); background: var(--accent); }
+		button.primary:hover { background: #9ce5ff; }
+		.readout { padding-top: 15px; border-top: 1px solid var(--line); }
+		.readout h3 { margin: 0 0 10px; font-size: .9rem; color: #d9e5f7; }
+		.stat { display: flex; justify-content: space-between; margin: 7px 0; color: var(--muted); font-size: .84rem; }
+		.stat strong { color: var(--text); font-weight: 550; }
+		.note { margin: 15px 0 0; color: #8f9db5; font-size: .77rem; }
+		@media (max-width: 760px) {
+			body { padding: 18px 12px; }
+			.layout { grid-template-columns: 1fr; }
+			.canvas-wrap { height: min(58vh, 500px); min-height: 300px; }
+			aside { display: grid; grid-template-columns: 1fr 1fr; gap: 0 18px; }
+			aside h2, .buttons, .readout, .note { grid-column: 1 / -1; }
+		}
+		@media (prefers-reduced-motion: reduce) { * { scroll-behavior: auto; } }
+	</style>
+</head>
+<body>
+	<main>
+		<header>
+			<h1>Planetary Motion Simulator</h1>
+			<p>Explore how orbital size and eccentricity shape a planet’s journey around its star.</p>
+		</header>
+		<div class="layout">
+			<section class="card stage" aria-label="Animated planetary orbits">
+				<div class="canvas-wrap">
+					<canvas id="orbitCanvas" aria-label="Animated diagram of a star and three orbiting planets"></canvas>
+					<div class="hud" id="status">Simulation running</div>
+				</div>
+				<div class="legend" id="legend" aria-label="Planet legend"></div>
+			</section>
+			<aside class="card">
+				<h2>Simulation controls</h2>
+				<div class="control">
+					<label for="planetSelect">Selected planet</label>
+					<select id="planetSelect" aria-label="Select a planet"></select>
+				</div>
+				<div class="control">
+					<label for="orbitSize">Orbit size <output id="sizeValue">—</output></label>
+					<input id="orbitSize" type="range" min="75" max="190" value="120" aria-label="Selected planet orbit size">
+				</div>
+				<div class="control">
+					<label for="eccentricity">Eccentricity <output id="eccValue">—</output></label>
+					<input id="eccentricity" type="range" min="0" max="0.65" step="0.01" value="0.15" aria-label="Selected planet orbital eccentricity">
+				</div>
+				<div class="control">
+					<label for="speed">Time speed <output id="speedValue">1.0×</output></label>
+					<input id="speed" type="range" min="0.2" max="4" step="0.1" value="1" aria-label="Simulation speed">
+				</div>
+				<div class="buttons">
+					<button class="primary" id="playBtn" type="button">❚❚ Pause</button>
+					<button id="resetBtn" type="button">↺ Reset</button>
+				</div>
+				<div class="readout" aria-live="polite">
+					<h3>Selected planet</h3>
+					<div class="stat"><span>Orbital period</span><strong id="periodReadout">—</strong></div>
+					<div class="stat"><span>Orbit shape</span><strong id="shapeReadout">—</strong></div>
+					<div class="stat"><span>Current position</span><strong id="positionReadout">—</strong></div>
+				</div>
+				<p class="note">Illustrative model: planets follow Keplerian ellipses; sizes, distances, and periods are not to scale.</p>
+			</aside>
+		</div>
+	</main>
+	<script>
+		(() => {
+			const canvas = document.getElementById('orbitCanvas');
+			const ctx = canvas.getContext('2d');
+			const select = document.getElementById('planetSelect');
+			const sizeSlider = document.getElementById('orbitSize');
+			const eccSlider = document.getElementById('eccentricity');
+			const speedSlider = document.getElementById('speed');
+			const planets = [
+				{ name: 'Aurelia', color: '#67d8ff', size: 78, e: 0.08, phase: 1.2, radius: 4, period: 0.45 },
+				{ name: 'Terra', color: '#78e09c', size: 124, e: 0.15, phase: 3.5, radius: 5, period: 1 },
+				{ name: 'Cinder', color: '#ffad72', size: 177, e: 0.27, phase: 5.2, radius: 6, period: 1.85 }
+			];
+			let selected = 1;
+			let playing = true;
+			let time = 0;
+			let lastTime = 0;
+			let width = 0;
+			let height = 0;
+			let dpr = 1;
+			let stars = [];
+
+			planets.forEach((planet, index) => {
+				const option = document.createElement('option');
+				option.value = index;
+				option.textContent = planet.name;
+				select.appendChild(option);
+				const item = document.createElement('div');
+				item.className = 'legend-item';
+				item.innerHTML = `<span class="dot" style="background:${planet.color}"></span>${planet.name}`;
+				document.getElementById('legend').appendChild(item);
+			});
+
+			function resize() {
+				const rect = canvas.getBoundingClientRect();
+				dpr = Math.min(window.devicePixelRatio || 1, 2);
+				width = rect.width;
+				height = rect.height;
+				canvas.width = Math.round(width * dpr);
+				canvas.height = Math.round(height * dpr);
+				ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
+				let seed = 4261;
+				const random = () => { seed = (seed * 16807) % 2147483647; return (seed - 1) / 2147483646; };
+				stars = Array.from({ length: Math.floor(width * height / 4200) }, () => ({ x: random() * width, y: random() * height, r: random() * 1.2 + .25, a: random() * .6 + .15 }));
+			}
+
+			function updateControls() {
+				const p = planets[selected];
+				sizeSlider.value = p.size;
+				eccSlider.value = p.e;
+				document.getElementById('sizeValue').textContent = `${p.size} units`;
+				document.getElementById('eccValue').textContent = p.e.toFixed(2);
+				document.getElementById('periodReadout').textContent = `${p.period.toFixed(2)} years`;
+				document.getElementById('shapeReadout').textContent = p.e < .03 ? 'Nearly circular' : p.e < .25 ? 'Mild ellipse' : 'Elongated ellipse';
+			}
+
+			function draw(timestamp) {
+				const dt = lastTime ? Math.min((timestamp - lastTime) / 1000, .05) : 0;
+				lastTime = timestamp;
+				if (playing) time += dt * Number(speedSlider.value) * .55;
+				ctx.clearRect(0, 0, width, height);
+				const background = ctx.createRadialGradient(width * .5, height * .48, 0, width * .5, height * .48, Math.max(width, height) * .67);
+				background.addColorStop(0, '#111d32');
+				background.addColorStop(1, '#070c17');
+				ctx.fillStyle = background;
+				ctx.fillRect(0, 0, width, height);
+				stars.forEach(star => { ctx.globalAlpha = star.a; ctx.fillStyle = '#d9e8ff'; ctx.beginPath(); ctx.arc(star.x, star.y, star.r, 0, Math.PI * 2); ctx.fill(); });
+				ctx.globalAlpha = 1;
+
+				const cx = width * .5;
+				const cy = height * .52;
+				const maxOrbit = Math.min(width * .43, height * .42, 225);
+				const scale = maxOrbit / 190;
+				planets.forEach((p, index) => {
+					const a = p.size * scale;
+					const e = p.e;
+					const b = a * Math.sqrt(1 - e * e);
+					const focusOffset = a * e;
+					ctx.beginPath();
+					ctx.ellipse(cx - focusOffset, cy, a, b, 0, 0, Math.PI * 2);
+					ctx.strokeStyle = index === selected ? '#8298bb88' : '#45546d88';
+					ctx.lineWidth = index === selected ? 1.5 : 1;
+					ctx.setLineDash(index === selected ? [] : [3, 5]);
+					ctx.stroke();
+					ctx.setLineDash([]);
+
+					const mean = p.phase + time * (2 * Math.PI / p.period);
+					let eccentricAnomaly = mean;
+					for (let n = 0; n < 5; n++) eccentricAnomaly -= (eccentricAnomaly - e * Math.sin(eccentricAnomaly) - mean) / (1 - e * Math.cos(eccentricAnomaly));
+					const px = cx - focusOffset + a * Math.cos(eccentricAnomaly);
+					const py = cy + b * Math.sin(eccentricAnomaly);
+					if (index === selected) {
+						ctx.beginPath(); ctx.arc(px, py, p.radius + 8, 0, Math.PI * 2);
+						ctx.strokeStyle = p.color + '66'; ctx.lineWidth = 1.2; ctx.stroke();
+					}
+					const glow = ctx.createRadialGradient(px, py, 0, px, py, p.radius * 3);
+					glow.addColorStop(0, p.color + 'bb'); glow.addColorStop(1, p.color + '00');
+					ctx.fillStyle = glow; ctx.beginPath(); ctx.arc(px, py, p.radius * 3, 0, Math.PI * 2); ctx.fill();
+					ctx.fillStyle = p.color; ctx.beginPath(); ctx.arc(px, py, p.radius, 0, Math.PI * 2); ctx.fill();
+					ctx.font = '12px system-ui'; ctx.fillStyle = '#d7e2f4'; ctx.fillText(p.name, px + p.radius + 7, py - 7);
+					if (index === selected) document.getElementById('positionReadout').textContent = `${(mean % (2 * Math.PI) * 180 / Math.PI).toFixed(0)}° around orbit`;
+				});
+
+				const sunGlow = ctx.createRadialGradient(cx, cy, 2, cx, cy, 34);
+				sunGlow.addColorStop(0, '#fff8c7'); sunGlow.addColorStop(.18, '#ffd86a'); sunGlow.addColorStop(1, '#ffb52e00');
+				ctx.fillStyle = sunGlow; ctx.beginPath(); ctx.arc(cx, cy, 34, 0, Math.PI * 2); ctx.fill();
+				ctx.fillStyle = '#fff2b0'; ctx.beginPath(); ctx.arc(cx, cy, 7, 0, Math.PI * 2); ctx.fill();
+				requestAnimationFrame(draw);
+			}
+
+			select.addEventListener('change', () => { selected = Number(select.value); updateControls(); });
+			sizeSlider.addEventListener('input', () => { planets[selected].size = Number(sizeSlider.value); updateControls(); });
+			eccSlider.addEventListener('input', () => { planets[selected].e = Number(eccSlider.value); updateControls(); });
+			speedSlider.addEventListener('input', () => { document.getElementById('speedValue').textContent = `${Number(speedSlider.value).toFixed(1)}×`; });
+			document.getElementById('playBtn').addEventListener('click', event => {
+				playing = !playing;
+				event.currentTarget.textContent = playing ? '❚❚ Pause' : '▶ Resume';
+				document.getElementById('status').textContent = playing ? 'Simulation running' : 'Simulation paused';
+			});
+			document.getElementById('resetBtn').addEventListener('click', () => {
+				time = 0;
+				planets[0].size = 78; planets[0].e = .08;
+				planets[1].size = 124; planets[1].e = .15;
+				planets[2].size = 177; planets[2].e = .27;
+				selected = 1; select.value = '1'; speedSlider.value = 1;
+				document.getElementById('speedValue').textContent = '1.0×';
+				updateControls();
+			});
+			window.addEventListener('resize', resize);
+			resize(); updateControls(); requestAnimationFrame(draw);
+		})();
+	</script>
+</body>
+</html>

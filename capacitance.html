@@ -1,0 +1,207 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>Capacitance Simulation</title>
+  <style>
+    * { box-sizing: border-box; }
+    body {
+      margin: 0;
+      min-height: 100vh;
+      font-family: Arial, sans-serif;
+      color: #eaf2ff;
+      background: radial-gradient(circle at top, #18375e, #07111f 75%);
+      display: grid;
+      place-items: center;
+    }
+    .app {
+      width: min(960px, 94vw);
+      padding: 24px;
+      border: 1px solid #2d4d70;
+      border-radius: 18px;
+      background: rgba(7, 17, 31, 0.92);
+      box-shadow: 0 20px 50px rgba(0,0,0,.35);
+    }
+    h1 { margin: 0 0 18px; text-align: center; }
+    .grid { display: grid; grid-template-columns: 280px 1fr; gap: 24px; }
+    .panel {
+      padding: 18px;
+      border-radius: 12px;
+      background: #101f33;
+      border: 1px solid #294661;
+    }
+    label { display: block; margin: 14px 0 6px; color: #b9cbea; }
+    input[type="number"] {
+      width: 100%;
+      padding: 10px;
+      border: 1px solid #4b6682;
+      border-radius: 8px;
+      background: #091525;
+      color: white;
+      font-size: 16px;
+    }
+    input[type="range"] { width: 100%; accent-color: #57a6ff; }
+    .result { margin-top: 18px; padding: 12px; border-radius: 8px; background: #07111f; }
+    .result strong { color: #75caff; }
+    canvas {
+      width: 100%;
+      height: 420px;
+      display: block;
+      border-radius: 12px;
+      background: linear-gradient(180deg, #111f32, #091420);
+    }
+    @media (max-width: 720px) {
+      .grid { grid-template-columns: 1fr; }
+      canvas { height: 330px; }
+    }
+  </style>
+</head>
+<body>
+  <main class="app">
+    <h1>Capacitance Simulator</h1>
+    <div class="grid">
+      <section class="panel">
+        <label for="charge">Charge Q (μC)</label>
+        <input id="charge" type="number" min="0" max="50" step="0.1" value="20">
+        <input id="chargeRange" type="range" min="0" max="50" step="0.1" value="20">
+
+        <label for="voltage">Voltage V (V)</label>
+        <input id="voltage" type="number" min="0" max="20" step="0.1" value="10">
+        <input id="voltageRange" type="range" min="0" max="20" step="0.1" value="10">
+
+        <div class="result">
+          Capacitance C = Q / V<br>
+          <strong id="capacitance">2.00 μF</strong>
+        </div>
+      </section>
+
+      <canvas id="canvas"></canvas>
+    </div>
+  </main>
+
+  <script>
+    const chargeInput = document.getElementById('charge');
+    const voltageInput = document.getElementById('voltage');
+    const chargeRange = document.getElementById('chargeRange');
+    const voltageRange = document.getElementById('voltageRange');
+    const capacitanceText = document.getElementById('capacitance');
+    const canvas = document.getElementById('canvas');
+    const ctx = canvas.getContext('2d');
+
+    let charge = 20;
+    let voltage = 10;
+
+    function resize() {
+      const dpr = window.devicePixelRatio || 1;
+      canvas.width = canvas.clientWidth * dpr;
+      canvas.height = canvas.clientHeight * dpr;
+      ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
+      draw();
+    }
+
+    function sync(source, numberInput, rangeInput) {
+      let value = Math.max(Number(source.min), Math.min(Number(source.max), Number(source.value) || 0));
+      numberInput.value = value;
+      rangeInput.value = value;
+      charge = Number(chargeInput.value);
+      voltage = Number(voltageInput.value);
+      draw();
+    }
+
+    chargeInput.addEventListener('input', () => sync(chargeInput, chargeInput, chargeRange));
+    chargeRange.addEventListener('input', () => sync(chargeRange, chargeInput, chargeRange));
+    voltageInput.addEventListener('input', () => sync(voltageInput, voltageInput, voltageRange));
+    voltageRange.addEventListener('input', () => sync(voltageRange, voltageInput, voltageRange));
+
+    function drawParticles(w, h, plateY) {
+      const plateW = w * 0.34;
+      const leftX = w * 0.18;
+      const rightX = w * 0.82;
+      const amount = Math.round(charge);
+
+      ctx.fillStyle = '#7ee3ff';
+      ctx.font = '16px Arial';
+      ctx.textAlign = 'center';
+      ctx.fillText('+', leftX - plateW * 0.42, plateY - 56);
+      ctx.fillText('+', rightX - plateW * 0.42, plateY - 56);
+
+      ctx.font = 'bold 16px Arial';
+      for (let i = 0; i < 12; i++) {
+        const x = leftX - plateW * 0.36 + (i % 4) * plateW * 0.23;
+        const y = plateY - 35 + Math.floor(i / 4) * 26;
+        ctx.fillStyle = '#55c7ff';
+        ctx.globalAlpha = 0.35 + (amount / 50) * 0.65;
+        ctx.beginPath(); ctx.arc(x, y, 5, 0, Math.PI * 2); ctx.fill();
+
+        ctx.fillStyle = '#ff7d91';
+        ctx.beginPath(); ctx.arc(rightX - plateW * 0.36 + (i % 4) * plateW * 0.23, y, 5, 0, Math.PI * 2); ctx.fill();
+      }
+      ctx.globalAlpha = 1;
+    }
+
+    function draw() {
+      const w = canvas.clientWidth;
+      const h = canvas.clientHeight;
+      ctx.clearRect(0, 0, w, h);
+
+      const plateY = h * 0.48;
+      const plateW = w * 0.34;
+      const leftX = w * 0.18;
+      const rightX = w * 0.82;
+
+      ctx.fillStyle = '#d8efff';
+      ctx.shadowBlur = 12;
+      ctx.shadowColor = '#75caff';
+      ctx.fillRect(leftX - plateW / 2, plateY - 60, plateW, 120);
+      ctx.fillRect(rightX - plateW / 2, plateY - 60, plateW, 120);
+      ctx.shadowBlur = 0;
+
+      ctx.fillStyle = '#4da8ff';
+      ctx.fillRect(leftX - plateW / 2, plateY - 60, 9, 120);
+      ctx.fillStyle = '#ff7188';
+      ctx.fillRect(rightX + plateW / 2 - 9, plateY - 60, 9, 120);
+
+      drawParticles(w, h, plateY);
+
+      ctx.strokeStyle = '#75caff';
+      ctx.lineWidth = 2;
+      ctx.setLineDash([7, 8]);
+      ctx.beginPath();
+      ctx.moveTo(leftX + plateW / 2, plateY);
+      ctx.lineTo(rightX - plateW / 2, plateY);
+      ctx.stroke();
+      ctx.setLineDash([]);
+
+      const cap = voltage > 0 ? charge / voltage : 0;
+      capacitanceText.textContent = cap.toFixed(2) + ' μF';
+
+      ctx.fillStyle = '#b9cbea';
+      ctx.font = '16px Arial';
+      ctx.textAlign = 'center';
+      ctx.fillText('Positive plate', leftX, plateY + 90);
+      ctx.fillText('Negative plate', rightX, plateY + 90);
+      ctx.fillStyle = '#75caff';
+      ctx.font = 'bold 20px Arial';
+      ctx.fillText('Electric field', w / 2, plateY - 5);
+
+      ctx.fillStyle = 'white';
+      ctx.font = '18px Arial';
+      ctx.fillText(`Q = ${charge.toFixed(1)} μC`, w / 2, 45);
+      ctx.fillText(`V = ${voltage.toFixed(1)} V`, w / 2, 72);
+
+      ctx.strokeStyle = '#ffd166';
+      ctx.lineWidth = 3;
+      ctx.beginPath();
+      ctx.moveTo(leftX - plateW / 2 - 30, plateY + 145);
+      ctx.lineTo(leftX - plateW / 2 - 30, plateY + 175);
+      ctx.lineTo(rightX + plateW / 2 + 30, plateY + 175);
+      ctx.lineTo(rightX + plateW / 2 + 30, plateY + 145);
+      ctx.stroke();
+    }
+
+    window.addEventListener('resize', resize);
+    resize();
+  </script>
+</body>
+</html>

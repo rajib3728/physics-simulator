@@ -1,0 +1,471 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Gravitational Potential Simulator</title>
+  <style>
+    :root {
+      --navy: #081426;
+      --panel: rgba(12, 28, 52, 0.92);
+      --cyan: #56d8ff;
+      --gold: #ffd166;
+      --text: #edf7ff;
+    }
+
+    * { box-sizing: border-box; }
+
+    body {
+      margin: 0;
+      min-height: 100vh;
+      overflow: hidden;
+      font-family: Inter, Arial, sans-serif;
+      color: var(--text);
+      background:
+        radial-gradient(circle at 15% 20%, rgba(53, 109, 180, 0.25), transparent 28%),
+        radial-gradient(circle at 80% 75%, rgba(27, 80, 142, 0.18), transparent 30%),
+        var(--navy);
+    }
+
+    .app {
+      display: grid;
+      grid-template-columns: 260px 1fr;
+      height: 100vh;
+    }
+
+    aside {
+      z-index: 2;
+      padding: 28px 22px;
+      background: var(--panel);
+      border-right: 1px solid rgba(116, 202, 255, 0.16);
+      box-shadow: 12px 0 40px rgba(0, 0, 0, 0.16);
+    }
+
+    h1 {
+      margin: 0 0 6px;
+      font-size: 22px;
+      line-height: 1.15;
+      color: #fff;
+    }
+
+    .subtitle {
+      margin: 0 0 28px;
+      color: #91a9c2;
+      font-size: 12px;
+      letter-spacing: 1.2px;
+      text-transform: uppercase;
+    }
+
+    .control {
+      margin-bottom: 22px;
+    }
+
+    .label-row {
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      margin-bottom: 10px;
+      font-size: 13px;
+      color: #bcd0e4;
+    }
+
+    .value {
+      min-width: 64px;
+      padding: 4px 7px;
+      text-align: center;
+      border: 1px solid rgba(86, 216, 255, 0.25);
+      border-radius: 6px;
+      color: var(--cyan);
+      background: rgba(86, 216, 255, 0.06);
+      font-weight: 700;
+    }
+
+    input[type="range"] {
+      width: 100%;
+      accent-color: var(--cyan);
+    }
+
+    .toggle-row {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      margin: 12px 0;
+      color: #bcd0e4;
+      font-size: 13px;
+    }
+
+    input[type="checkbox"] { accent-color: var(--cyan); }
+
+    .formula {
+      margin-top: 26px;
+      padding: 14px;
+      border-radius: 10px;
+      border: 1px solid rgba(255, 255, 255, 0.08);
+      background: rgba(255, 255, 255, 0.035);
+      color: #aebfd0;
+      font-family: Georgia, serif;
+      line-height: 1.7;
+    }
+
+    .formula strong {
+      display: block;
+      margin-bottom: 4px;
+      color: var(--gold);
+      font-family: Inter, Arial, sans-serif;
+      font-size: 11px;
+      letter-spacing: 1px;
+      text-transform: uppercase;
+    }
+
+    main {
+      position: relative;
+      min-width: 0;
+    }
+
+    canvas {
+      display: block;
+      width: 100%;
+      height: 100%;
+      cursor: crosshair;
+    }
+
+    .readout {
+      position: absolute;
+      right: 24px;
+      top: 20px;
+      width: 210px;
+      padding: 14px 16px;
+      border: 1px solid rgba(86, 216, 255, 0.16);
+      border-radius: 12px;
+      background: rgba(5, 18, 35, 0.78);
+      backdrop-filter: blur(8px);
+      pointer-events: none;
+    }
+
+    .readout div {
+      display: flex;
+      justify-content: space-between;
+      margin: 5px 0;
+      font-size: 13px;
+      color: #91a9c2;
+    }
+
+    .readout b { color: var(--cyan); }
+
+    .hint {
+      position: absolute;
+      left: 24px;
+      bottom: 18px;
+      color: #7f96af;
+      font-size: 12px;
+      pointer-events: none;
+    }
+
+    @media (max-width: 700px) {
+      .app { grid-template-columns: 210px 1fr; }
+      aside { padding: 20px 14px; }
+      h1 { font-size: 17px; }
+      .readout { right: 10px; width: 175px; }
+    }
+  </style>
+</head>
+<body>
+  <div class="app">
+    <aside>
+      <h1>Gravitational<br>Potential</h1>
+      <p class="subtitle">Field simulation</p>
+
+      <div class="control">
+        <div class="label-row">
+          <span>Central mass</span>
+          <span class="value" id="massValue">50 M</span>
+        </div>
+        <input id="mass" type="range" min="10" max="100" value="50">
+      </div>
+
+      <div class="control">
+        <div class="label-row">
+          <span>Orbital speed</span>
+          <span class="value" id="speedValue">1.0×</span>
+        </div>
+        <input id="speed" type="range" min="0" max="20" value="10">
+      </div>
+
+      <div class="toggle-row">
+        <span>Equipotential lines</span>
+        <input id="contours" type="checkbox" checked>
+      </div>
+
+      <div class="toggle-row">
+        <span>Gravity vectors</span>
+        <input id="vectors" type="checkbox" checked>
+      </div>
+
+      <div class="toggle-row">
+        <span>Auto orbit</span>
+        <input id="orbit" type="checkbox" checked>
+      </div>
+
+      <div class="formula">
+        <strong>Newtonian potential</strong>
+        Φ(r) = −GM / r
+      </div>
+    </aside>
+
+    <main id="stage">
+      <canvas id="canvas"></canvas>
+      <div class="readout">
+        <div><span>Potential</span><b id="potential">−0.00</b></div>
+        <div><span>Distance</span><b id="distance">0.00 au</b></div>
+        <div><span>Field</span><b id="field">0.00</b></div>
+      </div>
+      <div class="hint">Drag the small test mass • Click to reposition it</div>
+    </main>
+  </div>
+
+  <script>
+    const canvas = document.getElementById('canvas');
+    const ctx = canvas.getContext('2d');
+    const stage = document.getElementById('stage');
+
+    const massInput = document.getElementById('mass');
+    const speedInput = document.getElementById('speed');
+    const contourInput = document.getElementById('contours');
+    const vectorInput = document.getElementBy = document.getElementById('vectors');
+    const orbitInput = document.getElementById('orbit');
+
+    let width = 0, height = 0, dpr = 1;
+    let mass = 50;
+    let speedScale = 1;
+    let testMass = { x: 0, y: 0, vx: 0, vy: 0 };
+    let dragging = false;
+    let initialized = false;
+
+    function resize() {
+      const rect = stage.getBoundingBy();
+    }
+
+    function resizeCanvas() {
+      const rect = stage.getBoundingClientRect();
+      dpr = Math.min(window.devicePixelRatio || 1, 2);
+      width = rect.width;
+      height = rect.height;
+      canvas.width = width * dpr;
+      canvas.height = height * dpr;
+      canvas.style.width = width + 'px';
+      canvas.style.height = height + 'px';
+      ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
+      if (!initialized) {
+        testMass.x = width * 0.68;
+        testMass.y = height * 0.48;
+        initialized = true;
+      }
+    }
+
+    function center() {
+      return { x: width * 0.5, y: height * 0.5 };
+    }
+
+    massInput.addEventListener('input', () => {
+      mass = Number(massInput.value);
+      document.getElementById('massValue').textContent = mass + ' M';
+    });
+
+    speedInput.addEventListener('input', () => {
+      speedScale = Number(speedInput.value) / 10;
+      document.getElementById('speedValue').textContent = speedScale.toFixed(1) + '×';
+    });
+
+    canvas.addEventListener('pointerdown', e => {
+      const p = pointerPosition(e);
+      const c = center();
+      const dx = p.x - testMass.x;
+      const dy = p.y - testMass.y;
+      if (Math.hypot(dx, dy) < 24) {
+        dragging = true;
+        orbitInput.checked = false;
+        canvas.setPointerCapture(e.pointerId);
+      } else {
+        testMass.x = p.x;
+        testMass.y = p.y;
+        testMass.vx = -(p.y - c.y) * 0.012 * speedScale;
+        testMass.vy = (p.x - c.x) * 0.012 * speedScale;
+      }
+    });
+
+    canvas.addEventListener('pointermove', e => {
+      const p = pointerPosition(e);
+      if (dragging) {
+        testMass.x = p.x;
+        testMass.y = p.y;
+        testMass.vx = 0;
+        testMass.vy = 0;
+      } else {
+        updateReadout(p.x, p.y);
+      }
+    });
+
+    canvas.addEventListener('pointerup', () => { dragging = false; });
+
+    function pointerPosition(e) {
+      const rect = canvas.getBoundingClientRect();
+      return { x: e.clientX - rect.left, y: e.clientY - rect.top };
+    }
+
+    function drawGrid(c) {
+      ctx.strokeStyle = 'rgba(119, 168, 208, 0.055)';
+      ctx.lineWidth = 1;
+      for (let x = c.x % 40; x < width; x += 40) {
+        ctx.beginPath(); ctx.moveTo(x, 0); ctx.lineTo(x, height); ctx.stroke();
+      }
+      for (let y = c.y % 40; y < height; y += 40) {
+        ctx.beginPath(); ctx.moveTo(0, y); ctx.lineTo(width, y); ctx.stroke();
+      }
+      ctx.strokeStyle = 'rgba(119, 168, 208, 0.12)';
+      ctx.beginPath(); ctx.moveTo(c.x, 0); ctx.lineTo(c.x, height); ctx.stroke();
+      ctx.beginPath(); ctx.moveTo(0, c.y); ctx.lineTo(width, c.y); ctx.stroke();
+    }
+
+    function drawContours(c) {
+      if (!contourInput.checked) return;
+      for (let r = 55; r < Math.max(width, height) * 0.75; r += 42) {
+        ctx.beginPath();
+        ctx.arc(c.x, c.y, r, 0, Math.PI * 2);
+        const alpha = Math.max(0.08, 0.38 - r / 900);
+        ctx.strokeStyle = `rgba(86, 216, 255, ${alpha})`;
+        ctx.lineWidth = r % 84 === 55 ? 1.2 : 0.7;
+        ctx.stroke();
+      }
+    }
+
+    function drawVectors(c) {
+      if (!vectorInput.checked) return;
+      ctx.strokeStyle = 'rgba(255, 209, 102, 0.32)';
+      ctx.fillStyle = 'rgba(255, 209, 102, 0.55)';
+      ctx.lineWidth = 1;
+      for (let x = 80; x < width; x += 80) {
+        for (let y = 80; y < height; y += 80) {
+          const dx = c.x - x;
+          const dy = c.y - y;
+          const dist = Math.hypot(dx, dy);
+          if (dist < 38) continue;
+          const len = Math.max(5, Math.min(18, 350 / dist));
+          const ux = dx / dist, uy = dy / dist;
+          const ex = x + ux * len, ey = y + uy * len;
+          ctx.beginPath(); ctx.moveTo(x, y); ctx.lineTo(ex, ey); ctx.stroke();
+          ctx.beginPath(); ctx.moveTo(ex, ey);
+          ctx.lineTo(ex - ux * 5 - uy * 3, ey - uy * 5 + ux * 3);
+          ctx.lineTo(ex - ux * 5 + uy * 3, ey - uy * 5 - ux * 3);
+          ctx.closePath(); ctx.fill();
+        }
+      }
+    }
+
+    function drawPotential(c) {
+      const gradient = ctx.createRadialGradient(c.x, c.y, 8, c.x, c.y, 270);
+      gradient.addColorStop(0, `rgba(255, 174, 74, ${0.30 + mass / 500})`);
+      gradient.addColorStop(0.12, 'rgba(255, 209, 102, 0.16)');
+      gradient.addColorStop(0.45, 'rgba(86, 216, 255, 0.055)');
+      gradient.addColorStop(1, 'rgba(86, 216, 255, 0)');
+      ctx.fillStyle = gradient;
+      ctx.beginPath(); ctx.arc(c.x, c.y, 270, 0, Math.PI * 2); ctx.fill();
+
+      const core = ctx.createRadialGradient(c.x - 7, c.y - 7, 3, c.x, c.y, 24);
+      core.addColorStop(0, '#fff4ca');
+      core.addColorStop(0.2, '#ffd166');
+      core.addColorStop(0.75, '#ec8b35');
+      core.addColorStop(1, '#9f4223');
+      ctx.fillStyle = core;
+      ctx.beginPath(); ctx.arc(c.x, c.y, 19 + mass * 0.035, 0, Math.PI * 2); ctx.fill();
+      ctx.strokeStyle = 'rgba(255, 209, 102, 0.85)';
+      ctx.lineWidth = 2;
+      ctx.stroke();
+    }
+
+    function drawTestMass(c) {
+      ctx.save();
+      ctx.shadowColor = '#56d8ff';
+      ctx.shadowBlur = 12;
+      ctx.fillStyle = '#9eeaff';
+      ctx.beginPath(); ctx.arc(testMass.x, testMass.y, 7, 0, Math.PI * 2); ctx.fill();
+      ctx.restore();
+      ctx.strokeStyle = 'rgba(158, 234, 255, 0.7)';
+      ctx.lineWidth = 1;
+      ctx.beginPath(); ctx.arc(testMass.x, testMass.y, 12, 0, Math.PI * 2); ctx.stroke();
+
+      const dx = c.x - testMass.x;
+      const dy = c.y - testMass.y;
+      const dist = Math.max(1, Math.hypot(dx, dy));
+      ctx.strokeStyle = 'rgba(158, 234, 255, 0.18)';
+      ctx.setLineDash([4, 5]);
+      ctx.beginPath(); ctx.moveTo(testMass.x, testMass.y); ctx.lineTo(testMass.x + dx * 0.35, testMass.y + dy * 0.35); ctx.stroke();
+      ctx.setLineDash([]);
+    }
+
+    function updateOrbit(c) {
+      if (!orbitInput.checked || dragging) return;
+      const dx = testMass.x - c.x;
+      const dy = testMass.y - c.y;
+      const dist = Math.hypot(dx, dy);
+      if (dist < 45) {
+        testMass.x = c.x + 180;
+        testMass.y = c.y;
+        testMass.vx = 0;
+        testMass.vy = 2.2;
+        return;
+      }
+      const G = 0.000018 * mass;
+      const ax = -G * dx / (dist * dist * dist);
+      const ay = -G * dy / (dist * dist * dist);
+      testMass.vx += ax * speedScale;
+      testMass.vy += ay * speedScale;
+      testMass.x += testMass.vx * speedScale;
+      testMass.y += testMass.vy * speedScale;
+
+      if (!initialized) initializeOrbit(c);
+    }
+
+    function initializeOrbit(c) {
+      const dx = testMass.x - c.x;
+      const dy = testMass.y - c.y;
+      const dist = Math.hypot(dx, dy);
+      const tangentialSpeed = Math.sqrt(0.000018 * mass / dist) * 90;
+      testMass.vx = -dy / dist * tangentialSpeed;
+      testMass.vy = dx / dist * tangentialSpeed;
+    }
+
+    function updateReadout(x, y) {
+      const c = center();
+      const dx = x - c.x;
+      const dy = y - c.y;
+      const r = Math.max(20, Math.hypot(dx, dy));
+      const au = r / 100;
+      const potential = -(0.000018 * mass) / (r / 100);
+      const field = (0.000018 * mass) / (au * au);
+      document.getElementById('potential').textContent = potential.toFixed(3);
+      document.getElementById('distance').textContent = au.toFixed(2) + ' au';
+      document.getElementById('field').textContent = field.toFixed(3);
+    }
+
+    let lastTime = performance.now();
+    function animate(now) {
+      const c = center();
+      ctx.clearRect(0, 0, width, height);
+      drawGrid(c);
+      drawPotential(c);
+      drawContours(c);
+      drawVectors(c);
+      if (!initialized) { initialized = true; initializeOrbit(c); }
+      updateOrbit(c);
+      drawTestMass(c);
+      updateReadout(testMass.x, testMass.y);
+      lastTime = now;
+      requestAnimationFrame(animate);
+    }
+
+    window.addEventListener('resize', resizeCanvas);
+    resizeCanvas();
+    requestAnimationFrame(animate);
+  </script>
+</body>
+</html>
