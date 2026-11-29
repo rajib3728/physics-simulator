@@ -1,0 +1,104 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+	<meta charset="UTF-8">
+	<meta name="viewport" content="width=device-width, initial-scale=1.0">
+	<title>Antenna Height vs Range Simulator</title>
+	<style>
+		:root{color-scheme:dark;--bg:#08111f;--panel:#111d30;--line:#263650;--text:#e8f0ff;--muted:#9aabc4;--cyan:#54d6ee;--lime:#b7f36b}
+		*{box-sizing:border-box}body{margin:0;min-height:100vh;padding:28px 18px;background:radial-gradient(ellipse at 50% -20%,#1c3554 0,var(--bg) 62%);color:var(--text);font:15px/1.5 system-ui,-apple-system,Segoe UI,sans-serif}
+		.app{width:min(1050px,100%);margin:auto}header{margin-bottom:22px}h1{margin:0 0 5px;font-size:clamp(24px,4vw,34px);letter-spacing:-.03em}header p{margin:0;color:var(--muted)}
+		.layout{display:grid;grid-template-columns:280px minmax(0,1fr);gap:18px}.panel,.visual-panel{border:1px solid var(--line);border-radius:16px;background:#111d30;box-shadow:0 18px 50px #0003}
+		.controls{padding:20px}.controls h2,.visual-panel h2{margin:0 0 16px;font-size:17px}.field{margin-bottom:18px}label{display:flex;justify-content:space-between;gap:10px;margin-bottom:7px;color:#d7e3f7;font-size:13px}label span{color:var(--muted)}
+		input[type=number]{width:100%;padding:10px 11px;border:1px solid #344763;border-radius:9px;outline:none;background:#0b1626;color:var(--text);font:inherit}input[type=number]:focus{border-color:var(--cyan);box-shadow:0 0 0 3px #54d6ee22}
+		input[type=range]{width:100%;accent-color:var(--cyan)}.range-values{display:flex;justify-content:space-between;color:var(--muted);font-size:11px}.hint{margin:2px 0 16px;color:var(--muted);font-size:12px}
+		button{width:100%;padding:11px 14px;border:0;border-radius:9px;background:var(--cyan);color:#06202a;font:700 14px system-ui,sans-serif;cursor:pointer}button:hover{filter:brightness(1.08)}
+		.visual-panel{padding:18px;min-width:0}.visual-head{display:flex;justify-content:space-between;align-items:baseline;gap:12px}.badge{color:var(--lime);font-size:12px;white-space:nowrap}
+		.scene{overflow:hidden;border:1px solid #263852;border-radius:12px;background:#0a1728}svg{display:block;width:100%;height:auto;min-height:280px}
+		.stats{display:grid;grid-template-columns:repeat(3,1fr);gap:10px;margin-top:14px}.stat{padding:12px;border:1px solid var(--line);border-radius:10px;background:#0b1728}.stat span{display:block;color:var(--muted);font-size:11px}.stat strong{display:block;margin-top:4px;font-size:19px}
+		.formula{margin:13px 2px 0;color:var(--muted);font-size:12px}.formula code{color:#c5d7f0}.antenna{stroke:#d8e6f5;stroke-width:4;stroke-linecap:round}.beam{stroke:var(--lime);stroke-width:2.5;stroke-dasharray:8 7;animation:travel 1.4s linear infinite}.ground{stroke:#50708e;stroke-width:2}.wave{fill:none;stroke:var(--cyan);stroke-width:2;opacity:.8;transform-box:fill-box;transform-origin:center;animation:pulse 2.1s ease-out infinite}.wave.delay{animation-delay:1s}
+		@keyframes travel{to{stroke-dashoffset:-30}}@keyframes pulse{0%{opacity:.9;transform:scale(.65)}100%{opacity:0;transform:scale(1.5)}}
+		@media(max-width:720px){body{padding:20px 12px}.layout{grid-template-columns:1fr}.controls{order:2}.visual-panel{order:1;padding:13px}.stats{grid-template-columns:1fr}.stat{display:flex;justify-content:space-between;align-items:center}.stat strong{margin:0}svg{min-height:220px}}
+	</style>
+</head>
+<body>
+	<main class="app">
+		<header><h1>Antenna Height vs Range</h1><p>Explore how antenna height affects the estimated radio line-of-sight horizon.</p></header>
+		<div class="layout">
+			<section class="panel controls" aria-labelledby="controls-title">
+				<h2 id="controls-title">Simulation inputs</h2>
+				<div class="field"><label for="antennaHeight">Antenna height <span>meters</span></label><input id="antennaHeight" type="number" min="1" max="1000" value="30" step="1"></div>
+				<div class="field"><label for="targetHeight">Receiving antenna height <span>meters</span></label><input id="targetHeight" type="number" min="1" max="500" value="10" step="1"></div>
+				<div class="field"><label for="earthFactor">Effective Earth factor <span id="factorValue">1.33</span></label><input id="earthFactor" type="range" min="1" max="2" value="1.33" step="0.01"><div class="range-values"><span>1.0 · geometric</span><span>2.0</span></div></div>
+				<p class="hint">The effective Earth factor models atmospheric refraction; 4/3 is a common estimate.</p>
+				<button id="animateButton" type="button">Replay signal sweep</button>
+			</section>
+			<section class="visual-panel" aria-labelledby="scene-title">
+				<div class="visual-head"><h2 id="scene-title">Radio horizon</h2><span class="badge">Animated signal path</span></div>
+				<div class="scene">
+					<svg viewBox="0 0 760 340" role="img" aria-label="Animated radio signal between two antennas">
+						<defs><linearGradient id="sky" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#122b45"/><stop offset="1" stop-color="#0a1728"/></linearGradient><linearGradient id="land" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#29465b"/><stop offset="1" stop-color="#14283a"/></linearGradient></defs>
+						<rect width="760" height="340" fill="url(#sky)"/><g fill="#a8c9e8" opacity=".55"><circle cx="110" cy="55" r="1.6"/><circle cx="270" cy="93" r="1.3"/><circle cx="424" cy="44" r="1.4"/><circle cx="650" cy="75" r="1.7"/></g>
+						<path d="M0 265 Q380 237 760 265 L760 340 L0 340Z" fill="url(#land)"/><path class="ground" d="M0 265 Q380 237 760 265" fill="none"/>
+						<g id="leftUnit"><line id="leftMast" class="antenna" x1="120" y1="260" x2="120" y2="205"/><path id="leftCap" d="M109 205h22 M113 198h14" stroke="#d8e6f5" stroke-width="3" stroke-linecap="round"/><circle class="wave" cx="120" cy="201" r="19"/><circle class="wave delay" cx="120" cy="201" r="19"/><text x="120" y="289" fill="#d5e5f6" font-size="13" text-anchor="middle">Transmitter</text></g>
+						<g id="rightUnit"><line id="rightMast" class="antenna" x1="640" y1="260" x2="640" y2="228"/><path id="rightCap" d="M629 228h22 M633 221h14" stroke="#d8e6f5" stroke-width="3" stroke-linecap="round"/><circle class="wave" cx="640" cy="224" r="18"/><circle class="wave delay" cx="640" cy="224" r="18"/><text x="640" y="289" fill="#d5e5f6" font-size="13" text-anchor="middle">Receiver</text></g>
+						<line id="beam" class="beam" x1="120" y1="205" x2="640" y2="228"/><circle id="signalDot" cx="120" cy="205" r="5" fill="#b7f36b"/>
+						<text id="rangeLabel" x="380" y="155" fill="#b7f36b" font-size="14" text-anchor="middle">Range: — km</text><text x="380" y="321" fill="#9aabc4" font-size="12" text-anchor="middle">Illustration is schematic · horizontal distance not to scale</text>
+					</svg>
+				</div>
+				<div class="stats"><div class="stat"><span>Estimated line-of-sight range</span><strong id="rangeOutput">— km</strong></div><div class="stat"><span>Antenna height</span><strong id="heightOutput">30 m</strong></div><div class="stat"><span>Receiver height</span><strong id="receiverOutput">10 m</strong></div></div>
+				<p class="formula">Approximation: <code>Range (km) ≈ 3.57 × √k × (√h₁ + √h₂)</code>, with heights in meters and effective Earth factor <code>k</code>.</p>
+			</section>
+		</div>
+	</main>
+	<script>
+		const antennaInput=document.getElementById('antennaHeight');
+		const targetInput=document.getElementById('targetHeight');
+		const factorInput=document.getElementById('earthFactor');
+		const beam=document.getElementById('beam');
+		const dot=document.getElementById('signalDot');
+		let animationFrame=null;
+
+		function safeHeight(input,fallback,max){
+			const value=Number(input.value);
+			if(!Number.isFinite(value)) return fallback;
+			return Math.max(1,Math.min(max,value));
+		}
+		function sweepSignal(){
+			if(animationFrame!==null) cancelAnimationFrame(animationFrame);
+			const x1=Number(beam.getAttribute('x1')),x2=Number(beam.getAttribute('x2'));
+			const y1=Number(beam.getAttribute('y1')),y2=Number(beam.getAttribute('y2'));
+			const started=performance.now(),duration=1700;
+			function frame(now){
+				const progress=((now-started)%duration)/duration;
+				dot.setAttribute('cx',x1+(x2-x1)*progress);
+				dot.setAttribute('cy',y1+(y2-y1)*progress);
+				animationFrame=requestAnimationFrame(frame);
+			}
+			animationFrame=requestAnimationFrame(frame);
+		}
+		function updateSimulation(){
+			const h1=safeHeight(antennaInput,30,1000),h2=safeHeight(targetInput,10,500),k=Number(factorInput.value);
+			const range=3.57*Math.sqrt(k)*(Math.sqrt(h1)+Math.sqrt(h2));
+			document.getElementById('factorValue').textContent=k.toFixed(2);
+			document.getElementById('rangeOutput').textContent=`${range.toFixed(2)} km`;
+			document.getElementById('heightOutput').textContent=`${h1} m`;
+			document.getElementById('receiverOutput').textContent=`${h2} m`;
+			document.getElementById('rangeLabel').textContent=`Range: ${range.toFixed(2)} km`;
+			const leftY=260-Math.min(115,25+Math.sqrt(h1)*8),rightY=260-Math.min(95,25+Math.sqrt(h2)*8);
+			document.getElementById('leftMast').setAttribute('y2',leftY);
+			document.getElementById('rightMast').setAttribute('y2',rightY);
+			document.getElementById('leftCap').setAttribute('d',`M109 ${leftY}h22 M113 ${leftY-7}h14`);
+			document.getElementById('rightCap').setAttribute('d',`M629 ${rightY}h22 M633 ${rightY-7}h14`);
+			document.querySelectorAll('#leftUnit .wave').forEach(el=>el.setAttribute('cy',leftY-4));
+			document.querySelectorAll('#rightUnit .wave').forEach(el=>el.setAttribute('cy',rightY-4));
+			beam.setAttribute('y1',leftY);beam.setAttribute('y2',rightY);
+			document.getElementById('rangeLabel').setAttribute('y',Math.max(105,Math.min(leftY,rightY)-30));
+			sweepSignal();
+		}
+		[antennaInput,targetInput,factorInput].forEach(input=>input.addEventListener('input',updateSimulation));
+		document.getElementById('animateButton').addEventListener('click',sweepSignal);
+		updateSimulation();
+	</script>
+</body>
+</html>

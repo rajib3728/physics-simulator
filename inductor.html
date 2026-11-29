@@ -1,0 +1,238 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>Inductor AC Simulation</title>
+  <style>
+    :root {
+      --bg: #eef5f2;
+      --panel: #ffffff;
+      --navy: #15364a;
+      --orange: #ff8a36;
+      --teal: #20a39e;
+      --yellow: #f4c95d;
+    }
+    * { box-sizing: border-box; }
+    body {
+      margin: 0;
+      min-height: 100vh;
+      font-family: Arial, Helvetica, sans-serif;
+      color: var(--navy);
+      background:
+        radial-gradient(circle at 10% 20%, rgba(32,163,158,.10), transparent 24%),
+        var(--bg);
+    }
+    .app { max-width: 1100px; margin: auto; padding: 28px 20px 40px; }
+    h1 { margin: 0 0 20px; text-align: center; font-size: clamp(27px, 4vw, 42px); }
+    .layout { display: grid; grid-template-columns: 290px 1fr; gap: 18px; }
+    .card {
+      background: rgba(255,255,255,.94);
+      border: 1px solid #d5e3df;
+      border-radius: 16px;
+      box-shadow: 0 10px 30px rgba(21,54,74,.08);
+    }
+    .controls { padding: 20px; }
+    .controls h2 { margin: 0 0 18px; font-size: 18px; }
+    .control { margin: 17px 0; }
+    .control label { display: flex; justify-content: space-between; font-weight: 700; }
+    .control label span { color: var(--teal); }
+    input[type="range"] { width: 100%; accent-color: var(--orange); margin-top: 10px; }
+    .readout {
+      display: grid;
+      grid-template-columns: 1fr 1fr;
+      gap: 8px;
+      margin-top: 20px;
+    }
+    .value-box { background: #edf7f5; border-radius: 10px; padding: 10px 8px; text-align: center; }
+    .value-box small { display: block; color: #66808c; }
+    .value-box strong { display: block; margin-top: 4px; font-size: 18px; }
+    .stage { min-height: 500px; position: relative; overflow: hidden; }
+    canvas { width: 100%; height: 100%; display: block; }
+    .legend { position: absolute; top: 14px; right: 14px; display: flex; gap: 12px; font-size: 13px; }
+    .legend i { display: inline-block; width: 12px; height: 12px; border-radius: 50%; margin-right: 5px; }
+    .formula { text-align: center; margin: 0; padding: 12px; border-top: 1px solid #e3ece9; }
+    @media (max-width: 760px) {
+      .layout { grid-template-columns: 1fr; }
+      .stage { min-height: 410px; }
+      .controls { order: 2; }
+    }
+  </style>
+</head>
+<body>
+  <main class="app">
+    <h1>Inductor AC Simulation</h1>
+    <section class="layout">
+      <aside class="card controls">
+        <h2>Adjust Parameters</h2>
+        <div class="control">
+          <label for="voltage">Voltage <span id="voltageOut">10 V</span></label>
+          <input id="voltage" type="range" min="1" max="20" value="10" step="1">
+        </div>
+        <div class="control">
+          <label for="inductance">Inductance <span id="inductanceOut">50 mH</span></label>
+          <input id="inductance" type="range" min="10" max="100" value="50" step="5">
+        </div>
+        <div class="control">
+          <label for="frequency">Frequency <span id="frequencyOut">50 Hz</span></label>
+          <input id="frequency" type="range" min="10" max="100" value="50" step="5">
+        </div>
+        <div class="readout">
+          <div class="value-box"><small>Reactance X<sub>L</sub></small><strong id="reactance">15.71 Ω</strong></div>
+          <div class="value-box"><small>Peak current</small><strong id="current">0.64 A</strong></div>
+        </div>
+      </aside>
+
+      <article class="card stage">
+        <div class="legend">
+          <span><i style="background:#20a39e"></i>Voltage</span>
+          <span><i style="background:#ff8a36"></i>Current</span>
+        </div>
+        <canvas id="canvas"></canvas>
+        <p class="formula">Inductive reactance: <strong>X<sub>L</sub> = 2πfL</strong></p>
+      </article>
+    </section>
+  </main>
+
+  <script>
+    const canvas = document.getElementById('canvas');
+    const ctx = canvas.getContext('2d');
+    const voltage = document.getElementById('voltage');
+    const inductance = document.getElementById('inductance');
+    const frequency = document.getElementById('frequency');
+    let phase = 0;
+
+    function resize() {
+      const rect = canvas.getBoundingClientRect();
+      const dpr = window.devicePixelRatio || 1;
+      canvas.width = Math.max(1, rect.width * dpr);
+      canvas.height = Math.max(1, rect.height * dpr);
+      ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
+    }
+
+    function drawCoil(cx, cy, radius) {
+      ctx.save();
+      ctx.strokeStyle = '#d07a27';
+      ctx.fillStyle = '#f7b33b';
+      ctx.lineWidth = 7;
+      ctx.beginPath();
+      for (let i = 0; i < 5; i++) {
+        const x = cx - 60 + i * 30;
+        ctx.moveTo(x, cy - 42);
+        ctx.bezierCurveTo(x + 24, cy - 42, x + 24, cy + 42, x, cy + 42);
+      }
+      ctx.stroke();
+      ctx.strokeStyle = '#15364a';
+      ctx.lineWidth = 4;
+      ctx.beginPath();
+      ctx.moveTo(cx - 60, cy - 42); ctx.lineTo(cx - 105, cy - 42);
+      ctx.moveTo(cx + 60, cy + 42); ctx.lineTo(cx + 105, cy + 42);
+      ctx.stroke();
+      ctx.restore();
+    }
+
+    function drawArrow(x1, y1, x2, y2, color) {
+      const angle = Math.atan2(y2 - y1, x2 - x1);
+      ctx.strokeStyle = color;
+      ctx.fillStyle = color;
+      ctx.lineWidth = 3;
+      ctx.beginPath(); ctx.moveTo(x1, y1); ctx.lineTo(x2, y2); ctx.stroke();
+      ctx.beginPath();
+      ctx.moveTo(x2, y2);
+      ctx.lineTo(x2 - 10 * Math.cos(angle - Math.PI / 6), y2 - 10 * Math.sin(angle - Math.PI / 6));
+      ctx.lineTo(x2 - 10 * Math.cos(angle + Math.PI / 6), y2 - 10 * Math.sin(angle + Math.PI / 6));
+      ctx.closePath(); ctx.fill();
+    }
+
+    function update() {
+      const v = Number(voltage.value);
+      const l = Number(inductance.value) / 1000;
+      const f = Number(frequency.value);
+      const xl = 2 * Math.PI * f * l;
+      const i = v / xl;
+
+      document.getElementById('voltageOut').textContent = v + ' V';
+      document.getElementById('inductanceOut').textContent = inductance.value + ' mH';
+      document.getElementById('frequencyOut').textContent = f + ' Hz';
+      document.getElementById('reactance').textContent = xl.toFixed(2) + ' Ω';
+      document.getElementById('current').textContent = i.toFixed(2) + ' A';
+    }
+
+    function draw() {
+      const w = canvas.clientWidth;
+      const h = canvas.clientHeight - 45;
+      ctx.clearRect(0, 0, canvas.clientWidth, canvas.clientHeight);
+
+      const v = Number(voltage.value);
+      const l = Number(inductance.value) / 1000;
+      const f = Number(frequency.value);
+      const xl = 2 * Math.PI * f * l;
+      const current = v / xl;
+
+      // Oscilloscope-style waves
+      ctx.strokeStyle = '#dce8e5'; ctx.lineWidth = 1;
+      ctx.beginPath();
+      ctx.moveTo(20, h * 0.40); ctx.lineTo(w - 20, h * 0.40);
+      ctx.moveTo(20, h * 0.72); ctx.lineTo(w - 20, h * 0.72);
+      ctx.stroke();
+
+      ctx.lineWidth = 3;
+      ctx.strokeStyle = '#20a39e';
+      ctx.beginPath();
+      for (let x = 20; x < w - 20; x++) {
+        const t = (x - 20) / (w - 40);
+        const y = h * 0.40 - Math.sin(t * Math.PI * 4 - phase) * Math.min(58, v * 2.8);
+        x === 20 ? ctx.moveTo(x, y) : ctx.lineTo(x, y);
+      }
+      ctx.stroke();
+
+      ctx.strokeStyle = '#ff8a36';
+      ctx.beginPath();
+      for (let x = 20; x < w - 20; x++) {
+        const t = (x - 20) / (w - 40);
+        const y = h * 0.72 - Math.sin(t * Math.PI * 4 - phase - Math.PI / 2) * Math.min(58, current * 45);
+        x === 20 ? ctx.moveTo(x, y) : ctx.lineTo(x, y);
+      }
+      ctx.stroke();
+
+      ctx.fillStyle = '#15364a'; ctx.font = 'bold 13px Arial';
+      ctx.fillText('Voltage', 25, h * 0.40 - 68);
+      ctx.fillText('Current', 25, h * 0.72 - 68);
+
+      // Circuit and rotating vectors
+      const cx = w * 0.50;
+      const cy = h * 0.79;
+      ctx.strokeStyle = '#91aaa3'; ctx.lineWidth = 3;
+      ctx.beginPath(); ctx.moveTo(cx - 180, cy - 42); ctx.lineTo(cx - 105, cy - 42); ctx.stroke();
+      ctx.beginPath(); ctx.moveTo(cx + 105, cy + 42); ctx.lineTo(cx + 180, cy + 42); ctx.stroke();
+      drawCoil(cx, cy, 90);
+
+      ctx.fillStyle = '#15364a'; ctx.font = 'bold 14px Arial';
+      ctx.fillText('L = ' + inductance.value + ' mH', cx - 38, cy + 75);
+
+      const vx = cx + 145 * Math.cos(phase);
+      const vy = cy - 15 - 145 * Math.sin(phase);
+      drawArrow(cx + 145, cy - 15, vx, vy, '#20a39e');
+
+      const ix = cx + 145 + 145 * Math.cos(phase - Math.PI / 2);
+      const iy = cy - 15 - 145 * Math.sin(phase - Math.PI / 2);
+      drawArrow(cx + 145, cy - 15, ix, iy, '#ff8a36');
+
+      ctx.fillStyle = '#66808c'; ctx.font = '13px Arial';
+      ctx.fillText('V', cx + 295, cy - 50);
+      ctx.fillText('I', cx + 295, cy - 25);
+      ctx.fillStyle = '#15364a';
+      ctx.fillText('Voltage leads current by 90°', cx - 90, cy - 95);
+
+      phase += 0.025 * (f / 50);
+      requestAnimationFrame(draw);
+    }
+
+    [voltage, inductance, frequency].forEach(el => el.addEventListener('input', update));
+    window.addEventListener('resize', resize);
+    resize();
+    update();
+    draw();
+  </script>
+</body>
+</html>

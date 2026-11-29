@@ -1,393 +1,150 @@
 <!DOCTYPE html>
 <html lang="en">
 <head>
-  <meta charset="UTF-8">
-  <meta name="viewport" content="width=device-width, initial-scale=1">
-  <title>Pulley System</title>
-  <style>
-    :root {
-      --primary: #4facfe;
-      --secondary: #00f2fe;
-      --glass: rgba(255, 255, 255, 0.11);
-      --line: rgba(255, 255, 255, 0.18);
-      --text: #ffffff;
-      --muted: #c9d9ef;
-    }
-
-    * { box-sizing: border-box; }
-
-    body {
-      margin: 0;
-      min-height: 100vh;
-      font-family: "Segoe UI", Arial, sans-serif;
-      color: var(--text);
-      background:
-        radial-gradient(circle at 18% 15%, rgba(79, 172, 254, 0.28), transparent 28%),
-        linear-gradient(135deg, #091b33 0%, #0d3a63 50%, #075985 100%);
-      padding: 24px;
-    }
-
-    .container {
-      width: min(1120px, 100%);
-      margin: auto;
-    }
-
-    h1 {
-      text-align: center;
-      margin: 0 0 22px;
-      text-shadow: 0 3px 18px rgba(0, 242, 254, 0.28);
-    }
-
-    .layout {
-      display: grid;
-      grid-template-columns: 330px 1fr;
-      gap: 20px;
-      align-items: stretch;
-    }
-
-    .panel {
-      background: var(--glass);
-      border: 1px solid var(--line);
-      border-radius: 16px;
-      backdrop-filter: blur(12px);
-      box-shadow: 0 14px 36px rgba(0, 0, 0, 0.22);
-    }
-
-    .controls { padding: 22px; }
-
-    .field { margin-bottom: 17px; }
-
-    label {
-      display: block;
-      margin-bottom: 7px;
-      color: var(--muted);
-      font-weight: 600;
-    }
-
-    input {
-      width: 100%;
-      height: 44px;
-      border: 1px solid rgba(255, 255, 255, 0.22);
-      border-radius: 9px;
-      background: rgba(4, 20, 43, 0.42);
-      color: white;
-      padding: 0 12px;
-      font-size: 16px;
-      outline: none;
-    }
-
-    input:focus {
-      border-color: var(--secondary);
-      box-shadow: 0 0 0 3px rgba(0, 242, 254, 0.12);
-    }
-
-    .buttons { display: grid; grid-template-columns: 1fr 1fr; gap: 10px; }
-
-    button {
-      height: 43px;
-      border: 0;
-      border-radius: 9px;
-      color: #06233d;
-      font-weight: 800;
-      cursor: pointer;
-      background: linear-gradient(135deg, var(--primary), var(--secondary));
-      transition: transform 0.15s ease, opacity 0.15s ease;
-    }
-
-    button:hover { transform: translateY(-2px); }
-    button:active { transform: translateY(0); }
-    button.secondary { background: rgba(255, 255, 255, 0.17); color: white; }
-
-    .results {
-      margin-top: 18px;
-      padding-top: 14px;
-      border-top: 1px solid var(--line);
-    }
-
-    .result {
-      display: flex;
-      justify-content: space-between;
-      margin: 10px 0;
-      color: var(--muted);
-    }
-
-    .result strong { color: white; }
-
-    .stage {
-      position: relative;
-      min-height: 560px;
-      overflow: hidden;
-      background: linear-gradient(rgba(255,255,255,.025) 1px, transparent 1px),
-                  linear-gradient(90deg, rgba(255,255,255,.025) 1px, transparent 1px);
-      background-size: 28px 28px;
-    }
-
-    canvas {
-      display: block;
-      width: 100%;
-      height: 100%;
-      min-height: 560px;
-    }
-
-    .status {
-      position: absolute;
-      left: 16px;
-      bottom: 14px;
-      color: var(--muted);
-      background: rgba(4, 20, 43, 0.62);
-      border-radius: 8px;
-      padding: 8px 11px;
-      font-size: 14px;
-    }
-
-    @media (max-width: 780px) {
-      body { padding: 14px; }
-      .layout { grid-template-columns: 1fr; }
-      .stage, canvas { min-height: 430px; }
-    }
-  </style>
+	<meta charset="UTF-8">
+	<meta name="viewport" content="width=device-width, initial-scale=1.0">
+	<title>Pulley System Simulation</title>
+	<style>
+		:root { color-scheme: dark; font-family: system-ui, sans-serif; background: #101827; color: #edf3ff; }
+		* { box-sizing: border-box; }
+		body { margin: 0; min-height: 100vh; padding: 28px 16px; }
+		main { width: min(940px, 100%); margin: auto; }
+		h1 { margin: 0 0 6px; font-size: clamp(1.6rem, 4vw, 2.2rem); }
+		.intro { margin: 0 0 20px; color: #aab8cf; }
+		.layout { display: grid; grid-template-columns: minmax(0, 1fr) 270px; gap: 18px; }
+		.panel { border: 1px solid #29374d; border-radius: 14px; background: #172235; overflow: hidden; }
+		.scene { padding: 12px; min-height: 350px; display: grid; place-items: center; }
+		canvas { display: block; width: 100%; height: 390px; border-radius: 9px; background: #111c2c; }
+		.controls { padding: 20px; }
+		label { display: block; margin-bottom: 14px; color: #cbd6e8; font-size: .92rem; }
+		input { display: block; width: 100%; margin-top: 6px; padding: 10px 11px; border: 1px solid #3b4b64; border-radius: 8px; background: #101827; color: #fff; font: inherit; }
+		input:focus { outline: 2px solid #66b4ff; outline-offset: 1px; }
+		.buttons { display: flex; gap: 9px; margin: 19px 0 15px; }
+		button { flex: 1; padding: 10px 12px; border: 0; border-radius: 8px; color: #071321; background: #65b5ff; font: inherit; font-weight: 700; cursor: pointer; }
+		button.secondary { color: #e4edfa; background: #33445d; }
+		button:hover { filter: brightness(1.08); }
+		.readout { padding-top: 14px; border-top: 1px solid #334158; color: #bdc9dc; line-height: 1.8; font-size: .92rem; }
+		.readout strong { color: #fff; }
+		.note { margin: 14px 2px 0; color: #91a1b9; font-size: .82rem; line-height: 1.45; }
+		@media (max-width: 700px) { .layout { grid-template-columns: 1fr; } canvas { height: 330px; } .controls { padding: 16px; } }
+	</style>
 </head>
 <body>
-  <main class="container">
-    <h1>Pulley System</h1>
+	<main>
+		<h1>Atwood Pulley System</h1>
+		<p class="intro">Adjust the masses and gravity, then run the ideal-pulley simulation.</p>
+		<div class="layout">
+			<section class="panel scene" aria-label="Animated pulley diagram">
+				<canvas id="scene" aria-label="Two masses connected by a rope over a pulley"></canvas>
+			</section>
+			<section class="panel controls" aria-label="Simulation controls">
+				<label for="mass1">Mass 1 (kg)<input id="mass1" type="number" min="0.1" max="100" step="0.1" value="2"></label>
+				<label for="mass2">Mass 2 (kg)<input id="mass2" type="number" min="0.1" max="100" step="0.1" value="3"></label>
+				<label for="gravity">Gravity (m/s²)<input id="gravity" type="number" min="0.1" max="30" step="0.1" value="9.8"></label>
+				<div class="buttons"><button id="run" type="button">Start</button><button id="reset" class="secondary" type="button">Reset</button></div>
+				<div class="readout" aria-live="polite">Acceleration: <strong id="acceleration">—</strong><br>Tension: <strong id="tension">—</strong><br>Direction: <strong id="direction">—</strong><br>Time: <strong id="time">0.00 s</strong></div>
+				<p class="note">Ideal model: massless rope, frictionless pulley, and no air resistance. Motion is limited to the visible track.</p>
+			</section>
+		</div>
+	</main>
+	<script>
+		(() => {
+			const canvas = document.getElementById('scene');
+			const ctx = canvas.getContext('2d');
+			const mass1Input = document.getElementById('mass1');
+			const mass2Input = document.getElementById('mass2');
+			const gravityInput = document.getElementById('gravity');
+			const runButton = document.getElementById('run');
+			const accelerationOutput = document.getElementById('acceleration');
+			const tensionOutput = document.getElementById('tension');
+			const directionOutput = document.getElementById('direction');
+			const timeOutput = document.getElementById('time');
+			const state = { running: false, elapsed: 0, displacement: 0, velocity: 0, lastFrame: 0 };
 
-    <div class="layout">
-      <section class="panel controls">
-        <div class="field">
-          <label for="massA">Mass A (kg)</label>
-          <input id="massA" type="number" value="5" min="0.1" step="0.1">
-        </div>
+			function values() {
+				const m1 = Math.max(0.1, Number(mass1Input.value) || 0.1);
+				const m2 = Math.max(0.1, Number(mass2Input.value) || 0.1);
+				const g = Math.max(0.1, Number(gravityInput.value) || 9.8);
+				return { m1, m2, g, acceleration: ((m2 - m1) * g) / (m1 + m2) };
+			}
 
-        <div class="field">
-          <label for="massB">Mass B (kg)</label>
-          <input id="massB" type="number" type="number" value="3" min="0.1" step="0.1">
-        </div>
+			function resize() {
+				const rect = canvas.getBoundingClientRect();
+				const dpr = window.devicePixelRatio || 1;
+				canvas.width = Math.round(rect.width * dpr);
+				canvas.height = Math.round(rect.height * dpr);
+				ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
+				draw();
+			}
 
-        <div class="buttons">
-          <button id="startBtn" type="button">Start</button>
-          <button id="resetBtn" class="secondary" type="button">Reset</button>
-        </div>
+			function draw() {
+				const w = canvas.clientWidth, h = canvas.clientHeight;
+				if (!w || !h) return;
+				const { m1, m2, acceleration } = values();
+				ctx.clearRect(0, 0, w, h);
+				const cx = w / 2, pulleyY = Math.max(82, h * 0.24);
+				const radius = Math.min(42, w * 0.09);
+				const trackTop = pulleyY + radius + 16, blockH = 54, blockW = 66;
+				const travel = Math.max(35, h - trackTop - blockH - 34);
+				const shift = state.displacement * (travel / 2.2);
+				// Keep both rope sections vertical and exactly parallel at the pulley tangency points.
+				const leftX = cx - radius, rightX = cx + radius;
+				const baseY = trackTop + 40;
+				// Keep the displacement sign consistent with the acceleration:
+				// m₂ moves down when m₂ is heavier (positive acceleration), and m₁ moves down when m₁ is heavier.
+				const y1 = Math.max(trackTop, Math.min(trackTop + travel, baseY - shift));
+				const y2 = Math.max(trackTop, Math.min(trackTop + travel, baseY + shift));
 
-        <div class="results">
-          <div class="result"><span>Acceleration</span><strong id="acceleration">—</strong></div>
-          <div class="result"><span>Tension</span><strong id="tension">—</strong></div>
-          <div class="result"><span>Elapsed time</span><strong id="time">0.00 s</strong></div>
-        </div>
-      </section>
+				ctx.fillStyle = '#283850'; ctx.fillRect(cx - 76, 25, 152, 12);
+				ctx.fillStyle = '#72839d'; ctx.fillRect(cx - 5, 37, 10, pulleyY - radius - 37);
+				ctx.strokeStyle = '#e5edf9'; ctx.lineWidth = 4;
+				ctx.beginPath(); ctx.moveTo(leftX, y1); ctx.lineTo(leftX, pulleyY);
+				ctx.arc(cx, pulleyY, radius, Math.PI, 0, false); ctx.lineTo(rightX, y2); ctx.stroke();
+				ctx.fillStyle = '#101827'; ctx.beginPath(); ctx.arc(cx, pulleyY, radius, 0, Math.PI * 2); ctx.fill();
+				ctx.strokeStyle = '#65b5ff'; ctx.lineWidth = 5; ctx.beginPath(); ctx.arc(cx, pulleyY, radius - 2, 0, Math.PI * 2); ctx.stroke();
+				ctx.fillStyle = '#d7e4f6'; ctx.beginPath(); ctx.arc(cx, pulleyY, 5, 0, Math.PI * 2); ctx.fill();
 
-      <section class="panel stage">
-        <canvas id="canvas"></canvas>
-        <div id="status" class="status">Enter masses and press Start</div>
-      </section>
-    </div>
-  </main>
+				function block(x, y, mass, color, label) {
+					ctx.fillStyle = color; ctx.beginPath(); ctx.roundRect(x - blockW / 2, y, blockW, blockH, 8); ctx.fill();
+					ctx.fillStyle = '#081321'; ctx.font = '700 15px system-ui, sans-serif'; ctx.textAlign = 'center';
+					ctx.fillText(label, x, y + 22); ctx.font = '12px system-ui, sans-serif'; ctx.fillText(`${mass.toFixed(1)} kg`, x, y + 41);
+				}
+				block(leftX, y1, m1, '#ffb454', 'm₁'); block(rightX, y2, m2, '#72d6aa', 'm₂');
+				ctx.fillStyle = '#aab8cf'; ctx.font = '13px system-ui, sans-serif'; ctx.textAlign = 'center'; ctx.fillText('Ideal pulley', cx, h - 13);
+				const tension = (2 * m1 * m2 * values().g) / (m1 + m2);
+				tensionOutput.textContent = `${tension.toFixed(2)} N`;
+				accelerationOutput.textContent = `${Math.abs(acceleration).toFixed(2)} m/s²`;
+				directionOutput.textContent = Math.abs(acceleration) < 0.0001 ? 'Balanced (no motion)' : (acceleration > 0 ? 'm₂ moves down' : 'm₁ moves down');
+				timeOutput.textContent = `${state.elapsed.toFixed(2)} s`;
+			}
 
-  <script>
-    const canvas = document.getElementById("canvas");
-    const ctx = canvas.getContext("2d");
-    const massAInput = document.getElementById("massA");
-    const massBInput = document.getElementById("massB");
-    const startBtn = document.getElementById("startBtn");
-    const resetBtn = document.getElementById("resetBtn");
-    const accelerationOut = document.getElementById("acceleration");
-    const tensionOut = document.getElementById("tension");
-    const timeOut = document.getElementById("time");
-    const statusOut = document.getElementById("status");
+			function animate(now) {
+				if (!state.running) return;
+				const dt = Math.min((now - (state.lastFrame || now)) / 1000, 0.04);
+				state.lastFrame = now;
+				const acceleration = values().acceleration;
+				state.velocity += acceleration * dt;
+				state.displacement += state.velocity * dt;
+				if (Math.abs(state.displacement) >= 1.1) {
+					state.displacement = Math.sign(state.displacement) * 1.1;
+					state.velocity = 0; state.running = false; runButton.textContent = 'Start';
+				} else state.elapsed += dt;
+				draw();
+				if (state.running) requestAnimationFrame(animate);
+			}
 
-    const g = 9.81;
-    let animationId = null;
-    let running = false;
-    let elapsed = 0;
-    let lastTimestamp = 0;
-    let displacement = 0;
-
-    function resizeCanvas() {
-      const rect = canvas.getBoundingRect;
-      const bounds = canvas.getBoundingClientRect();
-      const ratio = window.devicePixelRatio || 1;
-      canvas.width = bounds.width * ratio;
-      canvas.height = bounds.height * ratio;
-      ctx.setTransform(ratio, 0, 0, ratio, 0, 0);
-      draw();
-    }
-
-    function getValues() {
-      const mA = Number(massAInput.value);
-      const mB = Number(massBInput.value);
-      if (!Number.isFinite(mA) || !Number.isFinite(mB) || mA <= 0 || mB <= 0) {
-        statusOut.textContent = "Masses must be greater than zero";
-        return null;
-      }
-      const acceleration = (mA - mB) * g / (mA + mB);
-      const tension = (2 * mA * mB * g) / (mA + mB);
-      return { mA, mB, acceleration, tension };
-    }
-
-    function draw() {
-      const values = getValues();
-      const width = canvas.clientWidth;
-      const height = canvas.clientHeight;
-      ctx.clearRect(0, 0, width, height);
-
-      const centerX = width / 2;
-      const pulleyY = 110;
-      const sideDistance = Math.min(width * 0.24, 170);
-      const leftX = centerX - sideDistance;
-      const rightX = centerX + sideDistance;
-      const ropeTop = pulleyY;
-
-      ctx.save();
-      ctx.strokeStyle = "#dcecff";
-      ctx.fillStyle = "#dcecff";
-      ctx.lineWidth = 3;
-
-      ctx.beginPath();
-      ctx.moveTo(leftX, pulleyY);
-      ctx.lineTo(leftX, ropeTop);
-      ctx.arc(centerX, pulleyY, sideDistance, Math.PI, 0, true);
-      ctx.lineTo(rightX, pulleyY);
-      ctx.stroke();
-
-      ctx.beginPath();
-      ctx.arc(centerX, pulleyY, 28, 0, Math.PI * 2);
-      ctx.fillStyle = "#74c8ff";
-      ctx.fill();
-      ctx.strokeStyle = "#dcecff";
-      ctx.stroke();
-
-      ctx.beginPath();
-      ctx.moveTo(centerX - 46, 70);
-      ctx.lineTo(centerX + 46, 70);
-      ctx.lineWidth = 7;
-      ctx.stroke();
-
-      ctx.beginPath();
-      ctx.moveTo(centerX, 70);
-      ctx.lineTo(centerX, pulleyY - 28);
-      ctx.lineWidth = 5;
-      ctx.stroke();
-
-      const maxTravel = Math.max(60, height - pulleyY - 150);
-      const travel = running || elapsed > 0 ? displacement : 0;
-      const a = values ? values.acceleration : 0;
-      const directionA = Math.sign(a);
-
-      const leftY = pulleyY + 80 - directionA * travel * maxTravel;
-      const rightY = pulleyY + 80 + directionA * travel * maxTravel;
-
-      ctx.beginPath();
-      ctx.moveTo(leftX, pulleyY);
-      ctx.lineTo(leftX, leftY);
-      ctx.moveTo(rightX, pulleyY);
-      ctx.lineTo(rightX, rightY);
-      ctx.lineWidth = 3;
-      ctx.stroke();
-
-      drawMass(leftX, leftY, values ? values.mA : 5, "A", "#4facfe");
-      drawMass(rightX, rightY, values ? values.mB : 3, "B", "#8be9fd");
-      ctx.restore();
-
-      if (values) {
-        accelerationOut.textContent = Math.abs(values.acceleration).toFixed(2) + " m/s²";
-        tensionOut.textContent = values.tension.toFixed(2) + " N";
-      }
-    }
-
-    function drawMass(x, y, mass, label, color) {
-      const size = Math.min(82, Math.max(48, 40 + mass * 3));
-      ctx.fillStyle = color;
-      ctx.strokeStyle = "#ffffff";
-      ctx.lineWidth = 2;
-      ctx.beginPath();
-      ctx.roundRect(x - size / 2, y, size, size, 9);
-      ctx.fill();
-      ctx.stroke();
-      ctx.fillStyle = "#08243d";
-      ctx.font = "700 14px Segoe UI";
-      ctx.textAlign = "center";
-      ctx.fillText(label + "  " + mass + " kg", x, y + size / 2 + 5);
-    }
-
-    function animate(timestamp) {
-      if (!running) return;
-      if (!lastTimestamp) lastTimestamp = timestamp;
-      const dt = Math.min((timestamp - lastTimestamp) / 1000, 0.035);
-      lastTimestamp = timestamp;
-      elapsed += dt;
-
-      const values = getValues();
-      if (!values) {
-        stop();
-        return;
-      }
-
-      const theoretical = 0.5 * Math.abs(values.acceleration) * elapsed * elapsed;
-      displacement = Math.min(theoretical / 2.5, 1);
-      timeOut.textContent = elapsed.toFixed(2) + " s";
-
-      if (displacement >= 1) {
-        running = false;
-        startBtn.textContent = "Start";
-        statusOut.textContent = "System reached the bottom";
-        draw();
-        return;
-      }
-
-      draw();
-      animationId = requestAnimationFrame(animate);
-    }
-
-    function stop() {
-      running = false;
-      cancelAnimationFrame(animationId);
-      animationId = null;
-      startBtn.textContent = "Start";
-    }
-
-    startBtn.addEventListener("click", () => {
-      if (running) {
-        stop();
-        statusOut.textContent = "Simulation paused";
-        return;
-      }
-
-      const values = getValues();
-      if (!values) return;
-
-      if (Math.abs(values.acceleration) < 0.001) {
-        statusOut.textContent = "The masses are balanced — no motion";
-        draw();
-        return;
-      }
-
-      if (elapsed >= 4 || displacement >= 1) {
-        elapsed = 0;
-        displacement = 0;
-      }
-
-      running = true;
-      lastTimestamp = 0;
-      startBtn.textContent = "Pause";
-      statusOut.textContent = values.acceleration > 0 ? "Mass A is moving downward" : "Mass B is moving downward";
-      animationId = requestAnimationFrame(animate);
-    });
-
-    resetBtn.addEventListener("click", () => {
-      stop();
-      elapsed = 0;
-      displacement = 0;
-      lastTimestamp = 0;
-      timeOut.textContent = "0.00 s";
-      statusOut.textContent = "Enter masses and press Start";
-      draw();
-    });
-
-    massAInput.addEventListener("input", () => { if (!running) draw(); });
-    massBInput.addEventListener("input", () => { if (!running) draw(); });
-    window.addEventListener("resize", resizeCanvas);
-
-    window.addEventListener("load", resizeCanvas);
-    resizeCanvas();
-  </script>
+			runButton.addEventListener('click', () => {
+				if (state.running) { state.running = false; runButton.textContent = 'Resume'; }
+				else { state.running = true; state.lastFrame = 0; runButton.textContent = 'Pause'; requestAnimationFrame(animate); }
+			});
+			document.getElementById('reset').addEventListener('click', () => {
+				state.running = false; state.elapsed = 0; state.displacement = 0; state.velocity = 0; state.lastFrame = 0;
+				runButton.textContent = 'Start'; draw();
+			});
+			[mass1Input, mass2Input, gravityInput].forEach(input => input.addEventListener('input', draw));
+			window.addEventListener('resize', resize);
+			resize();
+		})();
+	</script>
 </body>
 </html>

@@ -1,0 +1,296 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>Carnot Engine Simulation</title>
+  <style>
+    :root {
+      --navy: #17243a;
+      --blue: #4b79a1;
+      --red: #d44a4a;
+      --green: #3a9d78;
+      --gold: #d4a72c;
+      --panel: #f8fafc;
+    }
+    * { box-sizing: border-box; }
+    body {
+      margin: 0;
+      min-height: 100vh;
+      font-family: "Segoe UI", Arial, sans-serif;
+      color: var(--navy);
+      background: linear-gradient(135deg, #edf4f8, #f8f5eb);
+    }
+    .app { max-width: 1100px; margin: auto; padding: 24px; }
+    h1 { text-align: center; margin: 0 0 18px; }
+    .grid { display: grid; grid-template-columns: 1fr 300px; gap: 18px; }
+    .card {
+      background: rgba(255,255,255,.92);
+      border-radius: 14px;
+      box-shadow: 0 8px 24px rgba(23,36,58,.12);
+      padding: 18px;
+    }
+    .stage { position: relative; height: 430px; overflow: hidden; }
+    .reservoir {
+      position: absolute;
+      top: 20px;
+      width: 150px;
+      height: 390px;
+      border-radius: 18px;
+      border: 3px solid rgba(23,36,58,.12);
+      display: flex;
+      align-items: flex-end;
+      justify-content: center;
+      overflow: hidden;
+    }
+    .reservoir.hot { left: 20px; background: #ffe1dc; }
+    .reservoir.cold { right: 20px; background: #dcf1f5; }
+    .heat {
+      position: absolute;
+      width: 100%;
+      bottom: 0;
+      height: 68%;
+      animation: water 2s ease-in-out infinite alternate;
+    }
+    .hot .heat { background: repeating-linear-gradient(45deg, #ef7a62 0 12px, #e9614e 12px 24px); }
+    .cold .heat { background: repeating-linear-gradient(45deg, #73bfd0 0 12px, #62b0c4 12px 24px); }
+    @keyframes water { to { height: 72%; } }
+    .reservoir strong { position: absolute; z-index: 2; bottom: 18px; color: white; text-shadow: 0 1px 3px #333; }
+
+    .cylinder {
+      position: absolute;
+      left: 50%;
+      top: 135px;
+      width: 220px;
+      height: 150px;
+      transform: translateX(-50%);
+      border: 5px solid var(--navy);
+      border-top: 0;
+      border-radius: 0 0 18px 18px;
+      background: rgba(255,255,255,.7);
+    }
+    .gas {
+      position: absolute;
+      left: 0;
+      bottom: 0;
+      width: 100%;
+      height: 70%;
+      background: #f4b942;
+      transition: height .5s;
+    }
+    .piston {
+      position: absolute;
+      left: -10px;
+      bottom: 70%;
+      width: 240px;
+      height: 24px;
+      border: 4px solid var(--navy);
+      border-radius: 6px;
+      background: #8395a7;
+      transition: bottom .5s;
+      z-index: 3;
+    }
+    .rod {
+      position: absolute;
+      left: 50%;
+      bottom: 100%;
+      width: 10px;
+      height: 70px;
+      background: var(--navy);
+    }
+    .wheel {
+      position: absolute;
+      left: 50%;
+      top: 18px;
+      width: 72px;
+      height: 72px;
+      transform: translateX(-50%) rotate(0deg);
+      border: 8px solid #5d6d7e;
+      border-radius: 50%;
+      transition: transform .5s;
+    }
+    .wheel::before, .wheel::after {
+      content: "";
+      position: absolute;
+      left: 50%;
+      top: 50%;
+      width: 54px;
+      height: 5px;
+      background: #5d6d7e;
+      transform: translate(-50%, -50%) rotate(45deg);
+    }
+    .wheel::after { transform: translate(-50%, -50%) rotate(-45deg); }
+
+    .pipe { position: absolute; height: 22px; top: 328px; border-top: 5px dashed #718096; z-index: 1; }
+    .pipe.left { left: 165px; width: 235px; }
+    .pipe.right { right: 165px; width: 235px; }
+    .cycle-name {
+      position: absolute;
+      left: 50%;
+      bottom: 18px;
+      transform: translateX(-50%);
+      background: var(--navy);
+      color: white;
+      border-radius: 20px;
+      padding: 8px 18px;
+      min-width: 250px;
+      text-align: center;
+      font-weight: 700;
+    }
+
+    .controls h2 { margin-top: 0; }
+    label { display: block; font-weight: 700; margin: 14px 0 5px; }
+    input[type="range"] { width: 100%; }
+    .value { float: right; color: #4a6078; }
+    button {
+      width: 100%;
+      margin-top: 10px;
+      border: 0;
+      border-radius: 8px;
+      padding: 11px;
+      font-weight: 700;
+      cursor: pointer;
+      background: var(--navy);
+      color: white;
+    }
+    button.secondary { background: #dfe7ed; color: var(--navy); }
+    .readout { margin-top: 14px; display: grid; grid-template-columns: 1fr 1fr; gap: 8px; }
+    .metric { background: #edf3f7; border-radius: 8px; padding: 10px; text-align: center; }
+    .metric b { display: block; font-size: 1.15rem; }
+    .efficiency { margin-top: 12px; height: 12px; background: #dde5ea; border-radius: 10px; overflow: hidden; }
+    .efficiency div { height: 100%; width: 0; background: linear-gradient(90deg, var(--gold), var(--green)); transition: width .5s; }
+
+    @media (max-width: 800px) {
+      .grid { grid-template-columns: 1fr; }
+      .stage { height: 420px; }
+      .reservoir { width: 100px; }
+      .reservoir.hot { left: 8px; }
+      .reservoir.cold { right: 8px; }
+      .pipe.left { left: 105px; width: 145px; }
+      .pipe.right { right: 105px; width: 145px; }
+      .cylinder { width: 180px; }
+      .piston { width: 200px; }
+    }
+  </style>
+</head>
+<body>
+  <main class="app">
+    <h1>Carnot Engine Animation</h1>
+    <div class="grid">
+      <section class="card stage">
+        <div class="reservoir hot"><div class="heat"></div><strong>Hot Source</strong></div>
+        <div class="reservoir cold"><div class="heat"></div><strong>Cold Sink</strong></div>
+        <div class="wheel" id="wheel"></div>
+        <div class="cylinder">
+          <div class="gas" id="gas"></div>
+          <div class="piston" id="piston"><div class="rod"></div></div>
+        </div>
+        <div class="pipe left"></div>
+        <div class="pipe right"></div>
+        <div class="cycle-name" id="phaseName">Ready</div>
+      </section>
+
+      <aside class="card controls">
+        <h2>Engine Controls</h2>
+        <label>Hot temperature <span class="value" id="thValue">500 K</span></label>
+        <input id="th" type="range" min="300" max="900" value="500">
+        <label>Cold temperature <span class="value" id="tcValue">300 K</span></label>
+        <input id="tc" type="range" min="200" max="700" value="300">
+        <label>Animation speed <span class="value" id="speedValue">1×</span></label>
+        <input id="speed" type="range" min="1" max="3" value="1">
+        <button id="start">Start Engine</button>
+        <button id="pause" class="secondary">Pause</button>
+        <div class="readout">
+          <div class="metric"><span>Work</span><b id="work">0 J</b></div>
+          <div class="metric"><span>Heat Added</span><b id="heat">0 J</b></div>
+        </div>
+        <div class="efficiency"><div id="efficiencyBar"></div></div>
+        <p style="text-align:center;margin-bottom:0"><b id="efficiency">Efficiency: 40.0%</b></p>
+      </aside>
+    </div>
+  </main>
+
+  <script>
+    const th = document.getElementById('th');
+    const tc = document.getElementById('tc');
+    const speed = document.getElementById('speed');
+    const piston = document.getElementById('piston');
+    const gas = document.getElementById('gas');
+    const wheel = document.getElementById('wheel');
+    const phaseName = document.getElementById('phaseName');
+
+    let running = false;
+    let timer = null;
+    let stage = 0;
+    let wheelAngle = 0;
+
+    const phases = [
+      { name: '1 → 2 Isothermal Expansion', bottom: 82, height: 82, angle: 90 },
+      { name: '2 → 3 Adiabatic Expansion', bottom: 62, height: 62, angle: 180 },
+      { name: '3 → 4 Isothermal Compression', bottom: 42, height: 42, angle: 270 },
+      { name: '4 → 1 Adiabatic Compression', bottom: 70, height: 70, angle: 360 }
+    ];
+
+    function efficiency() {
+      const hot = Number(th.value);
+      const cold = Math.min(Number(tc.value), hot - 1);
+      return (1 - cold / hot) * 100;
+    }
+
+    function updateValues() {
+      document.getElementById('thValue').textContent = th.value + ' K';
+      document.getElementById('tcValue').textContent = tc.value + ' K';
+      document.getElementById('speedValue').textContent = speed.value + '×';
+      const e = efficiency();
+      document.getElementById('efficiency').textContent = 'Efficiency: ' + e.toFixed(1) + '%';
+      document.getElementById('efficiencyBar').style.width = e + '%';
+    }
+
+    function animatePhase() {
+      const p = phases[stage];
+      piston.style.bottom = p.bottom + '%';
+      gas.style.height = p.height + '%';
+      wheelAngle += 90;
+      wheel.style.transform = 'translateX(-50%) rotate(' + wheelAngle + 'deg)';
+      phaseName.textContent = p.name;
+
+      const e = efficiency() / 100;
+      const heat = 100 + stage * 15;
+      document.getElementBy('heat').textContent = heat + ' J';
+      document.getElementById('work').textContent = Math.round(heat * e) + ' J';
+      stage = (stage + 1) % phases.length;
+    }
+
+    function start() {
+      if (running) return;
+      running = true;
+      animatePhase();
+      clearInterval(timer);
+      timer = setInterval(animatePhase, 1800 / Number(speed.value));
+      document.getElementById('start').textContent = 'Engine Running';
+    }
+
+    function pause() {
+      running = false;
+      clearInterval(timer);
+      phaseName.textContent = 'Paused';
+      document.getElementById('start').textContent = 'Resume Engine';
+    }
+
+    th.addEventListener('input', updateValues);
+    tc.addEventListener('input', updateValues);
+    speed.addEventListener('input', () => {
+      updateValues();
+      if (running) {
+        clearInterval(timer);
+        timer = setInterval(animatePhase, 1800 / Number(speed.value));
+      }
+    });
+    document.getElementById('start').addEventListener('click', start);
+    document.getElementById('pause').addEventListener('click', pause);
+
+    updateValues();
+    document.getElementBy('heat').textContent = '0 J';
+  </script>
+</body>
+</html>

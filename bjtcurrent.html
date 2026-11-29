@@ -1,0 +1,339 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>BJT Current Simulator</title>
+  <style>
+    :root {
+      --bg: #eef3fb;
+      --panel: #ffffff;
+      --ink: #172033;
+      --muted: #69748a;
+      --blue: #2f66df;
+      --orange: #f59e0b;
+      --green: #16a34a;
+      --red: #ef4444;
+      --line: #cbd5e1;
+    }
+
+    * { box-sizing: border-box; }
+
+    body {
+      margin: 0;
+      min-height: 100vh;
+      font-family: Inter, system-ui, -apple-system, Segoe UI, sans-serif;
+      color: var(--ink);
+      background:
+        radial-gradient(circle at 15% 15%, #ffffff 0, transparent 28%),
+        linear-gradient(135deg, #eef4ff, #f8fafc);
+    }
+
+    .app {
+      max-width: 1050px;
+      margin: 0 auto;
+      padding: 28px 20px;
+    }
+
+    h1 {
+      margin: 0 0 20px;
+      text-align: center;
+      font-size: clamp(1.7rem, 4vw, 2.4rem);
+    }
+
+    .layout {
+      display: grid;
+      grid-template-columns: 250px 1fr;
+      gap: 18px;
+    }
+
+    .panel {
+      background: rgba(255, 255, 255, 0.94);
+      border: 1px solid rgba(148, 163, 184, 0.35);
+      border-radius: 18px;
+      box-shadow: 0 14px 35px rgba(51, 65, 85, 0.10);
+    }
+
+    .controls { padding: 18px; }
+
+    .control { margin-bottom: 18px; }
+
+    .control-head {
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      margin-bottom: 8px;
+      font-weight: 700;
+    }
+
+    output {
+      min-width: 62px;
+      padding: 4px 7px;
+      border-radius: 7px;
+      background: #edf3ff;
+      color: var(--blue);
+      text-align: center;
+    }
+
+    input[type="range"] {
+      width: 100%;
+      accent-color: var(--blue);
+    }
+
+    .metric-grid {
+      display: grid;
+      grid-template-columns: 1fr 1fr;
+      gap: 8px;
+      margin-top: 12px;
+    }
+
+    .metric {
+      padding: 10px 8px;
+      border-radius: 10px;
+      background: #f8fafc;
+      border: 1px solid #e2e8f0;
+    }
+
+    .metric span {
+      display: block;
+      color: var(--muted);
+      font-size: 0.75rem;
+      margin-bottom: 3px;
+    }
+
+    .metric strong { font-size: 0.95rem; }
+
+    button {
+      width: 100%;
+      margin-top: 6px;
+      padding: 11px;
+      border: 0;
+      border-radius: 10px;
+      color: white;
+      background: var(--blue);
+      font-weight: 800;
+      cursor: pointer;
+    }
+
+    button:hover { filter: brightness(0.94); }
+
+    .simulation { min-height: 470px; padding: 10px; }
+
+    .stage {
+      position: relative;
+      width: 100%;
+      height: 390px;
+      overflow: hidden;
+    }
+
+    .stage svg {
+      width: 100%;
+      height: 100%;
+    }
+
+    .wire { stroke: #475569; stroke-width: 5; fill: none; }
+    .terminal { fill: #fff; stroke: #475569; stroke-width: 4; }
+    .bjt-body { fill: #dbeafe; stroke: #1e293b; stroke-width: 4; }
+    .bjt-line { stroke: #1e293b; stroke-width: 6; stroke-linecap: round; }
+    .electron { fill: var(--orange); stroke: white; stroke-width: 1.5; }
+
+    .status-bar {
+      display: grid;
+      grid-template-columns: repeat(3, 1fr);
+      border-top: 1px solid #e2e8f0;
+    }
+
+    .status {
+      padding: 12px 8px;
+      text-align: center;
+      border-right: 1px solid #e2e8f0;
+    }
+
+    .status:last-child { border-right: 0; }
+    .status span { color: var(--muted); font-size: 0.78rem; }
+    .status strong { display: block; margin-top: 3px; }
+
+    .base-label { fill: #2563eb; }
+    .collector-label { fill: #dc2626; }
+    .emitter-label { fill: #16a34a; }
+
+    @media (max-width: 760px) {
+      .layout { grid-template-columns: 1fr; }
+      .controls { order: 2; }
+      .simulation { order: 1; min-height: 350px; }
+      .stage { height: 320px; }
+    }
+  </style>
+</head>
+<body>
+  <main class="app">
+    <h1>BJT Current Flow Simulator</h1>
+
+    <div class="layout">
+      <aside class="panel controls">
+        <div class="control">
+          <div class="control-head">
+            <label for="vbe">Base voltage V<sub>BE</sub></label>
+            <output id="vbeOut">0.70 V</output>
+          </div>
+          <input id="vbe" type="range" min="0" max="1.2" step="0.01" value="0.70">
+        </div>
+
+        <div class="control">
+          <div class="control-head">
+            <label for="beta">Current gain β</label>
+            <output id="betaOut">100</output>
+          </div>
+          <input id="beta" type="range" min="20" max="300" step="1" value="100">
+        </div>
+
+        <div class="control">
+          <div class="control-head">
+            <label for="rb">Base resistor R<sub>B</sub></label>
+            <output id="rbOut">10 kΩ</output>
+          </div>
+          <input id="rb" type="range" min="1" max="100" step="1" value="10">
+        </div>
+
+        <div class="metric-grid">
+          <div class="metric"><span>Operation</span><strong id="mode">Active</strong></div>
+          <div class="metric"><span>I<sub>C</sub>/I<sub>B</sub></span><strong id="ratio">100</strong></div>
+        </div>
+
+        <button id="toggle" type="button">Pause Animation</button>
+      </aside>
+
+      <section class="panel simulation">
+        <div class="stage">
+          <svg viewBox="0 0 700 390" role="img" aria-label="Animated NPN transistor current paths">
+            <!-- Collector supply and wire -->
+            <text x="325" y="28" text-anchor="middle" class="collector-label" font-weight="800">COLLECTOR (VCC)</text>
+            <line x1="350" y1="35" x2="350" y2="112" class="wire"/>
+
+            <!-- Base supply and wire -->
+            <text x="65" y="205" text-anchor="middle" class="base-label" font-weight="800">BASE</text>
+            <line x1="85" y1="220" x2="247" y2="220" class="wire"/>
+
+            <!-- Emitter wire -->
+            <line x1="350" y1="278" x2="350" y2="350" class="wire"/>
+            <text x="390" y="348" class="emitter-label" font-weight="800">EMITTER (GND)</text>
+
+            <!-- NPN transistor body -->
+            <circle cx="350" cy="195" r="100" class="bjt-body" opacity="0.95"/>
+            <line x1="247" y1="220" x2="305" y2="220" class="bjt-line"/>
+            <line x1="305" y1="145" x2="305" y2="278" class="bjt-line"/>
+            <line x1="305" y1="180" x2="350" y2="112" class="bjt-line"/>
+            <line x1="305" y1="241" x2="350" y2="278" class="bjt-line"/>
+
+            <!-- Collector arrow -->
+            <polygon points="329,128 350,112 354,137" fill="#ef4444"/>
+            <!-- Emitter arrow -->
+            <polygon points="346,260 350,278 331,269" fill="#16a34a"/>
+
+            <text x="350" y="195" text-anchor="middle" fill="#1e293b" font-size="32" font-weight="900">NPN</text>
+            <circle cx="350" cy="35" r="7" class="terminal"/>
+            <circle cx="85" cy="220" r="7" class="terminal"/>
+            <circle cx="350" cy="350" r="7" class="terminal"/>
+
+            <!-- Animated electrons / conventional current -->
+            <g id="particles" aria-hidden="true">
+              <circle r="7" class="electron"><animateMotion dur="3s" repeatCount="indefinite" path="M85,220 L247,220 L305,220 L305,241 L350,278 L350,350"/></circle>
+              <circle r="7" class="electron"><animateMotion dur="3s" begin="-1s" repeatCount="indefinite" path="M85,220 L247,220 L305,220 L305,241 L350,278 L350,350"/></circle>
+              <circle r="7" class="electron"><animateMotion dur="1.9s" repeatCount="indefinite" path="M350,35 L350,112 L305,180 L305,145 L305,278 L350,278 L350,350"/></circle>
+              <circle r="7" class="electron"><animateMotion dur="1.9s" begin="-.6s" repeatCount="indefinite" path="M350,35 L350,112 L305,180 L305,145 L305,278 L350,278 L350,350"/></circle>
+              <circle r="7" class="electron"><animateMotion dur="1.9s" begin="-1.2s" repeatCount="indefinite" path="M350,35 L350,112 L305,180 L305,145 L305,278 L350,278 L350,350"/></circle>
+            </g>
+
+            <!-- Labels for currents -->
+            <g font-size="16" font-weight="800">
+              <rect x="145" y="185" width="70" height="25" rx="12" fill="#fff" stroke="#93c5fd"/>
+              <text id="ibLabel" x="180" y="203" text-anchor="middle" fill="#2563eb">Iᵦ = 0 mA</text>
+
+              <rect x="380" y="85" width="95" height="25" rx="12" fill="#fff" stroke="#fca5a5"/>
+              <text id="icLabel" x="427" y="103" text-anchor="middle" fill="#dc2626">Iᶜ = 0 mA</text>
+
+              <rect x="375" y="315" width="95" height="25" rx="12" fill="#fff" stroke="#86efac"/>
+              <text id="ieLabel" x="422" y="333" text-anchor="middle" fill="#16a34a">Iₑ = 0 mA</text>
+            </g>
+          </svg>
+        </div>
+
+        <div class="status-bar">
+          <div class="status"><span>Base Current</span><strong id="ibStatus">0.00 mA</strong></div>
+          <div class="status"><span>Collector Current</span><strong id="icStatus">0.00 mA</strong></div>
+          <div class="status"><span>Emitter Current</span><strong id="ieStatus">0.00 mA</strong></div>
+        </div>
+      </section>
+    </div>
+  </main>
+
+  <script>
+    const vbe = document.getElementById('vbe');
+    const beta = document.getElementById('beta');
+    const rb = document.getElementById('rb');
+    const toggle = document.getElementById('toggle');
+    const particles = document.getElementById('particles');
+
+    let paused = false;
+
+    function update() {
+      const vbeValue = Number(vbe.value);
+      const betaValue = Number(beta.value);
+      const rbValue = Number(rb.value);
+
+      document.getElementById('vbeOut').textContent = vbeValue.toFixed(2) + ' V';
+      document.getElementById('betaOut').textContent = betaValue;
+      document.getElementById('rbOut').textContent = rbValue + ' kΩ';
+
+      let ib;
+      if (vbeValue < 0.55) {
+        ib = 0;
+      } else {
+        ib = ((vbeValue - 0.55) / rbValue) * 1000;
+      }
+
+      if (ib > 5) ib = 5;
+
+      const ic = ib * betaValue;
+      const ie = ib + ic;
+      const mode = vbeValue < 0.55 ? 'Cut-off' : (ic / 1000 > 10 ? 'Saturation' : 'Active');
+
+      const ibText = ib.toFixed(3) + ' mA';
+      const icText = ic.toFixed(2) + ' mA';
+      const ieText = ie.toFixed(2) + ' mA';
+
+      document.getElementById('ibStatus').textContent = ibText;
+      document.getElementById('icStatus').textContent = icText;
+      document.getElementById('ieStatus').textContent = ieText;
+      document.getElementById('ibLabel').textContent = 'Iᵦ = ' + ibText;
+      document.getElementById('icLabel').textContent = 'Iᶜ = ' + icText;
+      document.getElementById('ieLabel').textContent = 'Iₑ = ' + ieText;
+      document.getElementById('mode').textContent = mode;
+      document.getElementById('ratio').textContent = betaValue;
+
+      const activity = ib === 0 ? 0 : Math.max(0.15, Math.min(1, ib / 5));
+      particles.style.opacity = 0.15 + activity * 0.85;
+    }
+
+    [vbe, beta, rb].forEach(input => input.addEventListener('input', update));
+
+    toggle.addEventListener('click', () => {
+      paused = !paused;
+      particles.querySelectorAll('*').forEach(element => {
+        if (element.tagName === 'animateMotion') {
+          paused ? element.pauseAnimations() : element.setCurrentTime(element.getCurrentTime());
+        }
+      });
+
+      if (paused) {
+        document.querySelectorAll('animateMotion').forEach(a => a.pauseAnimations());
+      } else {
+        document.querySelectorAll('animateMotion').forEach(a => a.setCurrentTime(a.getCurrentTime()));
+      }
+      toggle.textContent = paused ? 'Resume Animation' : 'Pause Animation';
+    });
+
+    update();
+  </script>
+</body>
+</html>

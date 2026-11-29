@@ -1,0 +1,27 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Images Between Two Mirrors</title>
+<style>
+*{box-sizing:border-box}body{margin:0;min-height:100vh;padding:28px 16px;background:#0b1020;color:#f3f6ff;font:16px/1.5 system-ui,sans-serif}.app{max-width:950px;margin:auto}h1{margin:0;font-size:clamp(1.8rem,5vw,2.7rem)}.sub{color:#a8b4ca;margin:5px 0 22px}.layout{display:grid;grid-template-columns:1.3fr .8fr;gap:18px}.card{padding:18px;border:1px solid #283550;border-radius:16px;background:#131c30;box-shadow:0 12px 40px #0003}.scene{width:100%;height:auto;display:block;border-radius:12px;background:#10182a}.head{display:flex;justify-content:space-between;color:#a8b4ca;font-size:.8rem;margin:0 4px 10px}.controls h2{font-size:1.1rem;margin:0 0 18px}.row{display:flex;justify-content:space-between;align-items:center;margin-bottom:10px;font-weight:650}.entry{display:flex;align-items:center;gap:8px}.entry input{width:78px;background:#0b1222;border:1px solid #405171;border-radius:8px;color:white;font:inherit;text-align:center;padding:7px}input[type=range]{width:100%;accent-color:#62e5ef}.ends{display:flex;justify-content:space-between;color:#91a0b8;font-size:.8rem}.answer{margin:22px 0 14px;padding:15px;border-radius:12px;background:#0b1425;border:1px solid #354464}.answer small{display:block;color:#a8b4ca;text-transform:uppercase;letter-spacing:.1em}.answer strong{font-size:2.5rem;color:#ffce72}.formula{font-size:.9rem;color:#c5cee0}.formula b{color:#62e5ef}.note{font-size:.8rem;color:#91a0b8}.legend{display:flex;gap:16px;flex-wrap:wrap;color:#a8b4ca;font-size:.8rem;padding:10px 4px 0}.key{display:inline-flex;align-items:center;gap:7px}.dot{width:9px;height:9px;border-radius:50%;background:#ffce72}.dot.img{background:#a88bff}.line{width:17px;height:3px;background:#62e5ef;border-radius:3px}.mirror{stroke:#62e5ef;stroke-width:6;stroke-linecap:round;filter:drop-shadow(0 0 6px #62e5ef88)}.appear{animation:appear .35s ease both}@keyframes appear{from{opacity:0;transform:scale(.3)}to{opacity:1;transform:scale(1)}}@media(max-width:700px){.layout{grid-template-columns:1fr}.card{padding:14px}}
+</style>
+</head>
+<body><main class="app">
+<h1>Images Between Two Mirrors</h1><p class="sub">Adjust the angle and see how many images are formed.</p>
+<div class="layout">
+<section class="card"><div class="head"><span>TOP VIEW</span><span>● LIVE SIMULATION</span></div><svg id="scene" class="scene" viewBox="0 0 500 430" role="img" aria-label="Animated top view of two mirrors and their images"></svg><div class="legend"><span class="key"><i class="dot"></i>Object</span><span class="key"><i class="dot img"></i>Images</span><span class="key"><i class="line"></i>Mirrors</span></div></section>
+<section class="card controls"><h2>Mirror angle</h2><div class="row"><label for="degrees">Angle (θ)</label><div class="entry"><input id="degrees" type="number" min="1" max="180" value="60"><span>degrees</span></div></div><input id="slider" type="range" min="1" max="180" value="60" aria-label="Mirror angle"><div class="ends"><span>1°</span><span>180°</span></div><div class="answer" aria-live="polite"><small>Number of images</small><strong id="result">5</strong></div><div class="formula">For an object on the angle bisector:<br><b>N = ⌈360° / θ⌉ − 1</b></div><p class="note">Ideal plane mirrors are assumed. The diagram displays up to 24 image points; the result gives the calculated count.</p></section>
+</div></main>
+<script>
+const svg=document.getElementById('scene'),slider=document.getElementById('slider'),input=document.getElementById('degrees'),result=document.getElementById('result');
+const cx=250,cy=225,r=150,NS='http://www.w3.org/2000/svg';
+function el(tag,attrs,text=''){const e=document.createElementNS(NS,tag);Object.entries(attrs).forEach(([k,v])=>e.setAttribute(k,v));if(text)e.textContent=text;return e}
+function draw(value){const a=Math.max(1,Math.min(180,Number(value)||1));slider.value=input.value=a;const sectors=Math.ceil(360/a-1e-10),count=sectors-1;result.textContent=count;svg.replaceChildren();
+ for(const d of [-a/2,a/2]){const t=d*Math.PI/180,x=cx+r*Math.cos(t),y=cy-r*Math.sin(t);svg.append(el('line',{x1:cx,y1:cy,x2:x,y2:y,stroke:'#335c78','stroke-width':12,'stroke-linecap':'round'}));svg.append(el('line',{x1:cx,y1:cy,x2:x,y2:y,class:'mirror'}))}
+ // The object sits on the angle bisector. Reflections repeat at intervals of the mirror angle.
+ const objectAngle=a/2,shown=Math.min(count,24);for(let i=1;i<=shown;i++){const d=objectAngle+i*a,t=d*Math.PI/180,x=cx+r*Math.cos(t),y=cy-r*Math.sin(t);svg.append(el('circle',{cx:x,cy:y,r:8,fill:'#a88bff',class:'appear',style:`animation-delay:${Math.min(i*30,400)}ms`}));svg.append(el('circle',{cx:x,cy:y,r:13,fill:'none',stroke:'#a88bff',opacity:.25}))}
+ const t=objectAngle*Math.PI/180,ox=cx+r*Math.cos(t),oy=cy-r*Math.sin(t);svg.append(el('circle',{cx:ox,cy:oy,r:10,fill:'#ffce72'}));svg.append(el('text',{x:ox,y:oy-17,'text-anchor':'middle',fill:'#ffdf9c','font-size':13},'Object'));svg.append(el('circle',{cx,cy,r:4,fill:'#fff'}));svg.append(el('text',{x:cx+43,y:cy-8,fill:'#c5cee0','font-size':13},a+'°'));
+}
+slider.addEventListener('input',()=>draw(slider.value));input.addEventListener('input',()=>{if(input.value)draw(input.value)});input.addEventListener('change',()=>draw(input.value));draw(60);
+</script></body></html>

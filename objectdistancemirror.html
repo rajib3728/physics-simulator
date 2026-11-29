@@ -1,0 +1,182 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+	<meta charset="UTF-8">
+	<meta name="viewport" content="width=device-width, initial-scale=1.0">
+	<title>Mirror Image Lab</title>
+	<style>
+		:root { color-scheme: dark; --bg:#0b1220; --panel:#121d30; --line:#24334c; --text:#edf4ff; --muted:#a9bad1; --cyan:#5eead4; --amber:#fbbf24; --pink:#fb7185; }
+		* { box-sizing:border-box; }
+		body { margin:0; min-height:100vh; padding:24px; background:radial-gradient(circle at 50% -20%,#19304e,var(--bg) 62%); color:var(--text); font:15px/1.5 system-ui,-apple-system,Segoe UI,sans-serif; }
+		main { max-width:1100px; margin:auto; }
+		header { margin:0 0 20px; }
+		h1 { margin:0 0 5px; font-size:clamp(1.6rem,4vw,2.25rem); letter-spacing:-.03em; }
+		header p,.hint { margin:0; color:var(--muted); }
+		.layout { display:grid; grid-template-columns:280px 1fr; gap:18px; }
+		.panel,.visual { background:rgba(18,29,48,.94); border:1px solid var(--line); border-radius:16px; box-shadow:0 14px 40px #0003; }
+		.panel { padding:20px; }
+		.panel h2 { margin:0 0 17px; font-size:1.05rem; }
+		label { display:block; margin:15px 0 6px; color:#d5e2f3; font-size:.9rem; font-weight:600; }
+		input,select,button { width:100%; border:1px solid #344763; border-radius:9px; background:#0b1525; color:var(--text); padding:10px 11px; font:inherit; }
+		input[type=range] { padding:0; accent-color:var(--cyan); border:0; background:transparent; }
+		.unit-input { display:flex; align-items:center; gap:9px; color:var(--muted); }
+		.unit-input input { min-width:0; }
+		.range-row { margin-top:4px; }
+		button { margin-top:18px; background:#153b48; border-color:#28616c; color:#c8fff7; font-weight:700; cursor:pointer; }
+		button:hover { background:#1c505d; }
+		button.playing { background:#43351a; border-color:#78612b; color:#ffedb5; }
+		.visual { padding:12px; min-width:0; }
+		svg { display:block; width:100%; height:auto; min-height:280px; border-radius:10px; background:linear-gradient(180deg,#0d1829,#101b2c); }
+		.legend { display:flex; flex-wrap:wrap; gap:14px; padding:10px 6px 2px; color:var(--muted); font-size:.83rem; }
+		.key { display:inline-flex; align-items:center; gap:7px; }
+		.swatch { width:18px; border-top:3px solid var(--cyan); }
+		.swatch.virtual { border-top:2px dashed var(--pink); }
+		.swatch.axis { border-top:1px solid #74849b; }
+		.readout { grid-column:1/-1; display:grid; grid-template-columns:repeat(4,1fr); gap:10px; }
+		.metric { padding:13px 15px; background:#101a2b; border:1px solid var(--line); border-radius:12px; }
+		.metric span { display:block; color:var(--muted); font-size:.78rem; }
+		.metric strong { display:block; margin-top:3px; font-size:1.05rem; }
+		.result { grid-column:1/-1; padding:12px 15px; border-radius:10px; background:#102a31; color:#b9fff4; }
+		.hint { margin-top:13px; font-size:.8rem; }
+		@media(max-width:760px) { body{padding:15px}.layout{grid-template-columns:1fr}.readout{grid-template-columns:repeat(2,1fr)}.panel{padding:16px} }
+	</style>
+</head>
+<body>
+	<main>
+		<header>
+			<h1>Mirror Image Lab</h1>
+			<p>Change the object distance and see how a concave or convex mirror forms an image.</p>
+		</header>
+		<section class="layout">
+			<aside class="panel">
+				<h2>Simulation controls</h2>
+				<label for="mirrorType">Mirror type</label>
+				<select id="mirrorType"><option value="concave">Concave mirror</option><option value="convex">Convex mirror</option></select>
+				<label for="distance">Object distance</label>
+				<div class="unit-input"><input id="distance" type="number" min="10" max="200" value="80"><span>cm</span></div>
+				<div class="range-row"><input id="distanceRange" type="range" min="10" max="200" value="80" aria-label="Object distance slider"></div>
+				<label for="focal">Focal length</label>
+				<div class="unit-input"><input id="focal" type="number" min="5" max="100" value="30"><span>cm</span></div>
+				<label for="height">Object height</label>
+				<div class="unit-input"><input id="height" type="number" min="5" max="50" value="20"><span>cm</span></div>
+				<button id="animate" type="button">▶ Animate object distance</button>
+				<p class="hint">The animation moves the object back and forth. You can also drag the distance slider.</p>
+			</aside>
+			<div class="visual">
+				<svg id="diagram" viewBox="0 0 900 440" role="img" aria-label="Animated ray diagram of an object and its mirror image">
+					<defs>
+						<marker id="arrow" viewBox="0 0 10 10" refX="8" refY="5" markerWidth="6" markerHeight="6" orient="auto-start-reverse"><path d="M 0 0 L 10 5 L 0 10 z" fill="#5eead4"/></marker>
+						<marker id="objectArrow" viewBox="0 0 10 10" refX="5" refY="1" markerWidth="7" markerHeight="7" orient="auto"><path d="M0 10L5 0L10 10Z" fill="#fbbf24"/></marker>
+						<marker id="imageArrow" viewBox="0 0 10 10" refX="5" refY="1" markerWidth="7" markerHeight="7" orient="auto"><path d="M0 10L5 0L10 10Z" fill="#fb7185"/></marker>
+					</defs>
+					<g id="scene"></g>
+				</svg>
+				<div class="legend"><span class="key"><i class="swatch"></i>Reflected rays</span><span class="key"><i class="swatch virtual"></i>Virtual ray extensions</span><span class="key"><i class="swatch axis"></i>Principal axis</span></div>
+			</div>
+			<div class="readout">
+				<div class="metric"><span>Image distance</span><strong id="imageDistance">—</strong></div>
+				<div class="metric"><span>Magnification</span><strong id="magnification">—</strong></div>
+				<div class="metric"><span>Image height</span><strong id="imageHeight">—</strong></div>
+				<div class="metric"><span>Image nature</span><strong id="imageNature">—</strong></div>
+				<div class="result" id="summary" aria-live="polite"></div>
+			</div>
+		</section>
+	</main>
+	<script>
+		const $ = id => document.getElementById(id);
+		const distance = $('distance'), distanceRange = $('distanceRange'), focal = $('focal'), height = $('height');
+		const scene = $('scene'), mirrorType = $('mirrorType'), animateButton = $('animate');
+		let animating = false, animationFrame = 0, lastTime = 0, direction = 1;
+
+		function update() {
+			const objectDistance = Math.max(10, Math.min(200, Number(distance.value) || 10));
+			const focalLength = Math.max(5, Math.min(100, Number(focal.value) || 5));
+			const objectHeight = Math.max(5, Math.min(50, Number(height.value) || 5));
+			distance.value = objectDistance; distanceRange.value = objectDistance;
+			focal.value = focalLength; height.value = objectHeight;
+			const isConcave = mirrorType.value === 'concave';
+			const signedFocal = isConcave ? focalLength : -focalLength;
+			const imageDistance = signedFocal * objectDistance / (objectDistance - signedFocal);
+			const magnification = -imageDistance / objectDistance;
+			const imageHeight = magnification * objectHeight;
+
+			$('imageDistance').textContent = `${Math.abs(imageDistance).toFixed(1)} cm ${imageDistance >= 0 ? '(in front)' : '(behind)'}`;
+			$('magnification').textContent = `${magnification.toFixed(2)}×`;
+			$('imageHeight').textContent = `${Math.abs(imageHeight).toFixed(1)} cm ${imageHeight >= 0 ? '(upright)' : '(inverted)'}`;
+			const real = imageDistance > 0;
+			$('imageNature').textContent = `${real ? 'Real' : 'Virtual'}, ${imageHeight >= 0 ? 'upright' : 'inverted'}`;
+			$('summary').textContent = real
+				? `The image forms in front of the mirror and can be projected onto a screen.`
+				: `The image appears behind the mirror and cannot be projected onto a screen.`;
+
+			const mirrorX = 570, axisY = 225, extent = Math.max(objectDistance, focalLength, Math.abs(imageDistance), 15);
+			const scale = Math.min(4.0, 420 / extent);
+			const objectX = mirrorX - objectDistance * scale;
+			const focusX = mirrorX + (isConcave ? -1 : 1) * focalLength * scale;
+			const imageX = mirrorX - imageDistance * scale;
+			const objectPixels = Math.min(110, objectHeight * 3.2);
+			const imagePixels = Math.max(-180, Math.min(180, objectPixels * magnification));
+			const topY = axisY - objectPixels;
+			const imageY = axisY - imagePixels;
+			const left = 35, right = 865;
+			const ray1Y = topY;
+			// The rays are drawn paraxially: their reflected paths meet at the calculated image.
+			const ray2X = mirrorX;
+			const lineToLeftY = (x, y, targetX) => y + (targetX - x) * ((imageY - y) / (imageX - x || 0.001));
+			const reflected1EndY = lineToLeftY(mirrorX, ray1Y, left);
+			const reflected2EndY = lineToLeftY(mirrorX, axisY, left);
+			const extension1StartX = Math.min(right, imageX + 4);
+			const extension2StartX = Math.min(right, imageX + 4);
+			const extension1StartY = lineToLeftY(mirrorX, ray1Y, extension1StartX);
+			const extension2StartY = lineToLeftY(mirrorX, axisY, extension2StartX);
+			const focusLabel = isConcave ? 'F' : 'F';
+			const mirrorPath = isConcave
+				? `M ${mirrorX} 55 Q ${mirrorX + 40} ${axisY} ${mirrorX} 395`
+				: `M ${mirrorX} 55 Q ${mirrorX - 40} ${axisY} ${mirrorX} 395`;
+
+			scene.innerHTML = `
+				<line x1="${left}" y1="${axisY}" x2="${right}" y2="${axisY}" stroke="#74849b" stroke-width="1.5"/>
+				<path d="${mirrorPath}" fill="none" stroke="#d5e2f3" stroke-width="5"/>
+				<line x1="${mirrorX + 7}" y1="70" x2="${mirrorX + 7}" y2="380" stroke="#52647c" stroke-width="2"/>
+				<text x="${mirrorX + 19}" y="76" fill="#a9bad1" font-size="13">${isConcave ? 'Concave mirror' : 'Convex mirror'}</text>
+				<line x1="${focusX}" y1="${axisY - 7}" x2="${focusX}" y2="${axisY + 7}" stroke="#fbbf24" stroke-width="2"/>
+				<text x="${focusX}" y="${axisY + 27}" fill="#fbbf24" font-size="14" text-anchor="middle">${focusLabel}</text>
+				<line x1="${objectX}" y1="${axisY}" x2="${objectX}" y2="${topY}" stroke="#fbbf24" stroke-width="4" marker-end="url(#objectArrow)"/>
+				<text x="${objectX}" y="${axisY + 23}" fill="#fbbf24" font-size="13" text-anchor="middle">Object</text>
+				<line x1="${imageX}" y1="${axisY}" x2="${imageX}" y2="${imageY}" stroke="#fb7185" stroke-width="3" stroke-dasharray="5 4" marker-end="url(#imageArrow)"/>
+				<text x="${imageX}" y="${axisY + (imagePixels >= 0 ? 23 : -Math.abs(imagePixels) - 12)}" fill="#fb7185" font-size="13" text-anchor="middle">Image</text>
+				<line x1="${objectX}" y1="${topY}" x2="${mirrorX}" y2="${ray1Y}" stroke="#5eead4" stroke-width="2" opacity=".8"/>
+				<line x1="${mirrorX}" y1="${ray1Y}" x2="${left}" y2="${reflected1EndY}" stroke="#5eead4" stroke-width="2" marker-end="url(#arrow)"/>
+				<line x1="${objectX}" y1="${topY}" x2="${mirrorX}" y2="${axisY}" stroke="#78a9ff" stroke-width="1.5" opacity=".8"/>
+				<line x1="${mirrorX}" y1="${axisY}" x2="${left}" y2="${reflected2EndY}" stroke="#78a9ff" stroke-width="1.5"/>
+				${real ? '' : `<line x1="${mirrorX}" y1="${ray1Y}" x2="${extension1StartX}" y2="${extension1StartY}" stroke="#fb7185" stroke-width="1.5" stroke-dasharray="6 5"/><line x1="${mirrorX}" y1="${axisY}" x2="${extension2StartX}" y2="${extension2StartY}" stroke="#fb7185" stroke-width="1.5" stroke-dasharray="6 5"/>`}
+				<text x="${left}" y="${axisY + 30}" fill="#a9bad1" font-size="12">Principal axis</text>`;
+		}
+
+		function setDistance(value) { distance.value = value; distanceRange.value = value; update(); }
+		distance.addEventListener('input', () => { distanceRange.value = distance.value; update(); });
+		distanceRange.addEventListener('input', () => { distance.value = distanceRange.value; update(); });
+		focal.addEventListener('input', update); height.addEventListener('input', update); mirrorType.addEventListener('change', update);
+
+		function animate(time) {
+			if (!animating) return;
+			if (!lastTime) lastTime = time;
+			const elapsed = time - lastTime;
+			if (elapsed > 30) {
+				let next = Number(distance.value) + direction * 0.9;
+				if (next >= 200 || next <= 10) { direction *= -1; next = Math.max(10, Math.min(200, next)); }
+				setDistance(next); lastTime = time;
+			}
+			animationFrame = requestAnimationFrame(animate);
+		}
+		animateButton.addEventListener('click', () => {
+			animating = !animating;
+			animateButton.classList.toggle('playing', animating);
+			animateButton.textContent = animating ? '❚❚ Pause animation' : '▶ Animate object distance';
+			if (animating) { lastTime = 0; animationFrame = requestAnimationFrame(animate); }
+			else cancelAnimationFrame(animationFrame);
+		});
+		update();
+	</script>
+</body>
+</html>
