@@ -1,0 +1,281 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+	<meta charset="UTF-8">
+	<meta name="viewport" content="width=device-width, initial-scale=1.0">
+	<title>Heat Transfer Lab</title>
+	<style>
+		:root {
+			color-scheme: dark;
+			--bg: #0a1019;
+			--panel: #111b29;
+			--line: #26364a;
+			--muted: #9aacc2;
+			--text: #edf5ff;
+			--cyan: #51d7e8;
+			--orange: #ff9a57;
+		}
+		* { box-sizing: border-box; }
+		body {
+			margin: 0;
+			min-height: 100vh;
+			padding: 32px 18px;
+			color: var(--text);
+			background: radial-gradient(ellipse at 50% -20%, #1a2c43 0, var(--bg) 62%);
+			font: 15px/1.5 system-ui, -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif;
+		}
+		.app { max-width: 1080px; margin: auto; }
+		header { margin-bottom: 24px; }
+		.eyebrow { color: var(--cyan); font-size: .75rem; font-weight: 750; letter-spacing: .16em; text-transform: uppercase; }
+		h1 { margin: 5px 0 4px; font-size: clamp(1.8rem, 4vw, 2.7rem); letter-spacing: -.04em; }
+		header p { margin: 0; color: var(--muted); }
+		.layout { display: grid; grid-template-columns: minmax(0, 1fr) 300px; gap: 18px; align-items: start; }
+		.card { overflow: hidden; border: 1px solid var(--line); border-radius: 16px; background: color-mix(in srgb, var(--panel) 94%, transparent); box-shadow: 0 18px 55px #0003; }
+		.visual { padding: 18px; }
+		.visual-top, .readouts, .actions, .control-head { display: flex; align-items: center; justify-content: space-between; gap: 12px; }
+		.visual-top { margin-bottom: 14px; }
+		.visual-top strong { font-size: .95rem; }
+		.status { display: flex; align-items: center; gap: 7px; color: var(--muted); font-size: .78rem; }
+		.dot { width: 7px; height: 7px; border-radius: 50%; background: var(--orange); box-shadow: 0 0 12px var(--orange); }
+		.canvas-wrap { position: relative; overflow: hidden; border: 1px solid #34465d; border-radius: 10px; background: #101722; }
+		canvas { display: block; width: 100%; aspect-ratio: 1.8 / 1; image-rendering: pixelated; }
+		.edge-label { position: absolute; top: 50%; transform: translateY(-50%); color: white; font-size: .7rem; font-weight: 700; text-shadow: 0 1px 5px #000; }
+		.edge-label.left { left: 10px; }
+		.edge-label.right { right: 10px; }
+		.legend { display: flex; align-items: center; gap: 10px; margin: 13px 0 17px; color: var(--muted); font-size: .72rem; }
+		.gradient { height: 7px; flex: 1; border-radius: 8px; background: linear-gradient(90deg, #293dff, #28d6e5, #e8e94e, #ff843f, #f23b52); }
+		.readouts { padding-top: 15px; border-top: 1px solid var(--line); }
+		.metric { min-width: 0; }
+		.metric span { display: block; color: var(--muted); font-size: .72rem; }
+		.metric strong { display: block; margin-top: 2px; font-size: 1.05rem; font-variant-numeric: tabular-nums; }
+		.controls { padding: 20px; }
+		.controls h2 { margin: 0 0 4px; font-size: 1rem; }
+		.hint { margin: 0 0 21px; color: var(--muted); font-size: .78rem; }
+		.control { margin: 0 0 18px; }
+		.control-head { margin-bottom: 8px; font-size: .82rem; }
+		.control-head label { color: #dce8f6; }
+		output { color: var(--cyan); font-variant-numeric: tabular-nums; }
+		input[type="range"] { display: block; width: 100%; height: 5px; margin: 0; accent-color: var(--cyan); cursor: pointer; }
+		.range-limits { display: flex; justify-content: space-between; margin-top: 5px; color: #75879c; font-size: .66rem; }
+		.actions { margin-top: 24px; }
+		button { min-height: 40px; padding: 0 14px; border: 1px solid var(--line); border-radius: 9px; color: var(--text); background: #182538; font: inherit; font-size: .83rem; font-weight: 650; cursor: pointer; transition: background .15s, transform .15s; }
+		button:hover { background: #21344d; }
+		button:active { transform: scale(.98); }
+		button.primary { flex: 1; border-color: #3caabd; color: #07151b; background: var(--cyan); }
+		button.primary:hover { background: #78e6f0; }
+		.note { margin: 15px 0 0; color: #8395aa; font-size: .7rem; }
+		@media (max-width: 760px) {
+			body { padding: 24px 14px; }
+			.layout { grid-template-columns: 1fr; }
+			.controls { display: grid; grid-template-columns: 1fr 1fr; gap: 0 18px; }
+			.controls h2, .controls .hint, .actions, .note { grid-column: 1 / -1; }
+			.control { margin-bottom: 15px; }
+		}
+		@media (max-width: 440px) {
+			.controls { display: block; }
+			.visual { padding: 13px; }
+			.readouts { gap: 7px; }
+			.metric strong { font-size: .92rem; }
+		}
+	</style>
+</head>
+<body>
+	<main class="app">
+		<header>
+			<div class="eyebrow">Interactive physics</div>
+			<h1>Heat Transfer Lab</h1>
+			<p>Watch heat spread through a solid plate over time.</p>
+		</header>
+
+		<section class="layout" aria-label="Heat transfer simulation">
+			<div class="card visual">
+				<div class="visual-top">
+					<strong>2D conduction in a solid</strong>
+					<span class="status"><i class="dot" id="statusDot"></i><span id="statusText">Running</span></span>
+				</div>
+				<div class="canvas-wrap">
+					<canvas id="heatCanvas" aria-label="Animated temperature map of a heated plate"></canvas>
+					<span class="edge-label left">HEAT SOURCE</span>
+					<span class="edge-label right">AMBIENT</span>
+				</div>
+				<div class="legend"><span id="coldLegend">20°C</span><div class="gradient"></div><span id="hotLegend">100°C</span></div>
+				<div class="readouts">
+					<div class="metric"><span>Elapsed time</span><strong id="timeReadout">0.0 s</strong></div>
+					<div class="metric"><span>Average plate</span><strong id="averageReadout">20.0°C</strong></div>
+					<div class="metric"><span>Heat front</span><strong id="frontReadout">0%</strong></div>
+				</div>
+			</div>
+
+			<aside class="card controls">
+				<h2>Simulation inputs</h2>
+				<p class="hint">Adjust a value to restart with the new conditions.</p>
+				<div class="control">
+					<div class="control-head"><label for="sourceTemp">Heat source</label><output id="sourceTempOut">100°C</output></div>
+					<input id="sourceTemp" type="range" min="40" max="200" value="100">
+					<div class="range-limits"><span>40°C</span><span>200°C</span></div>
+				</div>
+				<div class="control">
+					<div class="control-head"><label for="ambientTemp">Ambient / initial</label><output id="ambientTempOut">20°C</output></div>
+					<input id="ambientTemp" type="range" min="0" max="60" value="20">
+					<div class="range-limits"><span>0°C</span><span>60°C</span></div>
+				</div>
+				<div class="control">
+					<div class="control-head"><label for="conductivity">Conductivity</label><output id="conductivityOut">0.20</output></div>
+					<input id="conductivity" type="range" min="5" max="45" value="20">
+					<div class="range-limits"><span>Low</span><span>High</span></div>
+				</div>
+				<div class="control">
+					<div class="control-head"><label for="simSpeed">Simulation speed</label><output id="simSpeedOut">1.0×</output></div>
+					<input id="simSpeed" type="range" min="1" max="30" value="10">
+					<div class="range-limits"><span>Slow</span><span>Fast</span></div>
+				</div>
+				<div class="actions">
+					<button class="primary" id="toggleBtn" type="button">❚❚ &nbsp;Pause</button>
+					<button id="resetBtn" type="button">↺ &nbsp;Reset</button>
+				</div>
+				<p class="note">Model: 2D Fourier heat diffusion. The left edge is held at the source temperature; other edges exchange heat with the surroundings.</p>
+			</aside>
+		</section>
+	</main>
+
+	<script>
+		(() => {
+			const canvas = document.getElementById('heatCanvas');
+			const ctx = canvas.getContext('2d', { alpha: false });
+			const cols = 120, rows = 66;
+			const cells = cols * rows;
+			const values = new Float32Array(cells);
+			const next = new Float32Array(cells);
+			const colorMap = new Array(256);
+			const stops = [[0, 40, 61, 255], [.25, 28, 207, 220], [.5, 226, 225, 76], [.75, 255, 130, 57], [1, 237, 49, 76]];
+			for (let i = 0; i < 256; i++) {
+				const t = i / 255;
+				let a = stops[0], b = stops[stops.length - 1];
+				for (let j = 0; j < stops.length - 1; j++) if (t >= stops[j][0] && t <= stops[j + 1][0]) { a = stops[j]; b = stops[j + 1]; break; }
+				const f = (t - a[0]) / (b[0] - a[0]);
+				colorMap[i] = [1, 2, 3].map(k => Math.round(a[k] + (b[k] - a[k]) * f));
+			}
+
+			const sourceInput = document.getElementById('sourceTemp');
+			const ambientInput = document.getElementById('ambientTemp');
+			const conductivityInput = document.getElementById('conductivity');
+			const speedInput = document.getElementById('simSpeed');
+			const $ = id => document.getElementById(id);
+			let running = true, elapsed = 0, lastFrame = 0, pixelData;
+
+			function fitCanvas() {
+				const rect = canvas.getBoundingClientRect();
+				const dpr = Math.min(window.devicePixelRatio || 1, 2);
+				canvas.width = Math.max(1, Math.round(rect.width * dpr));
+				canvas.height = Math.max(1, Math.round(rect.height * dpr));
+				pixelData = ctx.createImageData(canvas.width, canvas.height);
+			}
+
+			function reset() {
+				const ambient = Number(ambientInput.value);
+				values.fill(ambient);
+				next.fill(ambient);
+				elapsed = 0;
+				if (running) updateStatus();
+				draw();
+				updateReadouts();
+			}
+
+			function updateControls() {
+				$('sourceTempOut').value = `${sourceInput.value}°C`;
+				$('ambientTempOut').value = `${ambientInput.value}°C`;
+				$('conductivityOut').value = (conductivityInput.value / 100).toFixed(2);
+				$('simSpeedOut').value = `${(speedInput.value / 10).toFixed(1)}×`;
+				$('coldLegend').textContent = `${ambientInput.value}°C`;
+				$('hotLegend').textContent = `${sourceInput.value}°C`;
+			}
+
+			function updateStatus() {
+				$('statusText').textContent = running ? 'Running' : 'Paused';
+				$('statusDot').style.background = running ? 'var(--orange)' : 'var(--cyan)';
+				$('statusDot').style.boxShadow = running ? '0 0 12px var(--orange)' : '0 0 12px var(--cyan)';
+				$('toggleBtn').innerHTML = running ? '❚❚ &nbsp;Pause' : '▶ &nbsp;Resume';
+			}
+
+			function simulate(dt) {
+				const ambient = Number(ambientInput.value);
+				const source = Number(sourceInput.value);
+				const diffusivity = Number(conductivityInput.value) / 100;
+				// Substeps keep the explicit 2D diffusion update numerically stable.
+				const steps = Math.max(1, Math.ceil(diffusivity * dt * 30 / .24));
+				const alpha = Math.min(.24, diffusivity * dt * 30 / steps);
+				for (let step = 0; step < steps; step++) {
+					for (let y = 0; y < rows; y++) {
+						const row = y * cols;
+						for (let x = 0; x < cols; x++) {
+							const i = row + x;
+							if (x === 0) { next[i] = source; continue; }
+							const left = values[i - 1];
+							const right = x === cols - 1 ? ambient : values[i + 1];
+							const up = y === 0 ? ambient : values[i - cols];
+							const down = y === rows - 1 ? ambient : values[i + cols];
+							next[i] = values[i] + alpha * (left + right + up + down - 4 * values[i]);
+						}
+					}
+					values.set(next);
+				}
+				elapsed += dt;
+			}
+
+			function draw() {
+				if (!pixelData || !canvas.width || !canvas.height) return;
+				const data = pixelData.data;
+				const ambient = Number(ambientInput.value), source = Number(sourceInput.value);
+				const span = Math.max(1, source - ambient);
+				for (let py = 0; py < canvas.height; py++) {
+					const gy = Math.min(rows - 1, Math.floor(py * rows / canvas.height));
+					for (let px = 0; px < canvas.width; px++) {
+						const gx = Math.min(cols - 1, Math.floor(px * cols / canvas.width));
+						const value = values[gy * cols + gx];
+						const index = Math.max(0, Math.min(255, Math.round((value - ambient) / span * 255)));
+						const color = colorMap[index];
+						const p = (py * canvas.width + px) * 4;
+						data[p] = color[0]; data[p + 1] = color[1]; data[p + 2] = color[2]; data[p + 3] = 255;
+					}
+				}
+				ctx.putImageData(pixelData, 0, 0);
+			}
+
+			function updateReadouts() {
+				let sum = 0, front = 0;
+				const ambient = Number(ambientInput.value), source = Number(sourceInput.value);
+				const threshold = ambient + (source - ambient) * .2;
+				for (let i = 0; i < cells; i++) sum += values[i];
+				for (let x = 0; x < cols; x++) {
+					let warm = false;
+					for (let y = 0; y < rows; y++) if (values[y * cols + x] > threshold) { warm = true; break; }
+					if (warm) front = x + 1;
+				}
+				$('timeReadout').textContent = `${elapsed.toFixed(1)} s`;
+				$('averageReadout').textContent = `${(sum / cells).toFixed(1)}°C`;
+				$('frontReadout').textContent = `${Math.max(0, Math.round((front - 1) / (cols - 1) * 100))}%`;
+			}
+
+			function frame(timestamp) {
+				const dt = lastFrame ? Math.min((timestamp - lastFrame) / 1000, .05) * Number(speedInput.value) / 10 : 0;
+				lastFrame = timestamp;
+				if (running && dt > 0) simulate(dt);
+				draw();
+				updateReadouts();
+				requestAnimationFrame(frame);
+			}
+
+			[sourceInput, ambientInput, conductivityInput, speedInput].forEach(input => {
+				input.addEventListener('input', () => { updateControls(); reset(); });
+			});
+			$('toggleBtn').addEventListener('click', () => { running = !running; updateStatus(); });
+			$('resetBtn').addEventListener('click', reset);
+			window.addEventListener('resize', () => { fitCanvas(); draw(); });
+			updateControls();
+			fitCanvas();
+			reset();
+			requestAnimationFrame(frame);
+		})();
+	</script>
+</body>
+</html>

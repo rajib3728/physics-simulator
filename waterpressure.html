@@ -1,0 +1,94 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+	<meta charset="UTF-8">
+	<meta name="viewport" content="width=device-width, initial-scale=1.0">
+	<title>Water Pressure Simulator</title>
+	<style>
+		:root { color-scheme: dark; font-family: system-ui, sans-serif; }
+		* { box-sizing: border-box; }
+		body { margin: 0; min-height: 100vh; display: grid; place-items: center; padding: 24px; color: #e8f4ff; background: radial-gradient(circle at 20% 10%, #12385a, #071522 62%); }
+		main { width: min(900px, 100%); }
+		h1 { margin: 0 0 8px; font-size: clamp(1.7rem, 4vw, 2.5rem); }
+		.intro { margin: 0 0 24px; color: #a9c5dc; }
+		.layout { display: grid; grid-template-columns: minmax(240px, 1fr) minmax(280px, 1fr); gap: 20px; }
+		.card { padding: 22px; border: 1px solid #24445d; border-radius: 18px; background: #0c2030dd; box-shadow: 0 18px 50px #0005; }
+		label { display: block; margin-bottom: 10px; font-weight: 650; }
+		.inputs { display: flex; align-items: center; gap: 10px; }
+		input[type="number"] { width: 110px; padding: 10px; color: inherit; background: #071522; border: 1px solid #44647e; border-radius: 9px; font: inherit; }
+		input[type="range"] { width: 100%; accent-color: #42c8ee; }
+		.unit { color: #a9c5dc; }
+		.readout { margin: 22px 0 6px; color: #8eb3ce; font-size: .9rem; }
+		output { display: block; color: #61dafa; font-size: clamp(2rem, 6vw, 3.2rem); font-weight: 750; line-height: 1.1; }
+		.secondary { margin-top: 8px; color: #b6ccdc; }
+		.formula { margin-top: 20px; padding: 12px; border-radius: 10px; background: #071522; color: #c4d9e8; }
+		.tank-wrap { display: grid; place-items: center; min-height: 330px; }
+		.tank { position: relative; width: min(230px, 80%); height: 290px; overflow: hidden; border: 3px solid #a9c5dc; border-top: 0; border-radius: 0 0 18px 18px; background: linear-gradient(90deg, #ffffff10, #ffffff03 45%, #ffffff12); }
+		.water { position: absolute; inset: 0 0 0; background: linear-gradient(180deg, #21bde866, #0879c4aa); transition: opacity .25s; }
+		.water::before { content: ""; position: absolute; left: -10%; top: -7px; width: 120%; height: 14px; border-radius: 50%; background: #54def0; box-shadow: 0 0 18px #42c8ee99; }
+		.depth-line { position: absolute; left: 22px; top: 0; bottom: 0; width: 2px; background: repeating-linear-gradient(to bottom, #e8f4ff 0 5px, transparent 5px 10px); opacity: .8; }
+		.depth-mark { position: absolute; left: 8px; top: 50%; transform: translateY(-50%); color: white; font-size: .8rem; writing-mode: vertical-rl; }
+		.sensor { position: absolute; left: 50%; top: 0; width: 26px; height: 26px; display: grid; place-items: center; transform: translate(-50%, -50%); border: 3px solid white; border-radius: 50%; background: #ffbe55; box-shadow: 0 0 16px #ffbe55; transition: top .45s cubic-bezier(.2,.8,.2,1); }
+		.sensor::after { content: ""; position: absolute; top: 20px; width: 3px; height: 27px; background: #ffbe55; }
+		.bottom-note { margin: 10px 0 0; color: #a9c5dc; text-align: center; font-size: .85rem; }
+		@media (max-width: 650px) { .layout { grid-template-columns: 1fr; } .tank-wrap { min-height: 310px; } }
+	</style>
+</head>
+<body>
+	<main>
+		<h1>Water Pressure Simulator</h1>
+		<p class="intro">Explore how pressure increases as a point moves deeper underwater.</p>
+		<div class="layout">
+			<section class="card" aria-labelledby="controls-title">
+				<h2 id="controls-title">Depth and pressure</h2>
+				<label for="depth">Depth below the water surface</label>
+				<div class="inputs">
+					<input id="depth" type="number" min="0" max="100" step="0.1" value="5" aria-label="Depth in metres">
+					<span class="unit">m</span>
+				</div>
+				<input id="depth-slider" type="range" min="0" max="100" step="0.1" value="5" aria-label="Adjust depth">
+				<p class="readout">Water pressure (gauge)</p>
+				<output id="pressure" for="depth depth-slider" aria-live="polite">49.1 kPa</output>
+				<div class="secondary">Equivalent to <span id="bar">0.49</span> bar</div>
+				<div class="formula"><strong>Formula:</strong> P = ρgh<br>Fresh water: ρ = 1000 kg/m³, g = 9.81 m/s²</div>
+			</section>
+			<section class="card" aria-label="Animated water tank">
+				<div class="tank-wrap">
+					<div class="tank" role="img" aria-label="A sensor moving down through a water tank">
+						<div class="water"></div>
+						<div class="depth-line"></div>
+						<span class="depth-mark">Depth</span>
+						<div class="sensor" id="sensor" aria-hidden="true"></div>
+					</div>
+				</div>
+				<p class="bottom-note">Move the sensor deeper to see the pressure rise.</p>
+			</section>
+		</div>
+	</main>
+	<script>
+		const depthInput = document.getElementById('depth');
+		const slider = document.getElementById('depth-slider');
+		const pressureOutput = document.getElementById('pressure');
+		const barOutput = document.getElementById('bar');
+		const sensor = document.getElementById('sensor');
+		const water = document.querySelector('.water');
+		const maxDepth = 100;
+
+		function updateDepth(value, source) {
+			const depth = Math.max(0, Math.min(maxDepth, Number(value) || 0));
+			depthInput.value = depth;
+			slider.value = depth;
+			const pressureKPa = (1000 * 9.81 * depth) / 1000;
+			pressureOutput.textContent = `${pressureKPa.toFixed(1)} kPa`;
+			barOutput.textContent = (pressureKPa / 100).toFixed(2);
+			sensor.style.top = `${(depth / maxDepth) * 100}%`;
+			water.style.opacity = depth === 0 ? '.35' : '1';
+		}
+
+		depthInput.addEventListener('input', () => updateDepth(depthInput.value, 'number'));
+		slider.addEventListener('input', () => updateDepth(slider.value, 'slider'));
+		depthInput.addEventListener('change', () => updateDepth(depthInput.value, 'number'));
+		updateDepth(depthInput.value, 'number');
+	</script>
+</body>
+</html>

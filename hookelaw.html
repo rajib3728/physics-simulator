@@ -1,0 +1,315 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>Hooke's Law Simulation</title>
+  <style>
+    :root {
+      --bg: #eef3ff;
+      --panel: #ffffff;
+      --ink: #17233c;
+      --blue: #3268d4;
+      --red: #ef4444;
+      --green: #17a673;
+    }
+
+    * { box-sizing: border-box; }
+
+    body {
+      margin: 0;
+      min-height: 100vh;
+      display: grid;
+      place-items: center;
+      padding: 24px;
+      color: var(--ink);
+      background: linear-gradient(135deg, #edf4ff, var(--bg));
+      font-family: Arial, Helvetica, sans-serif;
+    }
+
+    .card {
+      width: min(920px, 100%);
+      background: var(--panel);
+      border-radius: 18px;
+      padding: 24px;
+      box-shadow: 0 18px 50px rgba(48, 72, 120, 0.16);
+    }
+
+    h1 { margin: 0 0 8px; text-align: center; }
+    .formula { text-align: center; color: #64748b; margin: 0 0 18px; font-size: 18px; }
+
+    .simulation {
+      position: relative;
+      height: 280px;
+      border: 2px solid #dbe4f3;
+      border-radius: 14px;
+      overflow: hidden;
+      background:
+        linear-gradient(#f8fbff 49%, #edf2fa 50%, #edf2fa 51%, #f8fbff 52%);
+    }
+
+    .wall {
+      position: absolute;
+      left: 28px;
+      top: 55px;
+      width: 18px;
+      height: 170px;
+      border-radius: 4px;
+      background: repeating-linear-gradient(45deg, #7386a7 0 8px, #aebbd0 8px 16px);
+    }
+
+    #spring {
+      position: absolute;
+      left: 46px;
+      top: 118px;
+      width: 420px;
+      height: 44px;
+    }
+
+    #mass {
+      position: absolute;
+      left: 466px;
+      top: 98px;
+      width: 84px;
+      height: 84px;
+      border: 4px solid #264fa1;
+      border-radius: 12px;
+      background: linear-gradient(135deg, #70a1ff, #3268d4);
+      box-shadow: 0 10px 18px rgba(50, 104, 212, 0.25);
+      display: grid;
+      place-items: center;
+      color: white;
+      font-weight: bold;
+      font-size: 20px;
+      cursor: ew-resize;
+      user-select: none;
+      touch-action: none;
+    }
+
+    .equilibrium {
+      position: absolute;
+      left: 466px;
+      top: 48px;
+      height: 184px;
+      border-left: 2px dashed #aab5c7;
+      opacity: 0.75;
+    }
+
+    .equilibrium span {
+      position: absolute;
+      bottom: -4px;
+      left: 6px;
+      white-space: nowrap;
+      color: #64748b;
+      font-size: 13px;
+    }
+
+    .values {
+      display: grid;
+      grid-template-columns: repeat(3, 1fr);
+      gap: 12px;
+      margin: 16px 0;
+    }
+
+    .value {
+      border-radius: 10px;
+      background: #f5f7fb;
+      text-align: center;
+      padding: 10px;
+    }
+
+    .value strong { display: block; color: var(--blue); font-size: 20px; margin-top: 4px; }
+
+    .controls {
+      display: grid;
+      grid-template-columns: 1fr auto;
+      gap: 14px;
+      align-items: end;
+    }
+
+    label { display: block; font-weight: bold; margin-bottom: 7px; }
+    input[type="range"] { width: 100%; accent-color: var(--blue); }
+
+    .buttons { display: flex; gap: 8px; }
+    button {
+      border: 0;
+      border-radius: 9px;
+      padding: 11px 16px;
+      color: white;
+      background: var(--blue);
+      font-weight: bold;
+      cursor: pointer;
+    }
+    button.secondary { background: #718096; }
+
+    @media (max-width: 620px) {
+      body { padding: 10px; }
+      .card { padding: 14px; }
+      .simulation { height: 250px; }
+      .wall { left: 12px; }
+      .controls { grid-template-columns: 1fr; }
+      .values { grid-template-columns: repeat(3, 1fr); }
+    }
+  </style>
+</head>
+<body>
+  <main class="card">
+    <h1>Hooke's Law Simulation</h1>
+    <p class="formula">F = −kx &nbsp;&nbsp; | &nbsp;&nbsp; Drag the mass or use the controls</p>
+
+    <div class="simulation" id="simulation">
+      <div class="wall"></div>
+      <svg id="spring" viewBox="0 0 420 44" preserveAspectRatio="none" aria-label="Spring">
+        <path id="springPath" d="M0 22 L20 22 L30 4 L50 40 L70 4 L90 40 L110 4 L130 40 L150 4 L170 40 L190 4 L210 40 L230 4 L250 40 L270 4 L290 40 L310 4 L330 40 L350 4 L370 40 L390 22 L420 22"
+          fill="none" stroke="#50627e" stroke-width="5" stroke-linejoin="round" stroke-linecap="round" />
+      </svg>
+      <div class="equilibrium" id="equilibrium"><span>equilibrium</span></div>
+      <div id="mass" role="slider" aria-label="Mass position" tabindex="0">m</div>
+    </div>
+
+    <div class="values">
+      <div class="value">Displacement<strong id="displacement">0.00 m</strong></div>
+      <div class="value">Force<strong id="force">0.00 N</strong></div>
+      <div class="value">Spring constant<strong id="constant">40 N/m</strong></div>
+    </div>
+
+    <div class="controls">
+      <div>
+        <label for="kSlider">Spring constant (k): <span id="kReadout">40</span> N/m</label>
+        <input id="kSlider" type="range" min="10" max="100" value="40" step="1">
+      </div>
+      <div class="buttons">
+        <button id="reset">Reset</button>
+        <button id="animate" class="secondary">Oscillate</button>
+      </div>
+    </div>
+  </main>
+
+  <script>
+    const mass = document.getElementById('mass');
+    const spring = document.getElementById('spring');
+    const springPath = document.getElementById('springPath');
+    const equilibrium = document.getElementById('equilibrium');
+    const kSlider = document.getElementById('kSlider');
+    const kReadout = document.getElementById('kReadout');
+    const displacementText = document.getElementById('displacement');
+    const forceText = document.getElementById('force');
+    const constantText = document.getElementById('constant');
+    const simulation = document.getElementById('simulation');
+
+    const anchorX = 466;
+    const minimumMassX = 170;
+    const pixelsPerMeter = 100;
+    let k = 40;
+    let dragging = false;
+    let animating = false;
+    let animationFrame = null;
+
+    function springWidthForMassX(x) {
+      return Math.max(120, x - 46);
+    }
+
+    function updateSpring(x) {
+      const width = springWidthForMassX(x);
+      spring.style.width = width + 'px';
+      spring.setAttribute('viewBox', '0 0 420 44');
+
+      const coils = 7;
+      let d = 'M0 22 L20 22 ';
+      for (let i = 0; i < coils; i++) {
+        const start = 30 + i * 50;
+        d += `L${start} 4 L${start + 20} 40 `;
+      }
+      d += `L390 22 L420 22`;
+      springPath.setAttribute('d', d);
+      springPath.setAttribute('stroke-width', width < 180 ? '4' : '5');
+
+      const displacement = (x - anchorX) / pixelsPerMeter;
+      const force = -k * displacement;
+      displacementText.textContent = displacement.toFixed(2) + ' m';
+      forceText.textContent = force.toFixed(2) + ' N';
+      constantText.textContent = k + ' N/m';
+      kReadout.textContent = k;
+
+      if (x >= anchorX) {
+        displacementText.style.color = '#ef4444';
+      } else if (x < anchorX) {
+        displacementText.style.color = '#3268d4';
+      } else {
+        displacementText.style.color = '#17a673';
+      }
+    }
+
+    function setMassX(x) {
+      const maxX = simulation.clientWidth - 100;
+      x = Math.max(minimumMassX, Math.min(maxX, x));
+      mass.style.left = x + 'px';
+      updateSpring(x);
+    }
+
+    kSlider.addEventListener('input', () => {
+      k = Number(kSlider.value);
+      const x = parseFloat(mass.style.left) || anchorX;
+      updateSpring(x);
+    });
+
+    mass.addEventListener('pointerdown', event => {
+      dragging = true;
+      animating = false;
+      document.getElementById('animate').textContent = 'Oscillate';
+      if (animationFrame) cancelAnimationFrame(animationFrame);
+      mass.setPointerCapture(event.pointerId);
+    });
+
+    mass.addEventListener('pointermove', event => {
+      if (!dragging) return;
+      const rect = simulation.getBoundingClientRect();
+      setMassX(event.clientX - rect.left - mass.offsetWidth / 2);
+    });
+
+    mass.addEventListener('pointerup', () => { dragging = false; });
+
+    mass.addEventListener('keydown', event => {
+      if (event.key !== 'ArrowLeft' && event.key !== 'ArrowRight') return;
+      event.preventEvent?.();
+      const x = parseFloat(mass.style.left) || anchorX;
+      setMassX(x + (event.key === 'ArrowRight' ? 10 : -10));
+    });
+
+    document.getElementById('reset').addEventListener('click', () => {
+      animating = false;
+      document.getElementById('animate').textContent = 'Oscillate';
+      if (animationFrame) cancelAnimationFrame(animationFrame);
+      setMassX(anchorX);
+    });
+
+    document.getElementById('animate').addEventListener('click', event => {
+      if (animating) {
+        animating = false;
+        event.currentTarget.textContent = 'Oscillate';
+        if (animationFrame) cancelAnimationFrame(animationFrame);
+        return;
+      }
+
+      animating = true;
+      event.currentTarget.textContent = 'Stop';
+      const start = performance.now();
+
+      function animate(now) {
+        if (!animating) return;
+        const elapsed = (now - start) / 1000;
+        const amplitude = 155;
+        const omega = Math.sqrt(k / 2) * 0.35;
+        const x = anchorX + amplitude * Math.cos(omega * elapsed);
+        setMassX(x);
+        animationFrame = requestAnimationFrame(animate);
+      }
+      animationFrame = requestAnimationFrame(animate);
+    });
+
+    window.addEventListener('resize', () => setMassX(parseFloat(mass.style.left) || anchorX));
+
+    setMassX(anchorX);
+  </script>
+</body>
+</html>

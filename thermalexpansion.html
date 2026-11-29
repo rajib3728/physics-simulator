@@ -1,0 +1,252 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+	<meta charset="UTF-8">
+	<meta name="viewport" content="width=device-width, initial-scale=1.0">
+	<title>Thermal Expansion Simulator</title>
+	<style>
+		:root {
+			color-scheme: dark;
+			--bg: #0b1220;
+			--panel: #121d30;
+			--line: #263650;
+			--text: #eef5ff;
+			--muted: #9eb0c8;
+			--cyan: #54d6e8;
+			--orange: #ff9a54;
+		}
+		* { box-sizing: border-box; }
+		body {
+			margin: 0;
+			min-height: 100vh;
+			padding: 32px 18px;
+			display: grid;
+			place-items: center;
+			background: radial-gradient(ellipse at 50% 0%, #172841 0%, var(--bg) 62%);
+			color: var(--text);
+			font: 16px/1.5 system-ui, -apple-system, Segoe UI, sans-serif;
+		}
+		.simulator { width: min(900px, 100%); }
+		header { margin-bottom: 22px; text-align: center; }
+		.eyebrow { color: var(--cyan); font-size: .75rem; font-weight: 750; letter-spacing: .16em; text-transform: uppercase; }
+		h1 { margin: 5px 0 4px; font-size: clamp(1.8rem, 5vw, 2.7rem); letter-spacing: -.04em; }
+		header p { margin: 0; color: var(--muted); }
+		.panel { overflow: hidden; border: 1px solid var(--line); border-radius: 20px; background: color-mix(in srgb, var(--panel) 95%, transparent); box-shadow: 0 24px 70px #0005; }
+		.scene { padding: 12px 20px 4px; background: linear-gradient(180deg, #15243a, #101a2b); }
+		canvas { display: block; width: 100%; height: 260px; }
+		.scene-caption { display: flex; justify-content: space-between; gap: 12px; padding: 0 4px 12px; color: var(--muted); font-size: .8rem; }
+		.scene-caption span:last-child { text-align: right; }
+		.controls { display: grid; grid-template-columns: 1fr 1fr; gap: 24px 32px; padding: 25px 28px 28px; }
+		.control { min-width: 0; }
+		.label-row { display: flex; align-items: center; justify-content: space-between; gap: 12px; margin-bottom: 10px; }
+		label, .control-title { font-size: .9rem; font-weight: 650; }
+		output { color: var(--cyan); font-variant-numeric: tabular-nums; font-weight: 750; }
+		input[type="range"] { width: 100%; accent-color: var(--cyan); cursor: pointer; }
+		.range-ends { display: flex; justify-content: space-between; margin-top: 2px; color: var(--muted); font-size: .73rem; }
+		select, button { min-height: 42px; border: 1px solid #344763; border-radius: 10px; background: #0e1828; color: var(--text); font: inherit; }
+		select { width: 100%; padding: 0 12px; }
+		.stats { grid-column: 1 / -1; display: grid; grid-template-columns: repeat(3, 1fr); gap: 10px; }
+		.stat { padding: 13px 15px; border: 1px solid var(--line); border-radius: 12px; background: #0e1828; }
+		.stat span { display: block; color: var(--muted); font-size: .75rem; }
+		.stat strong { display: block; margin-top: 3px; font-size: 1.15rem; font-variant-numeric: tabular-nums; }
+		.actions { grid-column: 1 / -1; display: flex; align-items: center; gap: 10px; }
+		button { padding: 0 18px; cursor: pointer; font-weight: 700; transition: background .2s, transform .2s; }
+		button:hover { background: #1b2b42; }
+		button:active { transform: translateY(1px); }
+		button.primary { border-color: transparent; background: var(--cyan); color: #06202a; }
+		button.primary:hover { background: #83e7f2; }
+		.note { margin-left: auto; color: var(--muted); font-size: .75rem; text-align: right; }
+		@media (max-width: 600px) {
+			body { padding: 22px 12px; }
+			.scene { padding-inline: 8px; }
+			canvas { height: 220px; }
+			.controls { grid-template-columns: 1fr; gap: 20px; padding: 20px 17px; }
+			.stats, .actions { grid-column: 1; }
+			.stats { grid-template-columns: 1fr; }
+			.stat { display: flex; align-items: center; justify-content: space-between; gap: 8px; }
+			.stat strong { margin: 0; }
+			.note { font-size: .68rem; }
+		}
+	</style>
+</head>
+<body>
+	<main class="simulator">
+		<header>
+			<div class="eyebrow">Interactive physics lab</div>
+			<h1>Thermal Expansion</h1>
+			<p>Heat a solid rod and observe how its length changes.</p>
+		</header>
+
+		<section class="panel" aria-label="Thermal expansion simulation">
+			<div class="scene">
+				<canvas id="scene" role="img" aria-label="A metal rod expanding as its temperature rises"></canvas>
+				<div class="scene-caption"><span>Fixed end</span><span>Rod length shown with visual enlargement</span><span>Heated end</span></div>
+			</div>
+			<div class="controls">
+				<div class="control">
+					<div class="label-row"><label for="temperature">Temperature</label><output id="tempOutput" for="temperature">20 °C</output></div>
+					<input id="temperature" type="range" min="-50" max="500" value="20" step="1">
+					<div class="range-ends"><span>−50 °C</span><span>500 °C</span></div>
+				</div>
+				<div class="control">
+					<div class="label-row"><label for="material">Rod material</label></div>
+					<select id="material">
+						<option value="23">Aluminum (23 × 10⁻⁶ /°C)</option>
+						<option value="12">Steel (12 × 10⁻⁶ /°C)</option>
+						<option value="17">Copper (17 × 10⁻⁶ /°C)</option>
+						<option value="1">Glass (1 × 10⁻⁶ /°C)</option>
+					</select>
+				</div>
+				<div class="stats" aria-live="polite">
+					<div class="stat"><span>Temperature change (ΔT)</span><strong id="deltaTemp">0 °C</strong></div>
+					<div class="stat"><span>Length increase (ΔL)</span><strong id="deltaLength">0.000 mm</strong></div>
+					<div class="stat"><span>New rod length</span><strong id="newLength">1,000.000 mm</strong></div>
+				</div>
+				<div class="actions">
+					<button class="primary" id="playButton" type="button">▶ Play heating</button>
+					<button id="resetButton" type="button">Reset</button>
+					<span class="note">Linear expansion: ΔL = α × L₀ × ΔT<br>L₀ = 1,000 mm at 20 °C</span>
+				</div>
+			</div>
+		</section>
+	</main>
+	<script>
+		(() => {
+			const canvas = document.getElementById('scene');
+			const ctx = canvas.getContext('2d');
+			const slider = document.getElementById('temperature');
+			const material = document.getElementById('material');
+			const tempOutput = document.getElementById('tempOutput');
+			const deltaTemp = document.getElementById('deltaTemp');
+			const deltaLength = document.getElementById('deltaLength');
+			const newLength = document.getElementById('newLength');
+			const playButton = document.getElementById('playButton');
+			const baseTemp = 20;
+			const baseLength = 1000;
+			let animating = false;
+			let animationFrame;
+			let lastTime = 0;
+
+			function resizeCanvas() {
+				const rect = canvas.getBoundingClientRect();
+				const dpr = Math.min(window.devicePixelRatio || 1, 2);
+				canvas.width = Math.round(rect.width * dpr);
+				canvas.height = Math.round(rect.height * dpr);
+				ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
+				draw();
+			}
+
+			function draw() {
+				const w = canvas.clientWidth;
+				const h = canvas.clientHeight;
+				if (!w || !h) return;
+				ctx.clearRect(0, 0, w, h);
+				const t = Number(slider.value);
+				const expansion = Number(material.value) * 1e-6 * baseLength * (t - baseTemp);
+				const visualScale = 14;
+				const left = Math.max(48, w * 0.13);
+				const right = Math.min(w - 45, left + w * 0.68 + expansion * visualScale);
+				const y = h * 0.53;
+
+				// Subtle ground and support
+				ctx.strokeStyle = '#344762';
+				ctx.lineWidth = 2;
+				ctx.beginPath(); ctx.moveTo(left - 30, y + 48); ctx.lineTo(right + 24, y + 48); ctx.stroke();
+				ctx.fillStyle = '#3a506d';
+				ctx.beginPath(); ctx.moveTo(left - 18, y + 45); ctx.lineTo(left + 18, y + 45); ctx.lineTo(left, y + 17); ctx.closePath(); ctx.fill();
+
+				// Rod with temperature-dependent glow
+				const heat = Math.max(0, Math.min(1, (t + 50) / 550));
+				const gradient = ctx.createLinearGradient(left, y - 16, right, y + 16);
+				gradient.addColorStop(0, heat > .55 ? '#e5a56d' : '#9eb6c8');
+				gradient.addColorStop(.55, heat > .55 ? '#d88c64' : '#bdd0dd');
+				gradient.addColorStop(1, heat > .55 ? '#ff704d' : '#d8e6ed');
+				ctx.save();
+				ctx.shadowColor = heat > .35 ? `rgba(255, ${Math.round(125 - heat * 55)}, 65, ${heat * .65})` : 'transparent';
+				ctx.shadowBlur = 8 + heat * 22;
+				const rod = ctx.createLinearGradient(0, y - 16, 0, y + 16);
+				rod.addColorStop(0, '#f4fbff'); rod.addColorStop(.28, gradient); rod.addColorStop(1, '#607a91');
+				ctx.fillStyle = rod;
+				ctx.beginPath(); ctx.roundRect(left, y - 16, right - left, 32, 7); ctx.fill();
+				ctx.restore();
+
+				// Ticks indicate the original length; the end cap moves with expansion.
+				ctx.strokeStyle = '#d9e7f3'; ctx.lineWidth = 2;
+				ctx.beginPath(); ctx.moveTo(left, y - 25); ctx.lineTo(left, y + 26); ctx.stroke();
+				ctx.fillStyle = '#f2f7fc'; ctx.beginPath(); ctx.arc(right, y, 5, 0, Math.PI * 2); ctx.fill();
+				ctx.strokeStyle = '#90a5bc'; ctx.lineWidth = 1;
+				for (let i = 1; i <= 4; i++) {
+					const x = left + (right - left) * i / 5;
+					ctx.beginPath(); ctx.moveTo(x, y + 20); ctx.lineTo(x, y + (i % 2 ? 28 : 24)); ctx.stroke();
+				}
+
+				// Heat waves at the free end
+				if (t > baseTemp) {
+					ctx.strokeStyle = `rgba(255, ${Math.round(135 - heat * 60)}, 76, ${Math.min(.8, heat + .15)})`;
+					ctx.lineWidth = 2;
+					for (let i = 0; i < 3; i++) {
+						const x = right + 9 + i * 8;
+						ctx.beginPath(); ctx.moveTo(x, y - 25);
+						ctx.bezierCurveTo(x - 7, y - 17, x + 7, y - 9, x, y - 1);
+						ctx.stroke();
+					}
+				}
+				ctx.fillStyle = '#a9bbd0'; ctx.font = '12px system-ui'; ctx.textAlign = 'center';
+				ctx.fillText('L₀ = 1,000 mm', (left + right) / 2, y + 69);
+			}
+
+			function update() {
+				const t = Number(slider.value);
+				const change = t - baseTemp;
+				const expansion = Number(material.value) * 1e-6 * baseLength * change;
+				tempOutput.value = `${t} °C`;
+				tempOutput.textContent = `${t} °C`;
+				deltaTemp.textContent = `${change > 0 ? '+' : ''}${change} °C`;
+				deltaLength.textContent = `${expansion > 0 ? '+' : ''}${expansion.toFixed(3)} mm`;
+				newLength.textContent = `${(baseLength + expansion).toFixed(3)} mm`;
+				draw();
+			}
+
+			function animate(time) {
+				if (!animating) return;
+				if (!lastTime) lastTime = time;
+				const step = (time - lastTime) / 1000;
+				lastTime = time;
+				const next = Number(slider.value) + step * 70;
+				if (next >= Number(slider.max)) {
+					slider.value = slider.max;
+					update();
+					stopAnimation();
+					return;
+				}
+				slider.value = String(Math.min(Number(slider.max), next));
+				update();
+				animationFrame = requestAnimationFrame(animate);
+			}
+
+			function stopAnimation() {
+				animating = false;
+				lastTime = 0;
+				cancelAnimationFrame(animationFrame);
+				playButton.textContent = '▶ Play heating';
+			}
+
+			slider.addEventListener('input', update);
+			material.addEventListener('change', update);
+			playButton.addEventListener('click', () => {
+				if (animating) { stopAnimation(); return; }
+				if (Number(slider.value) >= Number(slider.max)) slider.value = slider.min;
+				animating = true;
+				playButton.textContent = '❚❚ Pause';
+				animationFrame = requestAnimationFrame(animate);
+			});
+			document.getElementById('resetButton').addEventListener('click', () => {
+				stopAnimation(); slider.value = baseTemp; material.value = '23'; update();
+			});
+			window.addEventListener('resize', resizeCanvas);
+			resizeCanvas();
+			update();
+		})();
+	</script>
+</body>
+</html>

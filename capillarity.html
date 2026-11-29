@@ -1,0 +1,308 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+	<meta charset="UTF-8">
+	<meta name="viewport" content="width=device-width, initial-scale=1.0">
+	<meta name="theme-color" content="#071322">
+	<title>Capillarity — Interactive Physics Lab</title>
+	<style>
+		:root {
+			color-scheme: dark;
+			--bg: #071322;
+			--panel: #0d1d30;
+			--panel-soft: #10243a;
+			--line: rgba(179, 207, 232, .13);
+			--text: #edf6ff;
+			--muted: #91a8bf;
+			--cyan: #62ddf4;
+			--blue: #438dff;
+			--gold: #ffd273;
+		}
+		* { box-sizing: border-box; }
+		body {
+			margin: 0;
+			min-height: 100vh;
+			background: radial-gradient(ellipse at 50% -18%, #173452 0, var(--bg) 58%);
+			color: var(--text);
+			font: 15px/1.5 Inter, ui-sans-serif, system-ui, -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif;
+		}
+		.page { width: min(1120px, calc(100% - 36px)); margin: 0 auto; padding: 38px 0 42px; }
+		header { display: flex; justify-content: space-between; align-items: flex-start; gap: 20px; margin-bottom: 24px; }
+		.eyebrow { color: var(--cyan); text-transform: uppercase; letter-spacing: .16em; font-size: 11px; font-weight: 750; }
+		h1 { font-size: clamp(29px, 5vw, 43px); letter-spacing: -.045em; line-height: 1.08; margin: 8px 0 9px; }
+		.intro { margin: 0; max-width: 610px; color: var(--muted); }
+		.badge { flex: 0 0 auto; border: 1px solid var(--line); background: rgba(13, 29, 48, .8); color: #b6cadd; padding: 9px 13px; border-radius: 999px; font-size: 12px; }
+		.badge span { color: var(--cyan); margin-right: 6px; }
+		.layout { display: grid; grid-template-columns: minmax(0, 1.38fr) minmax(300px, .82fr); gap: 18px; align-items: stretch; }
+		.card { border: 1px solid var(--line); border-radius: 18px; background: linear-gradient(145deg, rgba(16, 36, 58, .96), rgba(10, 25, 42, .97)); box-shadow: 0 18px 55px rgba(0,0,0,.22); overflow: hidden; }
+		.visual-card { display: flex; flex-direction: column; min-height: 490px; }
+		.card-head { display: flex; justify-content: space-between; align-items: center; padding: 18px 20px 12px; gap: 12px; }
+		.card-head h2 { font-size: 14px; margin: 0; letter-spacing: .01em; }
+		.live { display: inline-flex; align-items: center; gap: 7px; color: #a9bfd2; font-size: 11px; }
+		.live i { width: 7px; height: 7px; border-radius: 50%; background: #64e6c0; box-shadow: 0 0 10px #64e6c0; }
+		.canvas-wrap { position: relative; flex: 1; min-height: 355px; margin: 0 12px; overflow: hidden; border-radius: 12px; background: radial-gradient(ellipse at 50% 70%, rgba(32, 89, 128, .18), transparent 58%); }
+		canvas { width: 100%; height: 100%; display: block; }
+		.legend { display: flex; flex-wrap: wrap; gap: 16px; padding: 11px 20px 17px; color: var(--muted); font-size: 11px; }
+		.legend span { display: inline-flex; align-items: center; gap: 7px; }
+		.swatch { width: 9px; height: 9px; border-radius: 3px; background: #29b8dc; }
+		.swatch.glass { background: transparent; border: 1px solid #a9d8ed; }
+		.swatch.height { width: 13px; height: 2px; border-radius: 0; background: var(--gold); }
+		.controls { padding: 19px 20px 17px; }
+		.control-title { display: flex; justify-content: space-between; align-items: center; margin-bottom: 17px; }
+		.control-title h2 { margin: 0; font-size: 14px; }
+		button { font: inherit; }
+		.reset { border: 1px solid var(--line); border-radius: 8px; background: #132a42; color: #c9d9e8; padding: 6px 10px; cursor: pointer; font-size: 11px; transition: background .2s, border-color .2s; }
+		.reset:hover { background: #1a3855; border-color: rgba(98,221,244,.4); }
+		.control { margin: 0 0 17px; }
+		.control-label { display: flex; align-items: baseline; justify-content: space-between; gap: 10px; margin-bottom: 8px; font-size: 12px; color: #c1d0df; }
+		output { color: var(--cyan); font-variant-numeric: tabular-nums; font-weight: 650; }
+		input[type="range"] { display: block; width: 100%; height: 4px; margin: 0; border-radius: 9px; appearance: none; background: linear-gradient(90deg, #39bddd, #397eff); cursor: pointer; }
+		input[type="range"]::-webkit-slider-thumb { appearance: none; width: 15px; height: 15px; border-radius: 50%; background: #eafaff; border: 3px solid #45cde8; box-shadow: 0 0 0 4px rgba(69,205,232,.12); }
+		input[type="range"]::-moz-range-thumb { width: 10px; height: 10px; border-radius: 50%; background: #eafaff; border: 3px solid #45cde8; box-shadow: 0 0 0 4px rgba(69,205,232,.12); }
+		.range-ends { display: flex; justify-content: space-between; color: #738ba2; font-size: 10px; margin-top: 5px; }
+		.result { margin-top: 2px; padding: 14px; border: 1px solid rgba(98,221,244,.18); border-radius: 12px; background: linear-gradient(115deg, rgba(31, 94, 122, .21), rgba(31, 70, 116, .14)); }
+		.result-top { display: flex; justify-content: space-between; align-items: center; color: #a9bfd2; font-size: 11px; }
+		.result-value { color: #eafaff; font-size: 29px; font-weight: 720; letter-spacing: -.04em; font-variant-numeric: tabular-nums; line-height: 1.25; }
+		.result-value small { color: var(--cyan); font-size: 14px; font-weight: 600; letter-spacing: 0; }
+		.direction { color: var(--muted); font-size: 10px; }
+		.formula { display: flex; align-items: center; justify-content: space-between; gap: 12px; margin-top: 11px; padding-top: 11px; border-top: 1px solid var(--line); color: #b3c6d8; font: 13px Georgia, "Times New Roman", serif; }
+		.formula strong { color: var(--gold); font-weight: 500; }
+		.explain { display: grid; grid-template-columns: 1fr 1fr; gap: 14px; margin-top: 18px; }
+		.note { padding: 15px 17px; border: 1px solid var(--line); border-radius: 14px; background: rgba(13, 29, 48, .68); color: var(--muted); font-size: 12px; }
+		.note strong { display: block; margin-bottom: 4px; color: #dceaf7; font-size: 12px; }
+		.note .accent { color: var(--cyan); }
+		@media (max-width: 760px) {
+			.page { width: min(100% - 24px, 560px); padding-top: 26px; }
+			header { display: block; }
+			.badge { display: inline-block; margin-top: 14px; }
+			.layout { grid-template-columns: 1fr; }
+			.visual-card { min-height: 420px; }
+			.canvas-wrap { min-height: 320px; }
+		}
+		@media (max-width: 430px) { .explain { grid-template-columns: 1fr; gap: 9px; } .controls { padding: 17px; } }
+		@media (prefers-reduced-motion: reduce) { *, *::before, *::after { scroll-behavior: auto !important; } }
+	</style>
+</head>
+<body>
+	<main class="page">
+		<header>
+			<div>
+				<div class="eyebrow">Interactive physics lab · fluids</div>
+				<h1>The rise of a liquid</h1>
+				<p class="intro">Explore capillarity: how surface tension pulls a liquid up—or pushes it down—a narrow tube.</p>
+			</div>
+			<div class="badge"><span>●</span> JURIN'S LAW</div>
+		</header>
+
+		<section class="layout" aria-label="Capillarity simulation">
+			<article class="card visual-card">
+				<div class="card-head"><h2>Capillary tube in a liquid bath</h2><span class="live"><i></i> LIVE SIMULATION</span></div>
+				<div class="canvas-wrap"><canvas id="scene" aria-label="Animated diagram showing liquid rising in a capillary tube"></canvas></div>
+				<div class="legend">
+					<span><i class="swatch"></i> Liquid</span>
+					<span><i class="swatch glass"></i> Glass tube</span>
+					<span><i class="swatch height"></i> Capillary height, h</span>
+				</div>
+			</article>
+
+			<aside class="card controls">
+				<div class="control-title"><h2>Adjust the conditions</h2><button class="reset" id="reset" type="button">Reset values</button></div>
+				<div class="control">
+					<label class="control-label" for="radius"><span>Tube radius, r</span><output id="radiusOut">0.50 mm</output></label>
+					<input id="radius" type="range" min="0.1" max="1.5" step="0.01" value="0.5" aria-label="Tube radius">
+					<div class="range-ends"><span>0.10 mm</span><span>1.50 mm</span></div>
+				</div>
+				<div class="control">
+					<label class="control-label" for="tension"><span>Surface tension, γ</span><output id="tensionOut">72 mN/m</output></label>
+					<input id="tension" type="range" min="20" max="80" step="1" value="72" aria-label="Surface tension">
+					<div class="range-ends"><span>20 mN/m</span><span>80 mN/m</span></div>
+				</div>
+				<div class="control">
+					<label class="control-label" for="angle"><span>Contact angle, θ</span><output id="angleOut">20°</output></label>
+					<input id="angle" type="range" min="0" max="150" step="1" value="20" aria-label="Contact angle">
+					<div class="range-ends"><span>0° · wets</span><span>150° · repels</span></div>
+				</div>
+				<div class="control">
+					<label class="control-label" for="density"><span>Liquid density, ρ</span><output id="densityOut">1000 kg/m³</output></label>
+					<input id="density" type="range" min="700" max="1300" step="10" value="1000" aria-label="Liquid density">
+					<div class="range-ends"><span>700 kg/m³</span><span>1300 kg/m³</span></div>
+				</div>
+				<div class="result" aria-live="polite">
+					<div class="result-top"><span>Equilibrium height</span><span class="direction" id="direction">capillary rise</span></div>
+					<div class="result-value"><span id="heightOut">2.76</span> <small>cm</small></div>
+					<div class="formula"><span>h = <strong>2γ cos θ</strong> / (ρgr)</span><span>g = 9.81 m/s²</span></div>
+				</div>
+			</aside>
+		</section>
+
+		<section class="explain" aria-label="How capillarity works">
+			<div class="note"><strong>Why does the liquid move?</strong>Surface tension acts along the curved meniscus. Its vertical force competes with the weight of the liquid column.</div>
+			<div class="note"><strong>Try changing the contact angle</strong>For θ &lt; 90° the liquid rises; for θ &gt; 90° it is depressed. The drawing is illustrative and not to scale.</div>
+		</section>
+	</main>
+	<script>
+		(() => {
+			const canvas = document.getElementById('scene');
+			const ctx = canvas.getContext('2d');
+			const controls = {
+				radius: document.getElementById('radius'),
+				tension: document.getElementById('tension'),
+				angle: document.getElementById('angle'),
+				density: document.getElementById('density')
+			};
+			const initial = { radius: 0.5, tension: 72, angle: 20, density: 1000 };
+			const output = {
+				radius: document.getElementById('radiusOut'),
+				tension: document.getElementById('tensionOut'),
+				angle: document.getElementById('angleOut'),
+				density: document.getElementById('densityOut'),
+				height: document.getElementById('heightOut'),
+				direction: document.getElementById('direction')
+			};
+			let width = 0, height = 0, dpr = 1, displayedMeters = 0, targetMeters = 0, lastTime = 0;
+
+			function values() {
+				return {
+					radius: Number(controls.radius.value),
+					tension: Number(controls.tension.value),
+					angle: Number(controls.angle.value),
+					density: Number(controls.density.value)
+				};
+			}
+			function calculate() {
+				const v = values();
+				const signed = (2 * (v.tension / 1000) * Math.cos(v.angle * Math.PI / 180)) /
+					(v.density * 9.81 * (v.radius / 1000));
+				targetMeters = signed;
+				output.radius.textContent = `${v.radius.toFixed(2)} mm`;
+				output.tension.textContent = `${v.tension} mN/m`;
+				output.angle.textContent = `${v.angle}°`;
+				output.density.textContent = `${v.density} kg/m³`;
+				output.height.textContent = (Math.abs(signed) * 100).toFixed(2);
+				output.direction.textContent = signed > 0.00001 ? 'capillary rise' : signed < -0.00001 ? 'capillary depression' : 'no height difference';
+			}
+			function resize() {
+				const rect = canvas.getBoundingClientRect();
+				if (!rect.width || !rect.height) return;
+				dpr = Math.min(window.devicePixelRatio || 1, 2);
+				width = rect.width; height = rect.height;
+				canvas.width = Math.round(width * dpr);
+				canvas.height = Math.round(height * dpr);
+				ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
+				draw(0);
+			}
+			function roundedRect(x, y, w, h, r) {
+				ctx.beginPath(); ctx.roundRect(x, y, w, h, r);
+			}
+			function draw(time) {
+				if (!width || !height) return;
+				const dt = Math.min((time - (lastTime || time)) / 1000, 0.05);
+				lastTime = time;
+				displayedMeters += (targetMeters - displayedMeters) * (1 - Math.exp(-dt * 2.2));
+				ctx.clearRect(0, 0, width, height);
+
+				const cx = width * 0.5;
+				const tankLeft = width * 0.105, tankRight = width * 0.895;
+				const baseY = height * 0.73;
+				const tankBottom = height * 0.91;
+				const tubeW = Math.max(34, Math.min(54, width * 0.105));
+				const innerW = tubeW * 0.66;
+				const tubeTop = height * 0.13;
+				const maxVisualHeight = Math.max(1, baseY - tubeTop - 15);
+				// The illustration uses a fixed 18 cm display range; measurements above this are clipped.
+				const levelOffset = Math.max(-maxVisualHeight * .74, Math.min(maxVisualHeight * .74, displayedMeters / .18 * maxVisualHeight));
+				const insideY = baseY - levelOffset;
+
+				// Soft floor glow
+				const glow = ctx.createRadialGradient(cx, baseY + 22, 8, cx, baseY + 22, width * .43);
+				glow.addColorStop(0, 'rgba(42, 153, 207, .13)'); glow.addColorStop(1, 'rgba(42, 153, 207, 0)');
+				ctx.fillStyle = glow; ctx.fillRect(0, baseY - 5, width, height - baseY + 10);
+
+				// Reservoir water, clipped to the vessel
+				ctx.save();
+				ctx.beginPath(); ctx.moveTo(tankLeft + 2, baseY); ctx.lineTo(tankRight - 2, baseY);
+				ctx.lineTo(tankRight - 2, tankBottom - 2); ctx.lineTo(tankLeft + 2, tankBottom - 2); ctx.closePath(); ctx.clip();
+				const liquid = ctx.createLinearGradient(0, baseY, 0, tankBottom);
+				liquid.addColorStop(0, 'rgba(55, 190, 224, .73)'); liquid.addColorStop(.12, 'rgba(28, 134, 184, .65)'); liquid.addColorStop(1, 'rgba(18, 75, 126, .78)');
+				ctx.fillStyle = liquid; ctx.fillRect(tankLeft, baseY, tankRight - tankLeft, tankBottom - baseY);
+				ctx.fillStyle = 'rgba(180, 246, 255, .18)';
+				for (let i = 0; i < 7; i++) {
+					const x = tankLeft + ((i * 97 + time * .018) % (tankRight - tankLeft));
+					ctx.beginPath(); ctx.ellipse(x, baseY + 20 + (i % 3) * 34, 20 + (i % 4) * 8, 1.2, 0, 0, Math.PI * 2); ctx.fill();
+				}
+				ctx.restore();
+
+				// Capillary liquid: same bath level plus the signed rise/depression.
+				const liquidLeft = cx - innerW / 2, liquidRight = cx + innerW / 2;
+				const meniscusDepth = Math.max(4, Math.min(12, innerW * .25));
+				const wetting = Math.cos(values().angle * Math.PI / 180) >= 0;
+				ctx.save();
+				ctx.beginPath(); ctx.rect(liquidLeft, tubeTop, innerW, tankBottom - tubeTop); ctx.clip();
+				const tubeLiquid = ctx.createLinearGradient(0, insideY, 0, tankBottom);
+				tubeLiquid.addColorStop(0, 'rgba(111, 230, 246, .88)'); tubeLiquid.addColorStop(.08, 'rgba(44, 177, 216, .82)'); tubeLiquid.addColorStop(1, 'rgba(24, 107, 165, .82)');
+				ctx.fillStyle = tubeLiquid;
+				ctx.beginPath();
+				if (wetting) {
+					ctx.moveTo(liquidLeft, insideY);
+					ctx.quadraticCurveTo(cx, insideY + meniscusDepth, liquidRight, insideY);
+				} else {
+					ctx.moveTo(liquidLeft, insideY);
+					ctx.quadraticCurveTo(cx, insideY - meniscusDepth, liquidRight, insideY);
+				}
+				ctx.lineTo(liquidRight, tankBottom); ctx.lineTo(liquidLeft, tankBottom); ctx.closePath(); ctx.fill();
+				ctx.restore();
+
+				// Tube body and bright edges
+				ctx.fillStyle = 'rgba(183, 226, 245, .075)'; ctx.fillRect(cx - tubeW / 2, tubeTop, tubeW, tankBottom - tubeTop);
+				ctx.strokeStyle = 'rgba(192, 230, 246, .58)'; ctx.lineWidth = 2;
+				ctx.beginPath(); ctx.moveTo(cx - tubeW / 2, tubeTop); ctx.lineTo(cx - tubeW / 2, tankBottom); ctx.moveTo(cx + tubeW / 2, tubeTop); ctx.lineTo(cx + tubeW / 2, tankBottom); ctx.stroke();
+				ctx.strokeStyle = 'rgba(224, 245, 255, .83)'; ctx.lineWidth = 1.4;
+				ctx.beginPath(); ctx.moveTo(cx - tubeW / 2, tubeTop); ctx.lineTo(cx + tubeW / 2, tubeTop); ctx.stroke();
+				ctx.strokeStyle = 'rgba(205, 244, 255, .86)'; ctx.lineWidth = 1.5;
+				ctx.beginPath();
+				if (wetting) { ctx.moveTo(liquidLeft, insideY); ctx.quadraticCurveTo(cx, insideY + meniscusDepth, liquidRight, insideY); }
+				else { ctx.moveTo(liquidLeft, insideY); ctx.quadraticCurveTo(cx, insideY - meniscusDepth, liquidRight, insideY); }
+				ctx.stroke();
+
+				// Reservoir glass outline
+				ctx.strokeStyle = 'rgba(144, 192, 220, .47)'; ctx.lineWidth = 2;
+				ctx.beginPath(); ctx.moveTo(tankLeft, height * .38); ctx.lineTo(tankLeft, tankBottom); ctx.quadraticCurveTo(tankLeft, tankBottom + 6, tankLeft + 7, tankBottom + 6);
+				ctx.lineTo(tankRight - 7, tankBottom + 6); ctx.quadraticCurveTo(tankRight, tankBottom + 6, tankRight, tankBottom); ctx.lineTo(tankRight, height * .38); ctx.stroke();
+				ctx.strokeStyle = 'rgba(145, 224, 246, .85)'; ctx.lineWidth = 1.4;
+				ctx.beginPath(); ctx.moveTo(tankLeft, baseY); ctx.lineTo(tankRight, baseY); ctx.stroke();
+
+				// Height measurement guide
+				if (Math.abs(levelOffset) > 4) {
+					const sign = levelOffset > 0 ? -1 : 1;
+					const y1 = baseY, y2 = insideY;
+					const measureX = Math.min(tankRight - 20, cx + tubeW * .87);
+					ctx.save();
+					ctx.strokeStyle = '#ffd273'; ctx.fillStyle = '#ffd273'; ctx.lineWidth = 1.35;
+					ctx.setLineDash([4, 4]); ctx.beginPath(); ctx.moveTo(cx + tubeW / 2 + 5, y1); ctx.lineTo(measureX, y1); ctx.moveTo(cx + tubeW / 2 + 5, y2); ctx.lineTo(measureX, y2); ctx.stroke(); ctx.setLineDash([]);
+					ctx.beginPath(); ctx.moveTo(measureX, y1); ctx.lineTo(measureX, y2); ctx.stroke();
+					const arrow = (y, direction) => { ctx.beginPath(); ctx.moveTo(measureX, y); ctx.lineTo(measureX - 4, y + direction * 7); ctx.lineTo(measureX + 4, y + direction * 7); ctx.closePath(); ctx.fill(); };
+					arrow(y1, sign); arrow(y2, -sign);
+					ctx.font = '600 12px system-ui, sans-serif'; ctx.textAlign = 'left';
+					const labelY = Math.max(17, Math.min(height - 12, (y1 + y2) / 2 + 4));
+					ctx.fillText('h', measureX + 9, labelY);
+					ctx.restore();
+				}
+
+				// Small angle / meniscus annotation
+				ctx.fillStyle = 'rgba(197, 217, 234, .74)'; ctx.font = '11px system-ui, sans-serif'; ctx.textAlign = 'left';
+				ctx.fillText(`θ = ${values().angle}°`, Math.max(8, cx - tubeW / 2 - 64), Math.max(19, insideY - 12));
+				requestAnimationFrame(draw);
+			}
+
+			Object.values(controls).forEach(input => input.addEventListener('input', calculate));
+			document.getElementById('reset').addEventListener('click', () => {
+				Object.entries(initial).forEach(([key, value]) => { controls[key].value = value; });
+				calculate();
+			});
+			if ('ResizeObserver' in window) new ResizeObserver(resize).observe(canvas.parentElement);
+			else window.addEventListener('resize', resize);
+			calculate(); resize(); requestAnimationFrame(draw);
+		})();
+	</script>
+</body>
+</html>

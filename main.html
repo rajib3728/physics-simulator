@@ -4,10 +4,12 @@
 <meta charset="UTF-8">
 <meta name="viewport" content="width=device-width, initial-scale=1.0">
 <title>Physics Simulations</title>
+   
+       <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/4.7.0/css/font-awesome.min.css">
 <style>
     body{
         font-family: Arial, sans-serif;
-        background:#f4f4f4;
+        background:#172337;
         margin:0;
         padding:20px;
     }
@@ -36,11 +38,70 @@
         background:#005ea6;
         transform:translateY(-2px);
     }
+       @keyframes loading {
+      0% {
+        width: 0%; /* Start at 0% width */
+      }
+      100% {
+        width: 100%; /* Expand to full width */
+      }
+      /*100% {
+        width: 0%; /* Shrink back to 0%
+      }*/
+    }
+
+
+    .sidenav {
+  height: 100%;
+  width: 0;
+  position: fixed;
+  z-index: 1;
+  top: 0;
+  left: 0;
+  background-color:#0078d7;
+  overflow-x: hidden;
+  transition: 0.5s;
+  padding-top: 60px;
+}
+
+.sidenav a {
+  padding: 8px 8px 8px 32px;
+  text-decoration: none;
+  font-size: 25px;
+  color: white;
+  display: block;
+  transition: 0.3s;
+}
+
+.sidenav a:hover {
+  color: #9caac0;
+}
+
+.sidenav .closebtn {
+  position: absolute;
+  top: 0;
+  right: 25px;
+  font-size: 36px;
+  margin-left: 50px;
+}
+
+@media screen and (max-height: 450px) {
+  .sidenav {padding-top: 15px;}
+  .sidenav a {font-size: 18px;}
+}
 </style>
 </head>
 <body>
+     <div id="mySidenav" class="sidenav">
+  <a href="javascript:void(0)" class="closebtn" onclick="closeNav()">&times;</a>
+  <a href="about.html"><i class="fa fa-fw fa-user"></i>About</a>
+  <a href="https://forms.gle/uaJ8FBSgvA28nTPU6"><i class="fa fa-fw fa-envelope"></i>Contact</a>
+<a href="https://youtube.com/@scienceandtechnology9961?si=dk1jYewfvXc929Mm"><i class="fa fa-fw fa-youtube"></i>YouTube</a>
+<a href="https://www.upilinks.in/payment-link/upi8b7678e7b779a1e5453193a9ebed2d35"><i class="fa fa-fw fa-rupee"></i>Donate </a>
+  </div>
+     <span style="font-size:30px;cursor:pointer; color: white;" onclick="openNav()">&#9776;</span> 
 
-<h1>Physics Simulations</h1>
+<h1 style="color: #dce8f8;">Physics Simulations</h1>
 
 <div class="container">
     <a href="capacitance.html">Capacitance</a>
@@ -49,11 +110,11 @@
     <a href="currentvoltage.html">Current & Voltage</a>
     <a href="fallingobject.html">Falling Object</a>
     <a href="gravitationalpotential.html">Gravitational Potential</a>
-    <a href="index.html">Index</a>
+    
     <a href="liftsystem.html">Lift System</a>
     <a href="lightrefraction.html">Light Refraction</a>
     <a href="magneticforce.html">Magnetic Force</a>
-    <a href="main.html">Main</a>
+  
     <a href="momentum.html">Momentum</a>
     <a href="newtonslaw.html">Newton's Law</a>
     <a href="objectspeed.html">Object Speed</a>
@@ -63,9 +124,29 @@
     <a href="pullysystem.html">Pulley System</a>
     <a href="rocketsystem.html">Rocket System</a>
     <a href="slidingobject.html">Sliding Object</a>
-    <a href="springforce.html">Spring Force</a>
+   
     <a href="wavespeed.html">Wave Speed</a>
+    <a href="heattransfer.html">Heat Transfer</a>
+    <a href="waterpressure.html">Water Pressure</a>
+    <a href="hookelaw.html">Hooke's Law</a>
+    <a href="archimedesprinciple.html">Archimedes Principle</a>
+    <a href="capillarity.html">Capillarity</a>
+    <a href="gaspressure.html">Gas Pressure</a>
+    <a herf="parallalwireforce.html">Parallel Wire Force</a>
+    <a href="https://rajib3728.github.io/digilogic/">Digital Logic</a>
+    <a>more coming soon...</a>
+
 </div>
 
 </body>
+<script>
+    function openNav() {
+  document.getElementById("mySidenav").style.width = "250px";
+}
+
+function closeNav() {
+  document.getElementById("mySidenav").style.width = "0";
+}
+</script>
+
 </html>

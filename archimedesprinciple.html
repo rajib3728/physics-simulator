@@ -1,0 +1,346 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Archimedes' Principle Simulation</title>
+  <style>
+    :root {
+      --blue: #2388c8;
+      --navy: #16324f;
+      --cyan: #dff4ff;
+      --orange: #f59e0b;
+    }
+
+    * { box-sizing: border-box; }
+
+    body {
+      margin: 0;
+      min-height: 100vh;
+      font-family: system-ui, -apple-system, "Segoe UI", sans-serif;
+      color: #172033;
+      background: radial-gradient(circle at top left, #eefbff, #e8edf7 65%);
+    }
+
+    .page { max-width: 1100px; margin: auto; padding: 24px; }
+
+    header { text-align: center; margin-bottom: 20px; }
+    h1 { margin: 0 0 6px; color: var(--navy); }
+    header p { margin: 0; color: #61708a; }
+
+    .layout {
+      display: grid;
+      grid-template-columns: 280px 1fr;
+      gap: 18px;
+    }
+
+    .card {
+      background: rgba(255,255,255,.94);
+      border: 1px solid #dbe4ef;
+      border-radius: 16px;
+      box-shadow: 0 10px 30px rgba(35,57,90,.09);
+    }
+
+    .controls { padding: 18px; }
+    .controls h2, .results h2 { font-size: 17px; margin: 0 0 14px; color: var(--navy); }
+
+    .field { margin-bottom: 14px; }
+    label { display: flex; justify-content: space-between; font-size: 13px; font-weight: 700; }
+    input[type="range"] { width: 100%; accent-color: var(--blue); margin-top: 7px; }
+
+    .buttons { display: grid; grid-template-columns: 1fr 1fr; gap: 8px; }
+    button {
+      border: 0;
+      border-radius: 9px;
+      padding: 10px;
+      font-weight: 800;
+      cursor: pointer;
+    }
+    #startBtn { background: var(--blue); color: white; }
+    #resetBtn { background: #e8eef6; color: var(--navy); }
+
+    .stageCard { padding: 14px; }
+    .stage {
+      position: relative;
+      height: 430px;
+      overflow: hidden;
+      border-radius: 12px;
+      background: linear-gradient(#eaf7ff 0 46%, #76c8ed 46% 100%);
+    }
+
+    .water {
+      position: absolute;
+      left: 0; right: 0; bottom: 0; height: 54%;
+      background: linear-gradient(180deg, rgba(179,229,250,.9), rgba(35,136,200,.75));
+      border-top: 3px solid #75bfe2;
+    }
+
+    .water::before {
+      content: "";
+      position: absolute;
+      left: -10%; top: -8px;
+      width: 120%; height: 14px;
+      background: radial-gradient(ellipse at 50% 100%, transparent 45%, rgba(255,255,255,.75) 48%, transparent 54%) 0 0 / 38px 14px repeat-x;
+      animation: ripple 3s linear infinite;
+    }
+
+    @keyframes ripple { to { background-position-x: 38px; } }
+
+    .ruler {
+      position: absolute;
+      left: 16px; top: 68px; bottom: 20px;
+      width: 8px;
+      border-left: 2px solid rgba(22,50,79,.45);
+      background: repeating-linear-gradient(to bottom, transparent 0 28px, rgba(22,50,79,.55) 28px 30px);
+    }
+
+    .object {
+      position: absolute;
+      z-index: 3;
+      left: 50%;
+      top: 70px;
+      width: 120px;
+      height: 120px;
+      border-radius: 10%;
+      transform: translateX(-50%);
+      background: linear-gradient(145deg, #fbbf24, #d97706);
+      border: 3px solid #9a6207;
+      box-shadow: 0 12px 18px rgba(44,73,95,.22), inset 12px 12px 18px rgba(255,255,255,.22);
+      will-change: top;
+    }
+
+    .object::after {
+      content: "";
+      position: absolute;
+      left: 50%; bottom: -35px;
+      width: 1px; height: 28px;
+      background: #172033;
+      opacity: .45;
+    }
+
+    .force {
+      position: absolute;
+      z-index: 4;
+      left: calc(50% + 80px);
+      top: 200px;
+      display: none;
+      align-items: center;
+      color: #12618a;
+      font-weight: 800;
+      font-size: 13px;
+    }
+    .force::before { content: "↑"; font-size: 25px; margin-right: 5px; }
+
+    .weight {
+      position: absolute;
+      z-index: 4;
+      left: calc(50% + 80px);
+      top: 285px;
+      display: none;
+      align-items: center;
+      color: #7b3e05;
+      font-weight: 800;
+      font-size: 13px;
+    }
+    .weight::before { content: "↓"; font-size: 25px; margin-right: 5px; }
+
+    .formula {
+      text-align: center;
+      margin: 12px 4px 2px;
+      color: #526176;
+      font-size: 14px;
+    }
+
+    .results {
+      grid-column: 1 / -1;
+      display: grid;
+      grid-template-columns: repeat(4, 1fr);
+      gap: 10px;
+      padding: 14px 18px;
+    }
+    .result {
+      background: #f5f8fc;
+      border-left: 4px solid var(--blue);
+      border-radius: 8px;
+      padding: 10px 12px;
+    }
+    .result strong { display: block; font-size: 18px; color: var(--navy); }
+    .result span { color: #687891; font-size: 12px; }
+
+    @media (max-width: 760px) {
+      .layout { grid-template-columns: 1fr; }
+      .stage { height: 380px; }
+      .results { grid-column: auto; grid-template-columns: 1fr 1fr; }
+    }
+  </style>
+</head>
+<body>
+  <main class="page">
+    <header>
+      <h1>Archimedes' Principle</h1>
+      <p>A body immersed in a fluid is acted upon by an upward buoyant force.</p>
+    </header>
+
+    <div class="layout">
+      <aside class="card controls">
+        <h2>Experimental Settings</h2>
+
+        <div class="field">
+          <label for="fluidDensity">Fluid density <span id="fluidValue">1000 kg/m³</span></label>
+          <input id="fluidDensity" type="range" min="500" max="2000" value="1000" step="10" />
+        </div>
+
+        <div class="field">
+          <label for="objectDensity">Object density <span id="objectValue">700 kg/m³</span></label>
+          <input id="objectDensity" type="range" min="200" max="2200" value="700" step="10" />
+        </div>
+
+        <div class="field">
+          <label for="volume">Object volume <span id="volumeValue">0.010 m³</span></label>
+          <input id="volume" type="range" min="0.005" max="0.030" value="0.010" step="0.001" />
+        </div>
+
+        <div class="field">
+          <label for="gravity">Gravity <span id="gravityValue">9.81 m/s²</span></label>
+          <input id="gravity" type="range" min="1.62" max="24.79" value="9.81" step="0.01" />
+        </div>
+
+        <div class="buttons">
+          <button id="startBtn" type="button">Start / Drop</button>
+          <button id="resetBtn" type="button">Reset</button>
+        </div>
+      </aside>
+
+      <section class="card stageCard">
+        <div class="stage" id="stage">
+          <div class="ruler"></div>
+          <div class="water"></div>
+          <div class="object" id="object"></div>
+          <div class="force" id="buoyantLabel">Buoyant force</div>
+          <div class="weight" id="weightLabel">Weight</div>
+        </div>
+        <div class="formula"><strong>F<sub>b</sub> = ρ<sub>fluid</sub> · g · V<sub>displaced</sub></strong></div>
+      </section>
+
+      <section class="card results">
+        <div class="result"><strong id="weightOut">68.67 N</strong><span>Object weight</span></div>
+        <div class="result"><strong id="buoyancyOut">98.10 N</strong><span>Full buoyant force</span></div>
+        <div class="result"><strong id="displacedOut">0.007 m³</strong><span>Displaced volume</span></div>
+        <div class="result"><strong id="statusOut">Floating</strong><span>Object status</span></div>
+      </section>
+    </div>
+  </main>
+
+  <script>
+    const fluid = document.getElementById('fluidDensity');
+    const density = document.getElementById('objectDensity');
+    const volume = document.getElementById('volume');
+    const gravity = document.getElementById('gravity');
+    const object = document.getElementById('object');
+    const stage = document.getElementById('stage');
+
+    let animationId = null;
+
+    function calculate() {
+      const rhoF = Number(fluid.value);
+      const rhoO = Number(density.value);
+      const vol = Number(volume.value);
+      const g = Number(gravity.value);
+
+      const weight = rhoO * vol * g;
+      const fullBuoyancy = rhoF * vol * g;
+      const submergedRatio = Math.min(rhoO / rhoF, 1);
+      const displaced = vol * submergedRatio;
+
+      document.getElementById('fluidValue').textContent = rhoF.toLocaleString() + ' kg/m³';
+      document.getElementById('objectValue').textContent = rhoO.toLocaleString() + ' kg/m³';
+      document.getElementById('volumeValue').textContent = vol.toFixed(3) + ' m³';
+      document.getElementById('gravityValue').textContent = g.toFixed(2) + ' m/s²';
+
+      document.getElementById('weightOut').textContent = weight.toFixed(2) + ' N';
+      document.getElementById('buoyancyOut').textContent = fullBuoyancy.toFixed(2) + ' N';
+      document.getElementById('displacedOut').textContent = displaced.toFixed(3) + ' m³';
+
+      let status = 'Floating';
+      if (rhoO > rhoF) status = 'Sinking';
+      else if (Math.abs(rhoO - rhoF) < rhoF * 0.02) status = 'Neutral';
+      document.getElementById('statusOut').textContent = status;
+
+      document.getElementById('buoyantLabel').style.display = 'flex';
+      document.getElementById('weightLabel').style.display = 'flex';
+
+      return submergedRatio;
+    }
+
+    function targetTop(submergedRatio) {
+      const stageHeight = stage.clientHeight;
+      const waterTop = stageHeight * 0.46;
+      const objectHeight = 120;
+
+      if (submergedRatio >= 1) {
+        return waterTop + 160 - objectHeight * 0.45;
+      }
+
+      const submergedPixels = objectHeight * submergedRatio;
+      return waterTop - objectHeight + submergedPixels;
+    }
+
+    function animateTo(ratio) {
+      cancelAnimationFrame(animationId);
+      const target = targetTop(ratio);
+      let current = parseFloat(getComputedStyle(object).top) || 70;
+
+      function frame() {
+        const difference = target - current;
+        if (Math.abs(difference) < 0.5) {
+          object.style.top = target + 'px';
+          return;
+        }
+        current += difference * 0.055;
+        object.style.top = current + 'px';
+        animationId = requestAnimationFrame(frame);
+      }
+      frame();
+    }
+
+    function update() {
+      const ratio = calculate();
+      animateTo(ratio);
+    }
+
+    [fluid, density, volume, gravity].forEach(input => {
+      input.addEventListener('input', update);
+    });
+
+    document.getElementById('startBtn').addEventListener('click', () => {
+      const ratio = calculate();
+      object.style.top = '70px';
+      document.getElementById('buoyantLabel').style.display = 'none';
+      document.getElementById('weightLabel').style.display = 'none';
+
+      setTimeout(() => {
+        animateTo(ratio);
+        setTimeout(() => {
+          document.getElementById('buoyantLabel').style.display = 'flex';
+          document.getElementById('weightLabel').style.display = 'flex';
+        }, 1000);
+      }, 120);
+    });
+
+    document.getElementById('resetBtn').addEventListener('click', () => {
+      cancelAnimationFrame(animationId);
+      fluid.value = 1000;
+      density.value = 700;
+      volume.value = 0.010;
+      gravity.value = 9.81;
+      object.style.top = '70px';
+      calculate();
+      document.getElementById('buoyantLabel').style.display = 'none';
+      document.getElementById('weightLabel').style.display = 'none';
+    });
+
+    window.addEventListener('resize', () => animateTo(calculate()));
+    calculate();
+  </script>
+</body>
+</html>

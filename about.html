@@ -1,0 +1,271 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <meta name="description" content="Learn about Physics Simulator, our mission, and how we make science accessible.">
+  <title>About Us | Physics Simulator</title>
+  <style>
+    :root {
+      --navy: #071a33;
+      --blue: #1677ff;
+      --light-blue: #edf5ff;
+      --text: #1d2939;
+      --muted: #667085;
+      --white: #ffffff;
+    }
+
+    * { box-sizing: border-box; }
+
+    body {
+      margin: 0;
+      font-family: Arial, Helvetica, sans-serif;
+      color: var(--text);
+      line-height: 1.6;
+      background: var(--white);
+    }
+
+    nav {
+      height: 72px;
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      max-width: 1120px;
+      margin: 0 auto;
+      padding: 0 24px;
+    }
+
+    .logo {
+      color: var(--navy);
+      font-size: 22px;
+      font-weight: 800;
+      text-decoration: none;
+    }
+
+    .logo span { color: var(--blue); }
+
+    .nav-links { display: flex; gap: 28px; }
+
+    .nav-links a {
+      color: var(--text);
+      text-decoration: none;
+      font-weight: 600;
+    }
+
+    .nav-links a:hover,
+    .nav-links a.active { color: var(--blue); }
+
+    .hero {
+      background: linear-gradient(135deg, #071a33 0%, #0c3568 100%);
+      color: var(--white);
+      text-align: center;
+      padding: 84px 24px;
+    }
+
+    .hero h1 {
+      margin: 0 0 12px;
+      font-size: clamp(38px, 6vw, 58px);
+      line-height: 1.1;
+    }
+
+    .hero p {
+      max-width: 660px;
+      margin: 0 auto;
+      color: #dbe8f8;
+      font-size: 18px;
+    }
+
+    .section {
+      max-width: 1120px;
+      margin: 0 auto;
+      padding: 80px 24px;
+    }
+
+    .intro {
+      display: grid;
+      grid-template-columns: 1fr 1fr;
+      gap: 64px;
+      align-items: center;
+    }
+
+    .intro h2,
+    .values h2,
+    .story h2 {
+      color: var(--navy);
+      font-size: clamp(30px, 4vw, 42px);
+      line-height: 1.15;
+      margin: 0 0 20px;
+    }
+
+    .intro p { color: var(--muted); margin: 0 0 16px; }
+
+    .visual {
+      min-height: 320px;
+      border-radius: 18px;
+      background:
+        radial-gradient(circle at 65% 35%, #79b3ff 0 5%, transparent 6%),
+        radial-gradient(circle at 50% 50%, transparent 0 28%, rgba(255,255,255,.55) 29% 29.7%, transparent 30%),
+        linear-gradient(145deg, #1677ff, #071a33);
+      display: grid;
+      place-items: center;
+      color: var(--white);
+      font-size: 82px;
+      box-shadow: 0 20px 50px rgba(7, 26, 51, .14);
+    }
+
+    .values {
+      background: var(--light-blue);
+      max-width: none;
+      text-align: center;
+    }
+
+    .values-inner,
+    .story-inner {
+      max-width: 1120px;
+      margin: 0 auto;
+    }
+
+    .cards {
+      display: grid;
+      grid-template-columns: repeat(3, 1fr);
+      gap: 24px;
+      margin-top: 40px;
+    }
+
+    .card {
+      background: var(--white);
+      border-radius: 12px;
+      padding: 32px 26px;
+      box-shadow: 0 8px 28px rgba(7, 26, 51, .07);
+    }
+
+    .card-icon {
+      width: 56px;
+      height: 56px;
+      border-radius: 50%;
+      background: var(--light-blue);
+      color: var(--blue);
+      display: grid;
+      place-items: center;
+      margin: 0 auto 18px;
+      font-size: 26px;
+    }
+
+    .card h3 { margin: 0 0 8px; color: var(--navy); }
+    .card p { margin: 0; color: var(--muted); }
+
+    .story {
+      display: grid;
+      grid-template-columns: 1fr 1.25fr;
+      gap: 60px;
+    }
+
+    .story p { color: var(--muted); }
+
+    .stats {
+      display: grid;
+      grid-template-columns: repeat(3, 1fr);
+      gap: 16px;
+      align-content: center;
+    }
+
+    .stat {
+      border-left: 3px solid var(--blue);
+      padding: 8px 16px;
+    }
+
+    .stat strong {
+      display: block;
+      color: var(--navy);
+      font-size: 34px;
+    }
+
+    .stat span { color: var(--muted); }
+
+    footer {
+      background: var(--navy);
+      color: #bdcbe0;
+      text-align: center;
+      padding: 28px 20px;
+      font-size: 14px;
+    }
+
+    @media (max-width: 760px) {
+      nav { height: auto; padding-top: 18px; padding-bottom: 18px; }
+      .nav-links { gap: 14px; }
+      .nav-links a { font-size: 14px; }
+      .hero { padding: 64px 20px; }
+      .intro, .story { grid-template-columns: 1fr; gap: 36px; }
+      .cards { grid-template-columns: 1fr; }
+      .section, .values { padding: 60px 24px; }
+    }
+
+    @media (max-width: 480px) {
+      .nav-links a:nth-child(2) { display: none; }
+      .stats { grid-template-columns: 1fr; }
+    }
+  </style>
+</head>
+<body>
+  <nav aria-label="Main navigation">
+    <a class="logo" href="index.html">Physics<span>simulator</span></a>
+    <div class="nav-links">
+      <a href="index.html">Home</a>
+    
+      <a class="active" href="about.html">About</a>
+     
+    </div>
+  </nav>
+
+  <header class="hero">
+    <h1>About Physics Simulator</h1>
+    <p>We make the wonders of physics clear, engaging, and accessible to curious minds everywhere.</p>
+  </header>
+
+  <main>
+    <section class="section intro">
+      <div>
+        <h2>Exploring the universe, one idea at a time</h2>
+        <p>Physics Simulator is an educational platform dedicated to helping students understand how the universe works. From motion and matter to energy and the mysteries of space, we turn complex concepts into clear and memorable lessons.</p>
+        <p>Whether you are preparing for an exam or simply following your curiosity, our resources are designed to help you learn confidently and develop a lasting love for science.</p>
+      </div>
+      <div class="visual" aria-label="Atom illustration">⚛</div>
+    </section>
+
+    <section class="section values">
+      <div class="values-inner">
+        <h2>What guides us</h2>
+        <div class="cards">
+          <article class="card">
+            <div class="card-icon">◎</div>
+            <h3>Clarity</h3>
+            <p>We explain difficult ideas in simple language, with helpful examples and visual learning.</p>
+          </article>
+          <article class="card">
+            <div class="card-icon">✦</div>
+            <h3>Curiosity</h3>
+            <p>We encourage questions and show how scientific thinking can reveal the extraordinary.</p>
+          </article>
+          <article class="card">
+            <div class="card-icon">↗</div>
+            <h3>Progress</h3>
+            <p>We believe every learner can grow through practice, patience, and the right support.</p>
+          </article>
+        </div>
+      </div>
+    </section>
+
+    <section class="section story">
+      <div class="story-inner">
+        <h2>Our story</h2>
+        <p>Physics Simulator began with a simple goal: to remove barriers between students and science. We bring together carefully written explanations, structured lessons, and practical exercises to make learning easier and more rewarding.</p>
+      </div>
+      
+    </section>
+  </main>
+
+  <footer>
+    <p>&copy; 2026 Physics Simulator. Exploring ideas beyond the ordinary.</p>
+  </footer>
+</body>
+</html>

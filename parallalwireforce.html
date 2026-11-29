@@ -1,0 +1,284 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+	<meta charset="UTF-8">
+	<meta name="viewport" content="width=device-width, initial-scale=1.0">
+	<title>Force Between Parallel Current-Carrying Wires</title>
+	<style>
+		:root {
+			color-scheme: dark;
+			--bg: #07111f;
+			--panel: #101e30;
+			--line: #253951;
+			--text: #e9f2ff;
+			--muted: #9db1c9;
+			--cyan: #41d9f5;
+			--orange: #ffad5c;
+			--green: #68e0a0;
+		}
+		* { box-sizing: border-box; }
+		body {
+			margin: 0;
+			min-height: 100vh;
+			padding: 28px 16px;
+			background: radial-gradient(ellipse at top, #12233a 0, var(--bg) 62%);
+			color: var(--text);
+			font: 16px/1.5 system-ui, -apple-system, "Segoe UI", sans-serif;
+		}
+		main { width: min(1050px, 100%); margin: 0 auto; }
+		header { margin-bottom: 20px; }
+		h1 { margin: 0 0 6px; font-size: clamp(1.55rem, 4vw, 2.25rem); letter-spacing: -.03em; }
+		header p, .hint { margin: 0; color: var(--muted); }
+		.layout { display: grid; grid-template-columns: minmax(0, 1.65fr) minmax(260px, .85fr); gap: 16px; }
+		.card { border: 1px solid var(--line); border-radius: 16px; background: rgba(16, 30, 48, .94); box-shadow: 0 16px 40px #0003; }
+		.visual { padding: 12px; min-width: 0; }
+		canvas { display: block; width: 100%; height: 410px; border-radius: 11px; background: #091525; }
+		.legend { display: flex; flex-wrap: wrap; gap: 16px; padding: 10px 6px 0; color: var(--muted); font-size: .88rem; }
+		.key { display: inline-flex; align-items: center; gap: 7px; }
+		.swatch { width: 10px; height: 10px; border-radius: 50%; background: var(--cyan); }
+		.swatch.orange { background: var(--orange); }
+		.swatch.force { width: 17px; height: 3px; border-radius: 2px; background: var(--green); }
+		.controls { padding: 20px; }
+		h2 { margin: 0 0 18px; font-size: 1.1rem; }
+		.control { margin: 0 0 20px; }
+		.control label { display: flex; justify-content: space-between; gap: 10px; margin-bottom: 8px; font-weight: 600; }
+		output { color: var(--cyan); font-variant-numeric: tabular-nums; }
+		input[type="range"] { width: 100%; accent-color: var(--cyan); cursor: pointer; }
+		select, button { color: var(--text); font: inherit; }
+		select { width: 100%; padding: 10px 12px; border: 1px solid #38516d; border-radius: 9px; background: #0a1727; }
+		.result { margin-top: 5px; padding: 14px; border: 1px solid #2a4960; border-radius: 11px; background: #0b1928; }
+		.result .label { color: var(--muted); font-size: .88rem; }
+		.result strong { display: block; margin: 2px 0; color: var(--green); font-size: 1.35rem; font-variant-numeric: tabular-nums; }
+		#interaction { color: var(--text); font-weight: 650; }
+		.formula { margin: 14px 0 0; color: var(--muted); font-size: .9rem; }
+		.buttons { display: flex; gap: 9px; margin-top: 18px; }
+		button { flex: 1; padding: 9px 12px; border: 1px solid #38516d; border-radius: 9px; background: #172a40; cursor: pointer; }
+		button:hover { background: #203a57; }
+		.hint { margin-top: 14px; font-size: .84rem; }
+		@media (max-width: 760px) {
+			.layout { grid-template-columns: 1fr; }
+			canvas { height: 350px; }
+		}
+		@media (max-width: 420px) { body { padding: 20px 11px; } .controls { padding: 16px; } canvas { height: 300px; } }
+	</style>
+</head>
+<body>
+	<main>
+		<header>
+			<h1>Force Between Parallel Wires</h1>
+			<p>Explore how current direction and wire spacing affect the magnetic force.</p>
+		</header>
+		<section class="layout" aria-label="Parallel wire force simulation">
+			<div class="card visual">
+				<canvas id="scene" aria-label="Animated diagram of two parallel current-carrying wires and their forces"></canvas>
+				<div class="legend">
+					<span class="key"><i class="swatch"></i> Wire 1 current</span>
+					<span class="key"><i class="swatch orange"></i> Wire 2 current</span>
+					<span class="key"><i class="swatch force"></i> Magnetic force</span>
+				</div>
+			</div>
+			<aside class="card controls">
+				<h2>Simulation controls</h2>
+				<div class="control">
+					<label for="current1">Current in wire 1 <output id="current1Value">5 A</output></label>
+					<input id="current1" type="range" min="1" max="10" step="0.5" value="5">
+				</div>
+				<div class="control">
+					<label for="current2">Current in wire 2 <output id="current2Value">5 A</output></label>
+					<input id="current2" type="range" min="1" max="10" step="0.5" value="5">
+				</div>
+				<div class="control">
+					<label for="separation">Wire separation <output id="separationValue">4 cm</output></label>
+					<input id="separation" type="range" min="1" max="10" step="0.5" value="4">
+				</div>
+				<div class="control">
+					<label for="direction">Direction of wire 2</label>
+					<select id="direction">
+						<option value="same">Same as wire 1 (upward)</option>
+						<option value="opposite">Opposite to wire 1 (downward)</option>
+					</select>
+				</div>
+				<div class="result" aria-live="polite">
+					<span class="label">Force per unit length</span>
+					<strong id="forceValue">0.000025 N/m</strong>
+					<span id="interaction">Attraction — currents in the same direction</span>
+				</div>
+				<p class="formula">F/L = μ₀I₁I₂ / (2πd), where μ₀ = 4π × 10⁻⁷ N/A².</p>
+				<div class="buttons">
+					<button id="pauseButton" type="button">Pause animation</button>
+					<button id="resetButton" type="button">Reset</button>
+				</div>
+				<p class="hint">The arrows show force direction. The animated particles indicate conventional current flow.</p>
+			</aside>
+		</section>
+	</main>
+	<script>
+		(() => {
+			const canvas = document.getElementById('scene');
+			const ctx = canvas.getContext('2d');
+			const current1 = document.getElementById('current1');
+			const current2 = document.getElementById('current2');
+			const separation = document.getElementById('separation');
+			const direction = document.getElementById('direction');
+			const particles = Array.from({ length: 10 }, (_, i) => i / 10);
+			let paused = false;
+			let lastTime = 0;
+
+			function values() {
+				const i1 = Number(current1.value);
+				const i2 = Number(current2.value);
+				const distanceCm = Number(separation.value);
+				const force = (2e-7 * i1 * i2) / (distanceCm / 100);
+				const same = direction.value === 'same';
+				document.getElementById('current1Value').textContent = `${i1} A`;
+				document.getElementById('current2Value').textContent = `${i2} A`;
+				document.getElementById('separationValue').textContent = `${distanceCm} cm`;
+				document.getElementById('forceValue').textContent = `${force.toPrecision(3)} N/m`;
+				document.getElementById('interaction').textContent = same
+					? 'Attraction — currents in the same direction'
+					: 'Repulsion — currents in opposite directions';
+				return { i1, i2, distanceCm, same };
+			}
+
+			function arrow(x1, y, x2, color) {
+				const head = 9;
+				ctx.strokeStyle = color;
+				ctx.fillStyle = color;
+				ctx.lineWidth = 3;
+				ctx.beginPath();
+				ctx.moveTo(x1, y);
+				ctx.lineTo(x2, y);
+				ctx.stroke();
+				ctx.beginPath();
+				ctx.moveTo(x2, y);
+				ctx.lineTo(x2 - Math.sign(x2 - x1) * head, y - head * .65);
+				ctx.lineTo(x2 - Math.sign(x2 - x1) * head, y + head * .65);
+				ctx.closePath();
+				ctx.fill();
+			}
+
+			function draw(time) {
+				const rect = canvas.getBoundingClientRect();
+				const dpr = Math.min(window.devicePixelRatio || 1, 2);
+				const width = Math.max(1, rect.width);
+				const height = Math.max(1, rect.height);
+				if (canvas.width !== Math.round(width * dpr) || canvas.height !== Math.round(height * dpr)) {
+					canvas.width = Math.round(width * dpr);
+					canvas.height = Math.round(height * dpr);
+				}
+				ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
+				ctx.clearRect(0, 0, width, height);
+				const { i1, i2, distanceCm, same } = values();
+				const center = width / 2;
+				const gap = Math.min(width * .36, 34 + distanceCm * 10);
+				const x1 = center - gap / 2;
+				const x2 = center + gap / 2;
+				const top = 62;
+				const bottom = height - 58;
+				const mid = (top + bottom) / 2;
+
+				// Subtle grid
+				ctx.strokeStyle = '#17283b';
+				ctx.lineWidth = 1;
+				for (let x = 20; x < width; x += 32) {
+					ctx.beginPath(); ctx.moveTo(x, 0); ctx.lineTo(x, height); ctx.stroke();
+				}
+				for (let y = 16; y < height; y += 32) {
+					ctx.beginPath(); ctx.moveTo(0, y); ctx.lineTo(width, y); ctx.stroke();
+				}
+
+				// Separation marker
+				ctx.setLineDash([4, 5]);
+				ctx.strokeStyle = '#60758c';
+				ctx.beginPath(); ctx.moveTo(x1, top - 15); ctx.lineTo(x2, top - 15); ctx.stroke();
+				ctx.setLineDash([]);
+				ctx.fillStyle = '#a9bbce';
+				ctx.font = '13px system-ui';
+				ctx.textAlign = 'center';
+				ctx.fillText(`d = ${distanceCm} cm`, center, top - 23);
+
+				const wires = [
+					{ x: x1, color: '#41d9f5', current: i1, upward: true, label: 'Wire 1' },
+					{ x: x2, color: '#ffad5c', current: i2, upward: same, label: 'Wire 2' }
+				];
+				wires.forEach((wire, wi) => {
+					ctx.shadowColor = wire.color;
+					ctx.shadowBlur = 12;
+					ctx.strokeStyle = wire.color;
+					ctx.lineWidth = 8;
+					ctx.lineCap = 'round';
+					ctx.beginPath(); ctx.moveTo(wire.x, top); ctx.lineTo(wire.x, bottom); ctx.stroke();
+					ctx.shadowBlur = 0;
+
+					// Current arrow along each wire
+					const arrowY = mid;
+					ctx.strokeStyle = '#07111f';
+					ctx.fillStyle = '#07111f';
+					ctx.lineWidth = 3;
+					ctx.beginPath();
+					if (wire.upward) {
+						ctx.moveTo(wire.x, arrowY + 13); ctx.lineTo(wire.x, arrowY - 13);
+						ctx.lineTo(wire.x - 6, arrowY - 5); ctx.moveTo(wire.x, arrowY - 13); ctx.lineTo(wire.x + 6, arrowY - 5);
+					} else {
+						ctx.moveTo(wire.x, arrowY - 13); ctx.lineTo(wire.x, arrowY + 13);
+						ctx.lineTo(wire.x - 6, arrowY + 5); ctx.moveTo(wire.x, arrowY + 13); ctx.lineTo(wire.x + 6, arrowY + 5);
+					}
+					ctx.stroke();
+					ctx.fillStyle = wire.color;
+					ctx.font = '600 13px system-ui';
+					ctx.textAlign = 'center';
+					ctx.fillText(`${wire.label} · ${wire.current} A`, wire.x, height - 23);
+
+					// Moving current markers, traveling in the conventional-current direction
+					particles.forEach((p, index) => {
+						const phase = (p + (paused ? 0 : time * (.00008 + wire.current * .000012))) % 1;
+						const y = wire.upward ? bottom - phase * (bottom - top) : top + phase * (bottom - top);
+						ctx.beginPath();
+						ctx.arc(wire.x, y, 2.2, 0, Math.PI * 2);
+						ctx.fillStyle = index % 2 ? '#ffffff' : wire.color;
+						ctx.fill();
+					});
+				});
+
+				// Force arrows point toward each other for attraction, away for repulsion.
+				const forceColor = '#68e0a0';
+				const forceY = bottom - 12;
+				const arrowLength = Math.min(42, 17 + (i1 * i2) / 4);
+				if (same) {
+					arrow(x1 - 4, forceY, x1 + arrowLength, forceColor);
+					arrow(x2 + 4, forceY, x2 - arrowLength, forceColor);
+				} else {
+					arrow(x1 + 4, forceY, x1 - arrowLength, forceColor);
+					arrow(x2 - 4, forceY, x2 + arrowLength, forceColor);
+				}
+				ctx.fillStyle = forceColor;
+				ctx.font = '12px system-ui';
+				ctx.textAlign = 'center';
+				ctx.fillText('Force on wires', center, forceY - 13);
+			}
+
+			function animate(time) {
+				if (!paused) lastTime = time;
+				draw(lastTime);
+				requestAnimationFrame(animate);
+			}
+			[current1, current2, separation, direction].forEach(control => control.addEventListener('input', () => draw(lastTime)));
+			document.getElementById('pauseButton').addEventListener('click', event => {
+				paused = !paused;
+				event.currentTarget.textContent = paused ? 'Resume animation' : 'Pause animation';
+			});
+			document.getElementById('resetButton').addEventListener('click', () => {
+				current1.value = 5;
+				current2.value = 5;
+				separation.value = 4;
+				direction.value = 'same';
+				paused = false;
+				document.getElementById('pauseButton').textContent = 'Pause animation';
+				draw(lastTime);
+			});
+			window.addEventListener('resize', () => draw(lastTime));
+			requestAnimationFrame(animate);
+		})();
+	</script>
+</body>
+</html>
