@@ -1,0 +1,104 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+	<meta charset="UTF-8">
+	<meta name="viewport" content="width=device-width, initial-scale=1">
+	<title>Calorimetry Simulation</title>
+	<style>
+		:root{color-scheme:dark;--bg:#101827;--panel:#19263a;--line:#34445c;--text:#eef5ff;--muted:#a8b7ca;--cyan:#59d5ec;--orange:#ff9c62}
+		*{box-sizing:border-box}body{margin:0;background:radial-gradient(ellipse at 70% 0,#223c5a,var(--bg) 60%);color:var(--text);font:15px/1.5 system-ui,sans-serif}
+		main{max-width:1080px;margin:auto;padding:30px 20px}header{margin-bottom:22px}.eyebrow{color:var(--cyan);font-size:.75rem;font-weight:700;letter-spacing:.14em;text-transform:uppercase}h1{margin:5px 0;font-size:clamp(1.8rem,4vw,2.7rem)}header p,.hint{color:var(--muted)}
+		.layout{display:grid;grid-template-columns:310px 1fr;gap:16px}.card{background:#19263aee;border:1px solid var(--line);border-radius:16px;box-shadow:0 12px 32px #0003}.controls{padding:20px}.controls h2,.stage h2,.info h2{margin:0 0 16px;font-size:1.02rem}
+		.field{margin:0 0 15px}.row{display:flex;justify-content:space-between;gap:10px;margin-bottom:5px}label{font-weight:600;font-size:.88rem}.value{color:var(--cyan);font-weight:700;font-variant-numeric:tabular-nums}input[type=range]{width:100%;accent-color:var(--cyan);cursor:pointer}select{width:100%;padding:10px;background:#101827;color:var(--text);border:1px solid var(--line);border-radius:8px}
+		button{padding:10px 14px;border:0;border-radius:9px;font-weight:750;cursor:pointer}.actions{display:flex;gap:9px;margin-top:19px}.start{flex:1;background:linear-gradient(100deg,#58a2ff,#59d5ec);color:#071522}.reset{background:#2b3c55;color:var(--text)}button:hover{filter:brightness(1.1)}button:focus-visible,input:focus-visible,select:focus-visible{outline:2px solid var(--cyan);outline-offset:2px}
+		.stage{padding:18px;display:flex;flex-direction:column}.stage-head{display:flex;justify-content:space-between;align-items:center;gap:10px}.stage-head h2{margin:0 0 12px}.status{color:var(--muted);font-size:.82rem;text-align:right}.scene{position:relative;min-height:320px;flex:1;overflow:hidden;border-radius:12px;background:radial-gradient(ellipse at 50% 90%,#294565,#142238 70%)}.scene:before{content:"";position:absolute;inset:0;opacity:.13;background-image:linear-gradient(#b8d5f522 1px,transparent 1px),linear-gradient(90deg,#b8d5f522 1px,transparent 1px);background-size:28px 28px}
+		.thermo{position:absolute;left:11%;top:12%;width:18px;height:135px;border:2px solid #d8e9f8aa;border-radius:12px;background:#ffffff10;z-index:2}.mercury{position:absolute;bottom:5px;left:5px;width:5px;height:30px;border-radius:8px;background:#ff795b;transition:height .2s}.bulb{position:absolute;bottom:-12px;left:-4px;width:22px;height:22px;border:2px solid #d8e9f8aa;border-radius:50%;background:#ff795b}.temp-label{position:absolute;left:26px;top:0;width:70px;color:#fff;font-size:.78rem;white-space:nowrap}
+		.beaker{position:absolute;left:50%;bottom:42px;width:min(48%,250px);height:205px;transform:translateX(-50%);border:4px solid #c5e1f399;border-top:0;border-radius:0 0 25px 25px;background:#d8efff0a;overflow:hidden}.beaker:before{content:"";position:absolute;z-index:2;left:-7px;top:-7px;width:calc(100% + 6px);height:14px;border:3px solid #c5e1f3bb;border-radius:50%;background:#1b2b40}.water{position:absolute;bottom:0;width:100%;height:64%;background:linear-gradient(#54c8e9aa,#267cbeaa);transition:background .8s}.water.warm{background:linear-gradient(#ffb168bb,#d95b52bb)}.surface{position:absolute;top:-7px;left:-4%;width:108%;height:14px;border:2px solid #a6efff77;border-radius:50%;background:#67d8edaa}.metal{position:absolute;z-index:3;top:-62px;left:50%;width:58px;height:52px;transform:translateX(-50%);border:2px solid #ffd4a2;border-radius:8px;background:linear-gradient(135deg,#ffc071,#d85f4f);transition:top 1s cubic-bezier(.2,.8,.2,1)}.metal:after{content:"METAL";position:absolute;inset:0;display:grid;place-items:center;color:#632c29;font-size:9px;font-weight:900}.metal.dropped{top:105px}.platform{position:absolute;bottom:31px;left:50%;width:60%;height:11px;transform:translateX(-50%);border-radius:5px;background:linear-gradient(#94a8bc,#465b76)}.bubble{position:absolute;bottom:12px;width:8px;height:8px;border:1px solid #d2f7ff;border-radius:50%;animation:rise 2.4s infinite ease-in;opacity:0}.bubble:nth-child(2){left:29%;animation-delay:.6s}.bubble:nth-child(3){left:66%;animation-delay:1.2s}.bubble:nth-child(4){left:49%;animation-delay:1.8s}.running .bubble{opacity:1}@keyframes rise{to{transform:translateY(-140px);opacity:0}}
+		.caption{position:absolute;bottom:8px;left:12px;color:#bdcce0;font-size:.72rem}.results{display:grid;grid-template-columns:repeat(3,1fr);gap:9px;margin-top:12px}.metric{padding:10px;border:1px solid var(--line);border-radius:9px;background:#111b2b}.metric span{display:block;color:var(--muted);font-size:.72rem}.metric strong{font-size:1.1rem;font-variant-numeric:tabular-nums}.metric:first-child strong{color:var(--cyan)}.metric:nth-child(2) strong{color:var(--orange)}.metric:nth-child(3) strong{color:#71e0aa}
+		.bottom{display:grid;grid-template-columns:1fr 1fr;gap:16px;margin-top:16px}.info{padding:17px 20px}.info h2{margin-bottom:8px}.equation{line-height:1.8}.hot{color:var(--orange)}.cold{color:var(--cyan)}.answer{color:#71e0aa}.barrow{margin-top:11px}.barlabel{display:flex;justify-content:space-between;color:var(--muted);font-size:.78rem;margin-bottom:4px}.track{height:8px;background:#0d1522;border-radius:10px;overflow:hidden}.bar{height:100%;width:0;transition:width .7s;border-radius:10px}.outbar{background:linear-gradient(90deg,#ffc071,#e9634e)}.inbar{background:linear-gradient(90deg,#5bd7eb,#538fff)}.hint{font-size:.78rem;margin:10px 0 0}footer{text-align:center;color:#8292a8;font-size:.75rem;margin-top:17px}
+		@media(max-width:760px){.layout,.bottom{grid-template-columns:1fr}.scene{min-height:300px}}@media(max-width:480px){main{padding:22px 13px}.results{grid-template-columns:1fr}.metric{display:flex;justify-content:space-between;align-items:center}.metric strong{font-size:1rem}.thermo{left:5%}.beaker{width:55%}}
+		@media(prefers-reduced-motion:reduce){*,*:before,*:after{animation-duration:.01ms!important;transition-duration:.01ms!important}}
+	</style>
+</head>
+<body>
+<main>
+	<header><div class="eyebrow">Interactive physics laboratory</div><h1>Calorimetry: heat in motion</h1><p>Place a hot metal sample in cooler water and watch energy transfer until thermal equilibrium.</p></header>
+	<div class="layout">
+		<section class="card controls" aria-labelledby="setupTitle">
+			<h2 id="setupTitle">Experiment setup</h2>
+			<div class="field"><div class="row"><label for="metalMass">Metal sample mass</label><span class="value" id="metalMassValue"></span></div><input id="metalMass" type="range" min="20" max="300" step="5" value="100"></div>
+			<div class="field"><div class="row"><label for="metalTemp">Metal initial temperature</label><span class="value" id="metalTempValue"></span></div><input id="metalTemp" type="range" min="35" max="150" value="90"></div>
+			<div class="field"><div class="row"><label for="waterMass">Water mass</label><span class="value" id="waterMassValue"></span></div><input id="waterMass" type="range" min="50" max="500" step="10" value="200"></div>
+			<div class="field"><div class="row"><label for="waterTemp">Water initial temperature</label><span class="value" id="waterTempValue"></span></div><input id="waterTemp" type="range" min="5" max="60" value="20"></div>
+			<div class="field"><div class="row"><label for="material">Metal type</label></div><select id="material"><option value="900">Aluminum · 900 J/(kg·°C)</option><option value="385">Copper · 385 J/(kg·°C)</option><option value="450">Iron · 450 J/(kg·°C)</option><option value="129">Lead · 129 J/(kg·°C)</option></select></div>
+			<p class="hint">Water specific heat capacity: 4,180 J/(kg·°C)</p>
+			<div class="actions"><button class="start" id="start" type="button">▶ &nbsp;Start experiment</button><button class="reset" id="reset" type="button">Reset</button></div>
+		</section>
+		<section class="card stage" aria-label="Animated calorimetry experiment">
+			<div class="stage-head"><h2>Insulated calorimeter</h2><span class="status" id="status" aria-live="polite">Ready to begin</span></div>
+			<div class="scene" id="scene"><div class="thermo"><div class="mercury" id="mercury"></div><div class="bulb"></div><span class="temp-label" id="tempLabel">20.0 °C</span></div>
+				<div class="beaker"><div class="water" id="water"><div class="surface"></div><i class="bubble"></i><i class="bubble"></i><i class="bubble"></i></div><div class="metal" id="metal"></div></div><div class="platform"></div><div class="caption">Insulated cup · no heat lost to surroundings</div>
+			</div>
+			<div class="results"><div class="metric"><span>Equilibrium temperature</span><strong id="finalTemp">— °C</strong></div><div class="metric"><span>Heat released by metal</span><strong id="heatOut">— J</strong></div><div class="metric"><span>Heat absorbed by water</span><strong id="heatIn">— J</strong></div></div>
+		</section>
+	</div>
+	<div class="bottom">
+		<section class="card info"><h2>Energy balance</h2><div class="equation"><span class="hot">mₘcₘ(Tₘ − Tₑ)</span> = <span class="cold">mᵥcᵥ(Tₑ − Tᵥ)</span><br><span class="answer">Predicted equilibrium: <strong id="equationTemp">—</strong></span></div><p class="hint">Assumes an insulated cup, no phase changes, and negligible cup heat capacity.</p></section>
+		<section class="card info"><h2>Energy transferred</h2><div class="barrow"><div class="barlabel"><span>Metal heat released</span><span id="outLabel">0 J</span></div><div class="track"><div class="bar outbar" id="outBar"></div></div></div><div class="barrow"><div class="barlabel"><span>Water heat absorbed</span><span id="inLabel">0 J</span></div><div class="track"><div class="bar inbar" id="inBar"></div></div></div><p class="hint">Equal bar lengths represent conservation of energy.</p></section>
+	</div>
+	<footer>Idealized learning model · energy is conserved in the insulated system</footer>
+</main>
+<script>
+(() => {
+	const $ = id => document.getElementById(id);
+	const ids = ['metalMass','metalTemp','waterMass','waterTemp','material'];
+	let runId = 0, timer;
+	const energyText = j => j >= 10000 ? `${(j/1000).toFixed(2)} kJ` : `${Math.round(j)} J`;
+	function calculate() {
+		const mm = +$('metalMass').value / 1000, wm = +$('waterMass').value / 1000;
+		const mt = +$('metalTemp').value, wt = +$('waterTemp').value;
+		const mc = +$('material').value, wc = 4180;
+		const equilibrium = (mm*mc*mt + wm*wc*wt) / (mm*mc + wm*wc);
+		return {mt, wt, equilibrium, heat: mm*mc*(mt-equilibrium)};
+	}
+	function update() {
+		$('metalMassValue').textContent = `${$('metalMass').value} g`;
+		$('metalTempValue').textContent = `${$('metalTemp').value} °C`;
+		$('waterMassValue').textContent = `${$('waterMass').value} g`;
+		$('waterTempValue').textContent = `${$('waterTemp').value} °C`;
+		const v = calculate(), q = Math.abs(v.heat), text = energyText(q);
+		$('finalTemp').textContent = `${v.equilibrium.toFixed(1)} °C`;
+		$('equationTemp').textContent = `${v.equilibrium.toFixed(1)} °C`;
+		$('heatOut').textContent = text; $('heatIn').textContent = text;
+		$('outLabel').textContent = text; $('inLabel').textContent = text;
+		$('outBar').style.width = q ? '100%' : '0%'; $('inBar').style.width = q ? '100%' : '0%';
+		if (!$('scene').classList.contains('running')) showTemp(v.wt);
+	}
+	function showTemp(t) {
+		$('tempLabel').textContent = `${t.toFixed(1)} °C`;
+		$('mercury').style.height = `${Math.max(10, Math.min(108, t/150*108))}px`;
+		$('water').classList.toggle('warm', t > 31);
+	}
+	function start() {
+		clearInterval(timer); const id = ++runId, v = calculate(), begin = performance.now(), duration = 3600;
+		$('scene').classList.add('running'); $('metal').classList.remove('dropped');
+		$('status').textContent = 'Metal sample is heating the water…'; showTemp(v.wt);
+		requestAnimationFrame(() => { if (id === runId) $('metal').classList.add('dropped'); });
+		timer = setInterval(() => {
+			if (id !== runId) return clearInterval(timer);
+			const progress = Math.min(1, (performance.now()-begin)/duration), eased = 1-Math.pow(1-progress,3);
+			showTemp(v.wt+(v.equilibrium-v.wt)*eased);
+			if (progress === 1) { clearInterval(timer); $('scene').classList.remove('running'); $('status').textContent = 'Thermal equilibrium reached'; }
+		}, 30);
+	}
+	function reset() {
+		clearInterval(timer); runId++;
+		$('metalMass').value=100; $('metalTemp').value=90; $('waterMass').value=200; $('waterTemp').value=20; $('material').value=900;
+		$('scene').classList.remove('running'); $('metal').classList.remove('dropped'); $('status').textContent='Ready to begin'; update();
+	}
+	ids.forEach(id => $(id).addEventListener('input', update));
+	$('start').addEventListener('click', start); $('reset').addEventListener('click', reset); update();
+})();
+</script>
+</body>
+</html>

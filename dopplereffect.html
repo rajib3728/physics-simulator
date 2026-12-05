@@ -1,0 +1,173 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+	<meta charset="UTF-8">
+	<meta name="viewport" content="width=device-width, initial-scale=1.0">
+	<title>Doppler Effect Simulation</title>
+	<style>
+		:root { color-scheme: dark; font-family: system-ui, sans-serif; background: #081321; color: #eef5ff; }
+		* { box-sizing: border-box; }
+		body { margin: 0; min-height: 100vh; padding: 28px 16px; background: radial-gradient(ellipse at top, #172b46, #081321 70%); }
+		main { width: min(1000px, 100%); margin: auto; }
+		h1 { margin: 0 0 4px; font-size: clamp(1.7rem, 4vw, 2.4rem); }
+		.intro { margin: 0 0 20px; color: #a9bad0; }
+		.layout { display: grid; grid-template-columns: minmax(0, 1fr) 270px; gap: 16px; }
+		.card { overflow: hidden; border: 1px solid #2a405c; border-radius: 14px; background: #101e30; box-shadow: 0 12px 35px #0003; }
+		.stage { position: relative; min-height: 390px; }
+		canvas { width: 100%; height: 100%; min-height: 390px; display: block; }
+		.legend { position: absolute; top: 14px; left: 16px; display: flex; flex-wrap: wrap; gap: 14px; color: #b7c5d8; font-size: .8rem; pointer-events: none; }
+		.legend span { display: inline-flex; align-items: center; gap: 6px; }
+		.source-key,.observer-key { width: 9px; height: 9px; border-radius: 50%; background: #ffb454; }
+		.observer-key { background: #d7a6ff; }
+		.wave-key { width: 12px; height: 12px; border: 1px solid #45d9ff; border-radius: 50%; }
+		aside { padding: 19px; }
+		h2 { margin: 0 0 18px; font-size: 1rem; }
+		.control { margin-bottom: 19px; }
+		.control label { display: flex; justify-content: space-between; gap: 8px; margin-bottom: 8px; font-size: .9rem; }
+		output { color: #45d9ff; font-variant-numeric: tabular-nums; }
+		input[type=range] { width: 100%; accent-color: #45d9ff; }
+		.buttons { display: flex; gap: 8px; margin-top: 21px; }
+		button { flex: 1; padding: 10px; border: 1px solid #395574; border-radius: 8px; color: #eef5ff; background: #1a2e47; font: inherit; font-weight: 650; cursor: pointer; }
+		button:hover { background: #28415f; }
+		button:focus-visible,input:focus-visible { outline: 2px solid #45d9ff; outline-offset: 3px; }
+		.metrics { display: grid; grid-template-columns: 1fr 1fr; gap: 8px; margin-top: 17px; }
+		.metric { padding: 10px; border: 1px solid #263b55; border-radius: 9px; background: #0b1828; }
+		.metric small { display: block; color: #a9bad0; font-size: .72rem; }
+		.metric strong { display: block; margin-top: 3px; font-size: 1.08rem; font-variant-numeric: tabular-nums; }
+		.hint,.formula { color: #a9bad0; font-size: .82rem; }
+		.hint { margin: 12px 0 0; }
+		.formula { margin: 14px 2px 0; }
+		@media (max-width: 720px) { body { padding: 20px 12px; } .layout { grid-template-columns: 1fr; } .stage,canvas { min-height: 320px; } aside { padding: 16px; } }
+	</style>
+</head>
+<body>
+	<main>
+		<h1>The Doppler Effect</h1>
+		<p class="intro">See how motion changes the spacing of sound wavefronts and the frequency heard by an observer.</p>
+		<section class="layout" aria-label="Doppler effect simulation">
+			<div class="card stage">
+				<div class="legend" aria-hidden="true"><span><i class="source-key"></i>Moving source</span><span><i class="wave-key"></i>Wavefront</span><span><i class="observer-key"></i>Observer</span></div>
+				<canvas id="scene" aria-label="Animation of sound waves emitted by a moving source"></canvas>
+			</div>
+			<aside class="card">
+				<h2>Simulation controls</h2>
+				<div class="control"><label for="speed">Source speed <output id="speedOut">0.30 c</output></label><input id="speed" type="range" min="0" max="80" value="30"></div>
+				<div class="control"><label for="frequency">Emitted frequency <output id="frequencyOut">2.0 Hz</output></label><input id="frequency" type="range" min="5" max="40" value="20"></div>
+				<div class="buttons"><button id="toggle" type="button">Pause</button><button id="reset" type="button">Reset</button></div>
+				<div class="metrics" aria-live="polite">
+					<div class="metric"><small>Observed frequency</small><strong id="observed">—</strong></div>
+					<div class="metric"><small>Source status</small><strong id="status">Approaching</strong></div>
+				</div>
+				<p class="hint">The source moves back and forth along the track.</p>
+			</aside>
+		</section>
+		<p class="formula">For a stationary observer, f′ = f × c / (c − v) while approaching, and f′ = f × c / (c + v) while receding. Here c is wave speed and v is source speed.</p>
+	</main>
+	<script>
+		(() => {
+			const canvas = document.getElementById('scene');
+			const ctx = canvas.getContext('2d');
+			const speed = document.getElementById('speed');
+			const frequency = document.getElementById('frequency');
+			const speedOut = document.getElementById('speedOut');
+			const frequencyOut = document.getElementById('frequencyOut');
+			const observed = document.getElementById('observed');
+			const status = document.getElementById('status');
+			const toggle = document.getElementById('toggle');
+			const waveSpeed = 150; // pixels per second
+			const observerFraction = 0.84;
+			let width = 0, height = 0, sourceX = 0, travel = 1, elapsed = 0;
+			let waves = [], running = true, previousTime = 0;
+
+			function resize() {
+				const box = canvas.getBoundingClientRect();
+				const dpr = Math.min(window.devicePixelRatio || 1, 2);
+				width = box.width; height = box.height;
+				canvas.width = Math.round(width * dpr); canvas.height = Math.round(height * dpr);
+				ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
+				if (!sourceX) sourceX = width * 0.2;
+				sourceX = Math.max(width * 0.1, Math.min(width * 0.9, sourceX));
+				draw(performance.now() / 1000);
+			}
+
+			function updateReadout() {
+				const ratio = Number(speed.value) / 100;
+				const approaching = sourceX < width * observerFraction;
+				const heard = Number(frequency.value) / 10 / (approaching ? 1 - ratio : 1 + ratio);
+				speedOut.value = `${ratio.toFixed(2)} c`;
+				frequencyOut.value = `${(Number(frequency.value) / 10).toFixed(1)} Hz`;
+				observed.textContent = `${heard.toFixed(2)} Hz`;
+				status.textContent = ratio === 0 ? 'Stationary' : approaching ? 'Approaching' : 'Receding';
+			}
+
+			function draw(now) {
+				if (!width || !height) return;
+				const midY = height * 0.57;
+				const observerX = width * observerFraction;
+				ctx.clearRect(0, 0, width, height);
+				ctx.strokeStyle = 'rgba(126,158,194,.08)'; ctx.lineWidth = 1;
+				for (let x = 20; x < width; x += 40) { ctx.beginPath(); ctx.moveTo(x, 35); ctx.lineTo(x, height - 25); ctx.stroke(); }
+				ctx.setLineDash([4, 6]); ctx.strokeStyle = '#29405b';
+				ctx.beginPath(); ctx.moveTo(width * .1, midY); ctx.lineTo(width * .9, midY); ctx.stroke(); ctx.setLineDash([]);
+
+				for (const wave of waves) {
+					const radius = (now - wave.time) * waveSpeed;
+					if (radius <= 0) continue;
+					const alpha = Math.max(.06, .62 * (1 - radius / (Math.max(width, height) * .9)));
+					ctx.beginPath(); ctx.arc(wave.x, midY, radius, 0, Math.PI * 2);
+					ctx.strokeStyle = `rgba(69,217,255,${alpha})`; ctx.lineWidth = 1.6; ctx.stroke();
+				}
+
+				ctx.strokeStyle = '#d7a6ff'; ctx.lineWidth = 2;
+				ctx.beginPath(); ctx.moveTo(observerX, midY - 38); ctx.lineTo(observerX, midY + 38); ctx.stroke();
+				ctx.fillStyle = '#d7a6ff'; ctx.beginPath(); ctx.arc(observerX, midY - 44, 5, 0, Math.PI * 2); ctx.fill();
+				ctx.fillStyle = '#d9c4ef'; ctx.font = '12px system-ui'; ctx.textAlign = 'center'; ctx.fillText('Observer', observerX, midY + 56);
+
+				ctx.shadowColor = '#ffb454'; ctx.shadowBlur = 17; ctx.fillStyle = '#ffb454';
+				ctx.beginPath(); ctx.arc(sourceX, midY, 8, 0, Math.PI * 2); ctx.fill(); ctx.shadowBlur = 0;
+				ctx.fillStyle = '#ffd49b'; ctx.fillText('Source', sourceX, midY + 25);
+				if (Number(speed.value) > 0) {
+					const dx = travel > 0 ? 1 : -1;
+					ctx.strokeStyle = '#ffb454'; ctx.fillStyle = '#ffb454'; ctx.lineWidth = 2;
+					ctx.beginPath(); ctx.moveTo(sourceX + dx * 12, midY); ctx.lineTo(sourceX + dx * 29, midY); ctx.stroke();
+					ctx.beginPath(); ctx.moveTo(sourceX + dx * 29, midY); ctx.lineTo(sourceX + dx * 22, midY - 4); ctx.lineTo(sourceX + dx * 22, midY + 4); ctx.closePath(); ctx.fill();
+				}
+			}
+
+			function animate(timestamp) {
+				const now = timestamp / 1000;
+				const dt = previousTime ? Math.min(now - previousTime, .05) : 0;
+				previousTime = now;
+				if (running && width) {
+					const left = width * .1, right = width * .9;
+					let remaining = Number(speed.value) / 100 * waveSpeed * dt;
+					// Consume movement across either endpoint without losing distance on a bounce.
+					while (remaining > 0) {
+						const distance = travel > 0 ? right - sourceX : sourceX - left;
+						if (remaining <= distance) { sourceX += travel * remaining; remaining = 0; }
+						else { sourceX += travel * distance; remaining -= distance; travel *= -1; }
+					}
+					elapsed += dt;
+					const period = 1 / (Number(frequency.value) / 10);
+					while (elapsed >= period) {
+						elapsed -= period;
+						waves.push({ x: sourceX, time: now - elapsed });
+					}
+					const cutoff = now - Math.max(width, height) / waveSpeed;
+					waves = waves.filter(w => w.time > cutoff);
+				}
+				updateReadout(); draw(now); requestAnimationFrame(animate);
+			}
+
+			speed.addEventListener('input', updateReadout);
+			frequency.addEventListener('input', updateReadout);
+			toggle.addEventListener('click', () => { running = !running; toggle.textContent = running ? 'Pause' : 'Play'; previousTime = 0; });
+			document.getElementById('reset').addEventListener('click', () => {
+				sourceX = width * .2; travel = 1; elapsed = 0; waves = []; previousTime = 0; updateReadout(); draw(performance.now() / 1000);
+			});
+			window.addEventListener('resize', resize);
+			resize(); updateReadout(); requestAnimationFrame(animate);
+		})();
+	</script>
+</body>
+</html>

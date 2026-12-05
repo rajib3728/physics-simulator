@@ -1,0 +1,70 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+	<meta charset="UTF-8">
+	<meta name="viewport" content="width=device-width, initial-scale=1.0">
+	<title>Interactive Lens Simulation</title>
+	<style>
+		:root{color-scheme:dark;--bg:#0b1220;--panel:#121e30;--edge:#293a50;--text:#eff6ff;--muted:#a1b1c6;--cyan:#5ee7f2;--gold:#ffbf69}
+		*{box-sizing:border-box}body{margin:0;padding:28px 18px;background:radial-gradient(ellipse at 50% -20%,#1d3554,transparent 58%),var(--bg);color:var(--text);font:15px/1.5 system-ui,sans-serif}main{max-width:1080px;margin:auto}header{margin-bottom:20px}h1{margin:0;font-size:clamp(1.8rem,4vw,2.5rem);letter-spacing:-.04em}header p{margin:5px 0;color:var(--muted)}.layout{display:grid;grid-template-columns:270px 1fr;gap:16px}.panel,.stage{border:1px solid var(--edge);border-radius:16px;background:var(--panel);box-shadow:0 14px 40px #0003}.panel{padding:20px}.panel h2{margin:0 0 18px;font-size:1rem}.control{margin-bottom:19px}.control label{display:flex;justify-content:space-between;margin-bottom:7px;color:#d8e4f2;font-size:.9rem}output{color:var(--cyan);font-variant-numeric:tabular-nums}input[type=range],select{width:100%;accent-color:var(--cyan)}select{padding:10px;border:1px solid #344962;border-radius:9px;background:#0b1626;color:var(--text);font:inherit}.readout{padding:13px;border-radius:10px;background:#0b1626;color:var(--muted);font-size:.86rem;line-height:1.8}.readout strong{color:var(--text)}.stage{min-width:0;padding:12px}canvas{display:block;width:100%;height:470px;border-radius:10px;background:linear-gradient(#0d192b,#0a1422)}.legend{display:flex;flex-wrap:wrap;gap:14px;padding:10px 5px 2px;color:var(--muted);font-size:.8rem}.key{display:inline-flex;align-items:center;gap:7px}.swatch{width:19px;height:3px;border-radius:3px;background:var(--cyan)}.swatch.object{background:var(--gold)}.swatch.virtual{height:0;border-top:2px dashed #ad9bff;background:none}.formula{margin:12px 3px 0;color:var(--muted);text-align:center;font-size:.9rem}@media(max-width:740px){.layout{grid-template-columns:1fr}canvas{height:390px}}
+	</style>
+</head>
+<body>
+	<main>
+		<header><h1>Lens Ray Simulation</h1><p>Change the lens and object settings to see how an image forms.</p></header>
+		<section class="layout">
+			<aside class="panel">
+				<h2>Simulation controls</h2>
+				<div class="control"><label for="lens">Lens type</label><select id="lens"><option value="convex">Convex (converging)</option><option value="concave">Concave (diverging)</option></select></div>
+				<div class="control"><label for="objectDistance">Object distance <output id="distanceValue">120 cm</output></label><input id="objectDistance" type="range" min="55" max="240" value="120"></div>
+				<div class="control"><label for="focalLength">Focal length <output id="focalValue">60 cm</output></label><input id="focalLength" type="range" min="30" max="100" value="60"></div>
+				<div class="control"><label for="objectHeight">Object height <output id="heightValue">40 cm</output></label><input id="objectHeight" type="range" min="20" max="65" value="40"></div>
+				<div class="readout" id="readout" aria-live="polite"></div>
+			</aside>
+			<div class="stage">
+				<canvas id="diagram" aria-label="Animated principal ray diagram for a thin lens"></canvas>
+				<div class="legend"><span class="key"><i class="swatch object"></i>Object</span><span class="key"><i class="swatch"></i>Light rays</span><span class="key"><i class="swatch virtual"></i>Virtual ray extension</span></div>
+				<p class="formula">Thin lens: <strong>1/f = 1/u + 1/v</strong> &nbsp;·&nbsp; Magnification: <strong>m = −v/u</strong></p>
+			</div>
+		</section>
+	</main>
+	<script>
+		(()=>{
+			const canvas=document.getElementById('diagram'),ctx=canvas.getContext('2d');
+			const lens=document.getElementById('lens'),uInput=document.getElementById('objectDistance'),fInput=document.getElementById('focalLength'),hInput=document.getElementById('objectHeight');
+			let frame=0, lastTime=0, state;
+			const colors={ray:'#5ee7f2',object:'#ffbf69',virtual:'#ad9bff',axis:'#52647c',muted:'#a1b1c6'};
+			function line(a,b,color,width=2,dash=[]){ctx.save();ctx.strokeStyle=color;ctx.lineWidth=width;ctx.setLineDash(dash);ctx.beginPath();ctx.moveTo(a.x,a.y);ctx.lineTo(b.x,b.y);ctx.stroke();ctx.restore()}
+			function arrow(x,yTop,yBottom,color,dash=[]){ctx.save();ctx.strokeStyle=color;ctx.fillStyle=color;ctx.lineWidth=2.5;ctx.setLineDash(dash);ctx.beginPath();ctx.moveTo(x,yBottom);ctx.lineTo(x,yTop);ctx.stroke();ctx.setLineDash([]);ctx.beginPath();ctx.moveTo(x,yTop);ctx.lineTo(x-6,yTop+10);ctx.lineTo(x+6,yTop+10);ctx.closePath();ctx.fill();ctx.restore()}
+			function label(text,x,y,color){ctx.save();ctx.fillStyle=color;ctx.font='12px system-ui';ctx.textAlign='center';ctx.fillText(text,x,y);ctx.restore()}
+			function rayPoint(points,t){let lengths=[],total=0;for(let i=1;i<points.length;i++){const len=Math.hypot(points[i].x-points[i-1].x,points[i].y-points[i-1].y);lengths.push(len);total+=len}let at=((t%1)+1)%1*total;for(let i=0;i<lengths.length;i++){if(at<=lengths[i]){const q=lengths[i]?at/lengths[i]:0;return{x:points[i].x+(points[i+1].x-points[i].x)*q,y:points[i].y+(points[i+1].y-points[i].y)*q}}at-=lengths[i]}return points[points.length-1]}
+			function draw(time=0){
+				const box=canvas.getBoundingClientRect(),dpr=Math.min(devicePixelRatio||1,2),w=box.width,h=box.height;
+				if(!w||!h)return;canvas.width=Math.round(w*dpr);canvas.height=Math.round(h*dpr);ctx.setTransform(dpr,0,0,dpr,0,0);
+				const u=Number(uInput.value),f=(lens.value==='convex'?1:-1)*Number(fInput.value),objectH=Number(hInput.value),v=f*u/(u-f),imageH=-v/u*objectH;
+				const extent=Math.max(u,Math.abs(v),Math.abs(f))*1.12,scale=Math.min((w-90)/(extent*2),(h-75)/(Math.max(objectH,Math.abs(imageH),25)*2.1)),cx=w/2,cy=h*.55;
+				const X=x=>cx+x*scale,Y=y=>cy-y*scale,far=(w-cx-10)/scale,rayEnd=v>0&&v<far?v:far;
+				ctx.clearRect(0,0,w,h);
+				// Principal axis and lens body
+				line({x:12,y:cy},{x:w-12,y:cy},colors.axis,1,[5,6]);ctx.save();ctx.strokeStyle='#83beda';ctx.lineWidth=3;ctx.beginPath();
+				if(lens.value==='convex'){ctx.moveTo(cx,15);ctx.bezierCurveTo(cx-18,h*.34,cx-18,h*.68,cx, h-16);ctx.bezierCurveTo(cx+18,h*.68,cx+18,h*.34,cx,15)}else{ctx.moveTo(cx-9,15);ctx.bezierCurveTo(cx+17,h*.34,cx+17,h*.68,cx-9,h-16);ctx.bezierCurveTo(cx-17,h*.68,cx-17,h*.34,cx-9,15)}ctx.stroke();ctx.restore();label(lens.value==='convex'?'CONVEX':'CONCAVE',cx,14,'#83beda');
+				for(const focalX of [-Math.abs(f),Math.abs(f)]){ctx.fillStyle=colors.muted;ctx.beginPath();ctx.arc(X(focalX),cy,3,0,Math.PI*2);ctx.fill();label('F',X(focalX),cy+17,colors.muted)}
+				const objectX=-u,tip={x:X(objectX),y:Y(objectH)},lensPoint={x:cx,y:Y(objectH)},centerPoint={x:cx,y:cy};
+				arrow(tip.x,tip.y,cy,colors.object);label('Object',tip.x,tip.y-9,colors.object);
+				if(Math.abs(imageH)*scale<h*.95&&X(v)>20&&X(v)<w-20){arrow(X(v),Y(imageH),cy,colors.virtual,v<0?[6,5]:[]);label(v<0?'Virtual image':'Image',X(v),Y(imageH)+(imageH>0?-9:18),colors.virtual)}
+				// Parallel ray refracts through the far focus; central ray continues straight.
+				const ray1=[tip,lensPoint,{x:X(rayEnd),y:Y(objectH*(1-rayEnd/f))}];
+				const ray2=[tip,centerPoint,{x:X(rayEnd),y:Y(objectH*(1-rayEnd/u))}];
+				line(ray1[0],ray1[1],colors.ray);line(ray1[1],ray1[2],colors.ray);line(ray2[0],ray2[1],colors.ray);line(ray2[1],ray2[2],colors.ray);
+				if(v<0){line({x:X(v),y:Y(imageH)},lensPoint,colors.virtual,1.5,[6,5]);line({x:X(v),y:Y(imageH)},centerPoint,colors.virtual,1.5,[6,5])}
+				// Traveling light pulses make the ray diagram visibly animated.
+				const phase=(time/1900)%1;for(const [points,offset] of [[ray1,0],[ray2,.48]]){const p=rayPoint(points,phase+offset);ctx.save();ctx.shadowBlur=14;ctx.shadowColor=colors.ray;ctx.fillStyle='#e7ffff';ctx.beginPath();ctx.arc(p.x,p.y,4,0,Math.PI*2);ctx.fill();ctx.restore()}
+				document.getElementById('readout').innerHTML=`<strong>Image distance:</strong> ${Math.abs(v).toFixed(1)} cm (${v<0?'virtual, object side':'real, opposite side'})<br><strong>Image:</strong> ${Math.abs(imageH).toFixed(1)} cm, ${imageH<0?'inverted':'upright'}<br><strong>Magnification:</strong> ${(-v/u).toFixed(2)}×`;
+				state={};frame=requestAnimationFrame(draw);
+			}
+			function update(){document.getElementById('distanceValue').textContent=`${uInput.value} cm`;document.getElementById('focalValue').textContent=`${fInput.value} cm`;document.getElementById('heightValue').textContent=`${hInput.value} cm`;cancelAnimationFrame(frame);frame=requestAnimationFrame(draw)}
+			[lens,uInput,fInput,hInput].forEach(el=>el.addEventListener('input',update));window.addEventListener('resize',update);update();
+		})();
+	</script>
+</body>
+</html>

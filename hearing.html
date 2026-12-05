@@ -1,0 +1,140 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+	<meta charset="UTF-8">
+	<meta name="viewport" content="width=device-width, initial-scale=1.0">
+	<title>Frequency Listener</title>
+	<style>
+		* { box-sizing: border-box; }
+		body {
+			margin: 0;
+			min-height: 100vh;
+			display: grid;
+			place-items: center;
+			padding: 24px;
+			background: #101827;
+			color: #eef4ff;
+			font: 16px/1.5 system-ui, sans-serif;
+		}
+		.card {
+			width: min(100%, 560px);
+			padding: 30px;
+			border: 1px solid #293852;
+			border-radius: 18px;
+			background: #18243a;
+			box-shadow: 0 18px 50px #0005;
+		}
+		h1 { margin: 0 0 8px; font-size: 1.8rem; }
+		.intro, .hint { color: #b6c4dc; }
+		.readout { margin: 26px 0 12px; text-align: center; }
+		#frequencyDisplay { font-size: clamp(2.5rem, 10vw, 4rem); font-weight: 750; }
+		.unit { color: #9fb2d1; font-size: 1rem; }
+		input[type="range"] { width: 100%; accent-color: #69a8ff; cursor: pointer; }
+		.range-labels { display: flex; justify-content: space-between; color: #9fb2d1; font-size: .85rem; }
+		.controls { display: flex; gap: 12px; margin-top: 20px; }
+		input[type="number"] {
+			min-width: 0;
+			flex: 1;
+			padding: 12px;
+			border: 1px solid #40516d;
+			border-radius: 9px;
+			background: #101827;
+			color: white;
+			font: inherit;
+		}
+		button {
+			padding: 12px 20px;
+			border: 0;
+			border-radius: 9px;
+			background: #69a8ff;
+			color: #071426;
+			font: inherit;
+			font-weight: 700;
+			cursor: pointer;
+		}
+		button:hover { background: #8bbaff; }
+		button.stop { background: #d3deef; }
+		.hint { margin: 18px 0 0; font-size: .9rem; }
+		@media (max-width: 420px) {
+			.card { padding: 22px; }
+			.controls { flex-direction: column; }
+			button { width: 100%; }
+		}
+	</style>
+</head>
+<body>
+	<main class="card">
+		<h1>Frequency Listener</h1>
+		<p class="intro">Choose a frequency and play a pure tone.</p>
+
+		<div class="readout" aria-live="polite">
+			<span id="frequencyDisplay">10</span>
+			<span class="unit">Hz</span>
+		</div>
+
+		<label for="frequencySlider">Frequency</label>
+		<input id="frequencySlider" type="range" min="10" max="20000" value="10" step="1">
+		<div class="range-labels"><span>10 Hz</span><span>20,000 Hz</span></div>
+
+		<div class="controls">
+			<input id="frequencyInput" type="number" min="10" max="20000" value="10" step="1" aria-label="Frequency in hertz">
+			<button id="playButton" type="button">Play tone</button>
+			<button id="stopButton" class="stop" type="button" disabled>Stop</button>
+		</div>
+		<p class="hint">Keep your device volume low. Hearing range varies, and high or loud tones can be uncomfortable.</p>
+	</main>
+
+	<script>
+		const slider = document.getElementById('frequencySlider');
+		const numberInput = document.getElementById('frequencyInput');
+		const display = document.getElementById('frequencyDisplay');
+		const playButton = document.getElementById('playButton');
+		const stopButton = document.getElementById('stopButton');
+		let audioContext;
+		let oscillator;
+		let gainNode;
+
+		function setFrequency(value) {
+			const frequency = Math.min(20000, Math.max(10, Number(value) || 10));
+			slider.value = frequency;
+			numberInput.value = frequency;
+			display.textContent = Math.round(frequency).toLocaleString();
+			if (oscillator) oscillator.frequency.setTargetAtTime(frequency, audioContext.currentTime, 0.015);
+		}
+
+		slider.addEventListener('input', () => setFrequency(slider.value));
+		numberInput.addEventListener('input', () => {
+			if (numberInput.value !== '') setFrequency(numberInput.value);
+		});
+		numberInput.addEventListener('change', () => setFrequency(numberInput.value));
+
+		playButton.addEventListener('click', async () => {
+			if (oscillator) return;
+			audioContext = audioContext || new (window.AudioContext || window.webkitAudioContext)();
+			if (audioContext.state === 'suspended') await audioContext.resume();
+
+			oscillator = audioContext.createOscillator();
+			gainNode = audioContext.createGain();
+			oscillator.type = 'sine';
+			oscillator.frequency.value = Number(slider.value);
+			gainNode.gain.value = 0.08;
+			oscillator.connect(gainNode);
+			gainNode.connect(audioContext.destination);
+			oscillator.start();
+			playButton.disabled = true;
+			stopButton.disabled = false;
+		});
+
+		stopButton.addEventListener('click', () => {
+			if (!oscillator) return;
+			oscillator.stop();
+			oscillator.disconnect();
+			gainNode.disconnect();
+			oscillator = null;
+			gainNode = null;
+			playButton.disabled = false;
+			stopButton.disabled = true;
+		});
+	</script>
+</body>
+</html>

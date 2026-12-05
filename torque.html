@@ -1,0 +1,273 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+	<meta charset="UTF-8">
+	<meta name="viewport" content="width=device-width, initial-scale=1.0">
+	<title>Torque Simulation</title>
+	<style>
+		:root {
+			color-scheme: dark;
+			--bg: #0c1222;
+			--panel: #151e33;
+			--line: #273550;
+			--text: #edf3ff;
+			--muted: #9cabc5;
+			--cyan: #54d9ed;
+			--orange: #ffad66;
+			--green: #8be0b1;
+		}
+		* { box-sizing: border-box; }
+		body {
+			margin: 0;
+			min-height: 100vh;
+			padding: 28px 16px;
+			background: radial-gradient(ellipse at 50% 0%, #1a2a46 0, var(--bg) 62%);
+			color: var(--text);
+			font: 15px/1.5 system-ui, -apple-system, Segoe UI, sans-serif;
+		}
+		main { width: min(940px, 100%); margin: auto; }
+		h1 { margin: 0; font-size: clamp(1.7rem, 4vw, 2.4rem); letter-spacing: -.03em; }
+		.intro { color: var(--muted); margin: 5px 0 20px; }
+		.simulation {
+			overflow: hidden;
+			border: 1px solid var(--line);
+			border-radius: 18px;
+			background: #10182a;
+			box-shadow: 0 20px 60px #0005;
+		}
+		canvas { display: block; width: 100%; height: 390px; }
+		.legend { display: flex; flex-wrap: wrap; gap: 18px; padding: 0 20px 16px; color: var(--muted); font-size: .88rem; }
+		.legend span { display: inline-flex; align-items: center; gap: 8px; }
+		.dot { width: 10px; height: 10px; border-radius: 50%; background: var(--cyan); }
+		.dot.force { background: var(--orange); }
+		.controls { display: grid; grid-template-columns: repeat(3, 1fr); gap: 18px 22px; padding: 22px; border-top: 1px solid var(--line); background: var(--panel); }
+		.control { min-width: 0; }
+		.control label { display: flex; justify-content: space-between; gap: 10px; margin-bottom: 8px; font-size: .92rem; }
+		output { color: var(--cyan); font-variant-numeric: tabular-nums; }
+		input[type="range"] { width: 100%; accent-color: var(--cyan); cursor: pointer; }
+		.actions { display: flex; align-items: center; gap: 10px; grid-column: 1 / -1; }
+		button {
+			border: 1px solid #3b5275; border-radius: 9px; padding: 9px 16px;
+			background: #22314b; color: var(--text); font: inherit; font-weight: 650; cursor: pointer;
+		}
+		button:hover { background: #2b3f5e; }
+		button.primary { color: #07131d; background: var(--cyan); border-color: var(--cyan); }
+		button.primary:hover { background: #82e8f4; }
+		.readout { margin-left: auto; color: var(--muted); font-variant-numeric: tabular-nums; }
+		.readout strong { color: var(--green); font-size: 1.06rem; }
+		.note { margin: 15px 3px 0; color: var(--muted); font-size: .9rem; }
+		@media (max-width: 650px) {
+			body { padding: 20px 12px; }
+			canvas { height: 320px; }
+			.controls { grid-template-columns: 1fr; gap: 14px; padding: 18px; }
+			.actions { flex-wrap: wrap; }
+			.readout { width: 100%; margin: 5px 0 0; }
+		}
+	</style>
+</head>
+<body>
+	<main>
+		<h1>Torque: turning effect of a force</h1>
+		<p class="intro">Change the force, lever arm, or angle and see how each affects rotation.</p>
+
+		<section class="simulation" aria-label="Interactive torque simulation">
+			<canvas id="scene" aria-label="A lever rotating around a pivot with an applied force"></canvas>
+			<div class="legend" aria-hidden="true">
+				<span><i class="dot"></i> Lever arm, r</span>
+				<span><i class="dot force"></i> Applied force, F</span>
+			</div>
+			<div class="controls">
+				<div class="control">
+					<label for="length">Lever arm <output id="lengthValue">2.0 m</output></label>
+					<input id="length" type="range" min="0.5" max="3" step="0.1" value="2" aria-label="Lever arm length">
+				</div>
+				<div class="control">
+					<label for="force">Force <output id="forceValue">10 N</output></label>
+					<input id="force" type="range" min="0" max="20" step="0.5" value="10" aria-label="Applied force">
+				</div>
+				<div class="control">
+					<label for="angle">Force angle <output id="angleValue">60°</output></label>
+					<input id="angle" type="range" min="0" max="180" step="1" value="60" aria-label="Angle between lever and force">
+				</div>
+				<div class="actions">
+					<button id="play" class="primary" type="button">▶ Start rotation</button>
+					<button id="reset" type="button">↺ Reset</button>
+					<div class="readout">Net torque: <strong id="torqueValue">17.3 N·m</strong> <span id="direction">(counterclockwise)</span></div>
+				</div>
+			</div>
+		</section>
+		<p class="note">Torque magnitude: <strong>τ = rF sin(θ)</strong>. The force angle is measured from the lever arm; positive torque turns counterclockwise.</p>
+	</main>
+
+	<script>
+		(() => {
+			const canvas = document.getElementById('scene');
+			const ctx = canvas.getContext('2d');
+			const lengthInput = document.getElementById('length');
+			const forceInput = document.getElementById('force');
+			const angleInput = document.getElementById('angle');
+			const playButton = document.getElementById('play');
+			const torqueOutput = document.getElementById('torqueValue');
+			const directionOutput = document.getElementById('direction');
+			let rotation = 0;
+			let angularVelocity = 0;
+			let running = false;
+			let lastTime = 0;
+			let width = 0;
+			let height = 0;
+
+			const values = () => ({
+				length: Number(lengthInput.value),
+				force: Number(forceInput.value),
+				angle: Number(angleInput.value) * Math.PI / 180
+			});
+			const torque = ({ length, force, angle }) => length * force * Math.sin(angle);
+
+			function resize() {
+				const rect = canvas.getBoundingClientRect();
+				const dpr = Math.min(window.devicePixelRatio || 1, 2);
+				width = rect.width;
+				height = rect.height;
+				canvas.width = Math.round(width * dpr);
+				canvas.height = Math.round(height * dpr);
+				ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
+				draw();
+			}
+
+			function arrow(x1, y1, x2, y2, color, lineWidth = 3) {
+				const angle = Math.atan2(y2 - y1, x2 - x1);
+				const head = 11;
+				ctx.strokeStyle = color;
+				ctx.fillStyle = color;
+				ctx.lineWidth = lineWidth;
+				ctx.lineCap = 'round';
+				ctx.beginPath();
+				ctx.moveTo(x1, y1);
+				ctx.lineTo(x2, y2);
+				ctx.stroke();
+				ctx.beginPath();
+				ctx.moveTo(x2, y2);
+				ctx.lineTo(x2 - head * Math.cos(angle - Math.PI / 6), y2 - head * Math.sin(angle - Math.PI / 6));
+				ctx.lineTo(x2 - head * Math.cos(angle + Math.PI / 6), y2 - head * Math.sin(angle + Math.PI / 6));
+				ctx.closePath();
+				ctx.fill();
+			}
+
+			function draw() {
+				if (!width || !height) return;
+				const { length, force, angle } = values();
+				const pivot = { x: width * 0.5, y: height * 0.66 };
+				const armPixels = Math.min(width * 0.34, height * 0.62) * (length / 3);
+				const end = { x: pivot.x + armPixels * Math.cos(rotation), y: pivot.y - armPixels * Math.sin(rotation) };
+				const forceAngle = rotation + angle;
+				const forcePixels = 42 + force * 3.2;
+
+				ctx.clearRect(0, 0, width, height);
+				ctx.fillStyle = '#10182a';
+				ctx.fillRect(0, 0, width, height);
+				ctx.strokeStyle = '#1c2940';
+				ctx.lineWidth = 1;
+				for (let x = 20; x < width; x += 32) {
+					ctx.beginPath(); ctx.moveTo(x, 0); ctx.lineTo(x, height); ctx.stroke();
+				}
+				for (let y = 16; y < height; y += 32) {
+					ctx.beginPath(); ctx.moveTo(0, y); ctx.lineTo(width, y); ctx.stroke();
+				}
+
+				// Ground line and pivot support
+				ctx.strokeStyle = '#60718d';
+				ctx.lineWidth = 2;
+				ctx.beginPath(); ctx.moveTo(pivot.x - 55, pivot.y + 43); ctx.lineTo(pivot.x + 55, pivot.y + 43); ctx.stroke();
+				ctx.fillStyle = '#71829d';
+				ctx.beginPath(); ctx.moveTo(pivot.x, pivot.y + 5); ctx.lineTo(pivot.x - 18, pivot.y + 42); ctx.lineTo(pivot.x + 18, pivot.y + 42); ctx.closePath(); ctx.fill();
+
+				// Lever
+				ctx.strokeStyle = '#54d9ed';
+				ctx.lineWidth = 9;
+				ctx.lineCap = 'round';
+				ctx.beginPath(); ctx.moveTo(pivot.x, pivot.y); ctx.lineTo(end.x, end.y); ctx.stroke();
+				ctx.fillStyle = '#c9f8ff';
+				ctx.beginPath(); ctx.arc(end.x, end.y, 6, 0, Math.PI * 2); ctx.fill();
+				ctx.fillStyle = '#b7c8e2';
+				ctx.font = '600 14px system-ui, sans-serif';
+				ctx.textAlign = 'center';
+				ctx.fillText(`r = ${length.toFixed(1)} m`, (pivot.x + end.x) / 2, (pivot.y + end.y) / 2 - 15);
+
+				// Force vector points from the end of the lever.
+				if (force > 0) {
+					const fx = end.x + forcePixels * Math.cos(forceAngle);
+					const fy = end.y - forcePixels * Math.sin(forceAngle);
+					arrow(end.x, end.y, fx, fy, '#ffad66', 3.5);
+					ctx.fillStyle = '#ffd2a8';
+					ctx.textAlign = 'left';
+					ctx.fillText(`F = ${force.toFixed(force % 1 ? 1 : 0)} N`, fx + 8, fy - 7);
+				}
+
+				// Show the angle between the lever and force.
+				const arcRadius = 31;
+				ctx.strokeStyle = '#a6b5cd';
+				ctx.lineWidth = 1.5;
+				ctx.beginPath();
+				ctx.arc(end.x, end.y, arcRadius, -rotation, -forceAngle, angle > 0);
+				ctx.stroke();
+				ctx.fillStyle = '#d1dbee';
+				ctx.textAlign = 'left';
+				ctx.fillText(`${Math.round(angle * 180 / Math.PI)}°`, end.x + 34 * Math.cos(rotation + angle / 2), end.y - 34 * Math.sin(rotation + angle / 2));
+
+				// Pivot point
+				ctx.fillStyle = '#f1f5ff';
+				ctx.beginPath(); ctx.arc(pivot.x, pivot.y, 7, 0, Math.PI * 2); ctx.fill();
+				ctx.fillStyle = '#aab8cf';
+				ctx.textAlign = 'center';
+				ctx.fillText('pivot', pivot.x, pivot.y + 63);
+
+				const netTorque = torque(values());
+				torqueOutput.textContent = `${netTorque.toFixed(1)} N·m`;
+				directionOutput.textContent = netTorque < 0 ? '(clockwise)' : netTorque > 0 ? '(counterclockwise)' : '(no turning effect)';
+			}
+
+			function updateLabels() {
+				document.getElementById('lengthValue').textContent = `${Number(lengthInput.value).toFixed(1)} m`;
+				const force = Number(forceInput.value);
+				document.getElementById('forceValue').textContent = `${force.toFixed(force % 1 ? 1 : 0)} N`;
+				document.getElementById('angleValue').textContent = `${angleInput.value}°`;
+				draw();
+			}
+
+			[lengthInput, forceInput, angleInput].forEach(input => input.addEventListener('input', updateLabels));
+			playButton.addEventListener('click', () => {
+				running = !running;
+				playButton.textContent = running ? '❚❚ Pause rotation' : '▶ Start rotation';
+				playButton.classList.toggle('primary', !running);
+				lastTime = 0;
+				if (running) requestAnimationFrame(animate);
+			});
+			document.getElementById('reset').addEventListener('click', () => {
+				running = false;
+				rotation = 0;
+				angularVelocity = 0;
+				playButton.textContent = '▶ Start rotation';
+				playButton.classList.add('primary');
+				draw();
+			});
+
+			function animate(time) {
+				if (!running) return;
+				const dt = lastTime ? Math.min((time - lastTime) / 1000, 0.04) : 0;
+				lastTime = time;
+				const tau = torque(values());
+				// A modest effective rotational inertia and damping keep the motion legible.
+				angularVelocity += (tau * 0.055 - angularVelocity * 0.65) * dt;
+				angularVelocity = Math.max(-2.2, Math.min(2.2, angularVelocity));
+				rotation += angularVelocity * dt;
+				draw();
+				requestAnimationFrame(animate);
+			}
+
+			window.addEventListener('resize', resize);
+			updateLabels();
+			resize();
+		})();
+	</script>
+</body>
+</html>

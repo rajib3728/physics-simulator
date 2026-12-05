@@ -1,0 +1,166 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+	<meta charset="UTF-8">
+	<meta name="viewport" content="width=device-width, initial-scale=1.0">
+	<title>Light Reflection Simulation</title>
+	<style>
+		:root { color-scheme: dark; --bg:#08111f; --panel:#101d30; --line:#263850; --text:#eaf3ff; --muted:#91a5bd; --cyan:#62e8ff; --gold:#ffd36a; }
+		* { box-sizing:border-box; }
+		body { margin:0; min-height:100vh; display:grid; place-items:center; padding:24px; background:radial-gradient(ellipse at 50% 0%,#142b43 0,var(--bg) 62%); color:var(--text); font:15px/1.5 system-ui,-apple-system,Segoe UI,sans-serif; }
+		.app { width:min(920px,100%); }
+		header { margin:0 0 18px; }
+		h1 { margin:0; font-size:clamp(1.45rem,4vw,2rem); letter-spacing:-.03em; }
+		header p { margin:5px 0 0; color:var(--muted); }
+		.stage { overflow:hidden; border:1px solid var(--line); border-radius:16px; background:linear-gradient(180deg,#0d1a2b,#0a1422); box-shadow:0 22px 65px #0006; }
+		canvas { display:block; width:100%; height:440px; }
+		.controls { display:flex; flex-wrap:wrap; align-items:center; gap:18px 26px; padding:17px 20px; border-top:1px solid var(--line); background:#0d1929; }
+		.angle-control { flex:1 1 270px; }
+		.label-row { display:flex; justify-content:space-between; align-items:center; margin-bottom:8px; color:var(--muted); font-size:.9rem; }
+		output { color:var(--cyan); font-weight:700; font-variant-numeric:tabular-nums; }
+		input[type=range] { width:100%; accent-color:var(--cyan); cursor:pointer; }
+		button { border:1px solid #38516d; border-radius:9px; padding:9px 14px; background:#172a40; color:var(--text); font:inherit; cursor:pointer; }
+		button:hover { background:#203953; }
+		.readout { display:flex; gap:18px; color:var(--muted); font-size:.9rem; }
+		.readout strong { color:var(--text); font-variant-numeric:tabular-nums; }
+		.legend { display:flex; flex-wrap:wrap; gap:18px; padding:12px 20px 16px; color:var(--muted); font-size:.85rem; }
+		.key { display:inline-flex; align-items:center; gap:7px; }
+		.swatch { width:19px; height:3px; border-radius:2px; background:var(--gold); }
+		.swatch.reflected { background:var(--cyan); }
+		.swatch.normal { height:0; background:none; border-top:2px dashed #8295aa; }
+		@media (max-width:560px) { body{padding:16px} canvas{height:350px} .controls{gap:15px} .readout{width:100%;justify-content:space-between} }
+	</style>
+</head>
+<body>
+	<main class="app">
+		<header>
+			<h1>Reflection of Light</h1>
+			<p>Adjust the angle of incidence and observe the reflected ray.</p>
+		</header>
+		<section class="stage" aria-label="Animated light reflection simulation">
+			<canvas id="scene" aria-label="A light ray reflecting from a plane mirror"></canvas>
+			<div class="controls">
+				<div class="angle-control">
+					<div class="label-row"><label for="angle">Angle of incidence</label><output id="angleValue" for="angle">35°</output></div>
+					<input id="angle" type="range" min="0" max="70" value="35" aria-label="Angle of incidence in degrees">
+				</div>
+				<div class="readout"><span>Incidence: <strong id="incidenceReadout">35°</strong></span><span>Reflection: <strong id="reflectionReadout">35°</strong></span></div>
+				<button id="toggle" type="button" aria-pressed="true">Pause animation</button>
+			</div>
+			<div class="legend" aria-hidden="true">
+				<span class="key"><i class="swatch"></i>Incident ray</span>
+				<span class="key"><i class="swatch reflected"></i>Reflected ray</span>
+				<span class="key"><i class="swatch normal"></i>Normal</span>
+			</div>
+		</section>
+	</main>
+	<script>
+		const canvas = document.getElementById('scene');
+		const ctx = canvas.getContext('2d');
+		const slider = document.getElementById('angle');
+		const angleValue = document.getElementById('angleValue');
+		const toggle = document.getElementById('toggle');
+		let angle = Number(slider.value), playing = true, startTime = performance.now();
+		let width = 0, height = 0, pixelRatio = 1;
+
+		function resize() {
+			const rect = canvas.getBoundingClientRect();
+			pixelRatio = Math.min(window.devicePixelRatio || 1, 2);
+			width = rect.width; height = rect.height;
+			canvas.width = Math.round(width * pixelRatio);
+			canvas.height = Math.round(height * pixelRatio);
+			ctx.setTransform(pixelRatio, 0, 0, pixelRatio, 0, 0);
+			draw(performance.now());
+		}
+
+		function line(x1, y1, x2, y2, color, thickness = 2, dash = []) {
+			ctx.beginPath(); ctx.setLineDash(dash); ctx.moveTo(x1, y1); ctx.lineTo(x2, y2);
+			ctx.strokeStyle = color; ctx.lineWidth = thickness; ctx.stroke(); ctx.setLineDash([]);
+		}
+
+		function drawArrow(x1, y1, x2, y2, color) {
+			const t = 0.73, x = x1 + (x2-x1)*t, y = y1 + (y2-y1)*t;
+			const a = Math.atan2(y2-y1, x2-x1), size = 8;
+			ctx.beginPath(); ctx.moveTo(x,y);
+			ctx.lineTo(x-size*Math.cos(a-.48), y-size*Math.sin(a-.48));
+			ctx.moveTo(x,y); ctx.lineTo(x-size*Math.cos(a+.48), y-size*Math.sin(a+.48));
+			ctx.strokeStyle = color; ctx.lineWidth = 2; ctx.stroke();
+		}
+
+		function draw(now) {
+			if (!width || !height) return;
+			ctx.clearRect(0, 0, width, height);
+			const cx = width/2, mirrorY = height*.70, rad = angle*Math.PI/180;
+			const length = Math.min(width*.38, mirrorY*.78);
+			const dx = Math.sin(rad)*length, dy = Math.cos(rad)*length;
+			const ix = cx-dx, iy = mirrorY-dy, rx = cx+dx, ry = mirrorY-dy;
+
+			// Subtle background grid
+			ctx.strokeStyle = '#ffffff08'; ctx.lineWidth = 1;
+			for (let x=24; x<width; x+=40) line(x, 0, x, height, '#ffffff08', 1);
+			for (let y=20; y<height; y+=40) line(0, y, width, y, '#ffffff08', 1);
+
+			// Mirror and normal
+			line(cx, mirrorY-18, cx, Math.max(12, mirrorY-length*.95), '#8295aa', 1.5, [6,6]);
+			ctx.fillStyle = '#a9bbce'; ctx.font = '12px system-ui'; ctx.textAlign = 'left';
+			ctx.fillText('NORMAL', cx+9, Math.max(20, mirrorY-length*.95+5));
+			const mirrorGradient = ctx.createLinearGradient(0, mirrorY-3, 0, mirrorY+4);
+			mirrorGradient.addColorStop(0, '#f2fbff'); mirrorGradient.addColorStop(.45, '#91a9c2'); mirrorGradient.addColorStop(1, '#344a63');
+			line(24, mirrorY, width-24, mirrorY, mirrorGradient, 6);
+			line(24, mirrorY+9, width-24, mirrorY+9, '#263b52', 1);
+			ctx.fillStyle = '#91a5bd'; ctx.font = '12px system-ui'; ctx.textAlign = 'center';
+			ctx.fillText('PLANE MIRROR', cx, mirrorY+30);
+
+			// Rays
+			line(ix, iy, cx, mirrorY, '#ffd36a', 3);
+			line(cx, mirrorY, rx, ry, '#62e8ff', 3);
+			drawArrow(ix, iy, cx, mirrorY, '#ffd36a');
+			drawArrow(cx, mirrorY, rx, ry, '#62e8ff');
+
+			// Angle arcs measured from the normal
+			const arcRadius = 34;
+			ctx.beginPath(); ctx.arc(cx, mirrorY, arcRadius, -Math.PI/2, -Math.PI/2-rad, true);
+			ctx.strokeStyle = '#ffd36a'; ctx.lineWidth = 1.5; ctx.stroke();
+			ctx.beginPath(); ctx.arc(cx, mirrorY, arcRadius, -Math.PI/2, -Math.PI/2+rad, false);
+			ctx.strokeStyle = '#62e8ff'; ctx.lineWidth = 1.5; ctx.stroke();
+			ctx.fillStyle = '#ffd36a'; ctx.font = '12px system-ui'; ctx.textAlign = 'right';
+			ctx.fillText('i', cx-43, mirrorY-48);
+			ctx.fillStyle = '#62e8ff'; ctx.textAlign = 'left'; ctx.fillText('r', cx+43, mirrorY-48);
+
+			// Moving photon pulses travel toward and away from the point of reflection
+			if (playing) {
+				const phase = ((now-startTime)%2200)/2200;
+				const pulse = (x1,y1,x2,y2,t,color) => {
+					const x=x1+(x2-x1)*t, y=y1+(y2-y1)*t;
+					ctx.beginPath(); ctx.arc(x,y,5,0,Math.PI*2); ctx.fillStyle=color;
+					ctx.shadowColor=color; ctx.shadowBlur=16; ctx.fill(); ctx.shadowBlur=0;
+				};
+				if (phase < .5) pulse(ix,iy,cx,mirrorY,phase*2,'#fff1c4');
+				else pulse(cx,mirrorY,rx,ry,(phase-.5)*2,'#d7fbff');
+			}
+			ctx.beginPath(); ctx.arc(cx,mirrorY,4,0,Math.PI*2); ctx.fillStyle='#fff'; ctx.fill();
+
+			// Source and reflected labels
+			ctx.textAlign='left'; ctx.fillStyle='#ffd36a'; ctx.font='600 12px system-ui'; ctx.fillText('INCIDENT', ix+5, iy-12);
+			ctx.textAlign='right'; ctx.fillStyle='#62e8ff'; ctx.fillText('REFLECTED', rx-5, ry-12);
+		}
+
+		slider.addEventListener('input', () => {
+			angle = Number(slider.value);
+			angleValue.value = `${angle}°`;
+			document.getElementById('incidenceReadout').textContent = `${angle}°`;
+			document.getElementById('reflectionReadout').textContent = `${angle}°`;
+			draw(performance.now());
+		});
+		toggle.addEventListener('click', () => {
+			playing = !playing;
+			toggle.textContent = playing ? 'Pause animation' : 'Resume animation';
+			toggle.setAttribute('aria-pressed', String(playing));
+			startTime = performance.now(); draw(startTime);
+		});
+		function animate(now) { draw(now); requestAnimationFrame(animate); }
+		window.addEventListener('resize', resize);
+		resize(); requestAnimationFrame(animate);
+	</script>
+</body>
+</html>

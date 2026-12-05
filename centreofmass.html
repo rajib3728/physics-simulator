@@ -1,0 +1,274 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+	<meta charset="UTF-8">
+	<meta name="viewport" content="width=device-width, initial-scale=1.0">
+	<title>Centre of Mass Simulation</title>
+	<style>
+		:root {
+			color-scheme: dark;
+			--bg: #0b1220;
+			--panel: #121d30;
+			--line: #263650;
+			--text: #edf4ff;
+			--muted: #9aabc3;
+			--blue: #59b7ff;
+			--orange: #ffad5c;
+			--green: #67e0b0;
+		}
+		* { box-sizing: border-box; }
+		body {
+			margin: 0;
+			min-height: 100vh;
+			padding: 28px 16px;
+			display: grid;
+			place-items: center;
+			font-family: system-ui, -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif;
+			color: var(--text);
+			background: radial-gradient(ellipse at top, #172641 0, var(--bg) 62%);
+		}
+		.app { width: min(940px, 100%); }
+		header { margin-bottom: 20px; }
+		h1 { margin: 0 0 5px; font-size: clamp(1.7rem, 4vw, 2.4rem); letter-spacing: -.04em; }
+		.subtitle { margin: 0; color: var(--muted); }
+		.card {
+			background: color-mix(in srgb, var(--panel) 94%, transparent);
+			border: 1px solid var(--line);
+			border-radius: 18px;
+			box-shadow: 0 18px 50px #0005;
+			overflow: hidden;
+		}
+		.scene { padding: 12px 16px 0; }
+		canvas { display: block; width: 100%; height: 300px; }
+		.legend { display: flex; justify-content: center; flex-wrap: wrap; gap: 18px; padding: 3px 0 14px; color: var(--muted); font-size: .88rem; }
+		.key { display: inline-flex; gap: 7px; align-items: center; }
+		.dot { width: 11px; height: 11px; border-radius: 50%; display: inline-block; }
+		.controls { border-top: 1px solid var(--line); padding: 20px; display: grid; grid-template-columns: repeat(2, 1fr); gap: 17px 24px; }
+		.control label { display: flex; justify-content: space-between; gap: 10px; margin-bottom: 8px; font-size: .92rem; }
+		output { color: var(--text); font-variant-numeric: tabular-nums; font-weight: 650; }
+		input[type="range"] { width: 100%; accent-color: var(--blue); cursor: pointer; }
+		.actions { grid-column: 1 / -1; display: flex; flex-wrap: wrap; align-items: center; gap: 10px; }
+		button {
+			border: 1px solid #405675; border-radius: 10px; padding: 10px 17px;
+			color: var(--text); background: #1b2b44; font: inherit; font-weight: 650; cursor: pointer;
+			transition: background .15s, transform .15s;
+		}
+		button:hover { background: #263d5e; }
+		button:active { transform: translateY(1px); }
+		button.primary { color: #071523; border-color: transparent; background: var(--blue); }
+		button.primary:hover { background: #8dceff; }
+		.readout { margin-left: auto; color: var(--muted); font-size: .9rem; font-variant-numeric: tabular-nums; }
+		.readout strong { color: var(--green); }
+		.formula { padding: 14px 20px 17px; border-top: 1px solid var(--line); color: var(--muted); font-size: .92rem; text-align: center; }
+		.formula b { color: var(--text); font-weight: 600; }
+		@media (max-width: 580px) {
+			body { padding: 20px 12px; }
+			.controls { grid-template-columns: 1fr; gap: 14px; padding: 16px; }
+			.actions { grid-column: auto; }
+			.readout { width: 100%; margin: 4px 0 0; }
+			canvas { height: 250px; }
+		}
+	</style>
+</head>
+<body>
+	<main class="app">
+		<header>
+			<h1>Centre of Mass</h1>
+			<p class="subtitle">Explore how mass and position determine a system’s balance point.</p>
+		</header>
+
+		<section class="card" aria-label="Interactive centre of mass simulation">
+			<div class="scene">
+				<canvas id="simulation" aria-label="Two masses moving along a track with their centre of mass marked"></canvas>
+				<div class="legend">
+					<span class="key"><i class="dot" style="background:var(--blue)"></i>Mass 1</span>
+					<span class="key"><i class="dot" style="background:var(--orange)"></i>Mass 2</span>
+					<span class="key"><i class="dot" style="background:var(--green)"></i>Centre of mass</span>
+				</div>
+			</div>
+
+			<div class="controls">
+				<div class="control">
+					<label for="mass1">Mass 1 <output id="mass1Out">2.0 kg</output></label>
+					<input id="mass1" type="range" min="0.5" max="10" step="0.1" value="2">
+				</div>
+				<div class="control">
+					<label for="mass2">Mass 2 <output id="mass2Out">3.0 kg</output></label>
+					<input id="mass2" type="range" min="0.5" max="10" step="0.1" value="3">
+				</div>
+				<div class="control">
+					<label for="pos1">Position of mass 1 <output id="pos1Out">−5.0 m</output></label>
+					<input id="pos1" type="range" min="-10" max="10" step="0.1" value="-5">
+				</div>
+				<div class="control">
+					<label for="pos2">Position of mass 2 <output id="pos2Out">5.0 m</output></label>
+					<input id="pos2" type="range" min="-10" max="10" step="0.1" value="5">
+				</div>
+				<div class="actions">
+					<button class="primary" id="playButton" type="button">▶ Play motion</button>
+					<button id="resetButton" type="button">Reset</button>
+					<span class="readout">Centre of mass: <strong id="comOut">1.0 m</strong></span>
+				</div>
+			</div>
+			<div class="formula"><b>x<sub>CM</sub> = (m₁x₁ + m₂x₂) / (m₁ + m₂)</b> &nbsp;·&nbsp; The marker updates as the masses move.</div>
+		</section>
+	</main>
+
+	<script>
+		(() => {
+			const canvas = document.getElementById('simulation');
+			const ctx = canvas.getContext('2d');
+			const controls = {
+				mass1: document.getElementById('mass1'),
+				mass2: document.getElementById('mass2'),
+				pos1: document.getElementById('pos1'),
+				pos2: document.getElementById('pos2')
+			};
+			const initial = { mass1: 2, mass2: 3, pos1: -5, pos2: 5 };
+			const colors = { blue: '#59b7ff', orange: '#ffad5c', green: '#67e0b0' };
+			let positions = { pos1: -5, pos2: 5 };
+			let running = false;
+			let previousTime = 0;
+			let elapsed = 0;
+			let width = 0;
+			let height = 0;
+
+			const number = (value) => Number(value);
+			const format = (value) => `${value < 0 ? '−' : ''}${Math.abs(value).toFixed(1)}`;
+
+			function syncReadouts() {
+				document.getElementById('mass1Out').textContent = `${number(controls.mass1.value).toFixed(1)} kg`;
+				document.getElementById('mass2Out').textContent = `${number(controls.mass2.value).toFixed(1)} kg`;
+				document.getElementById('pos1Out').textContent = `${format(positions.pos1)} m`;
+				document.getElementById('pos2Out').textContent = `${format(positions.pos2)} m`;
+				const m1 = number(controls.mass1.value);
+				const m2 = number(controls.mass2.value);
+				const com = (m1 * positions.pos1 + m2 * positions.pos2) / (m1 + m2);
+				document.getElementById('comOut').textContent = `${format(com)} m`;
+				draw();
+			}
+
+			function resize() {
+				const rect = canvas.getBoundingClientRect();
+				const ratio = window.devicePixelRatio || 1;
+				width = rect.width;
+				height = rect.height;
+				canvas.width = Math.round(width * ratio);
+				canvas.height = Math.round(height * ratio);
+				ctx.setTransform(ratio, 0, 0, ratio, 0, 0);
+				draw();
+			}
+
+			function draw() {
+				if (!width || !height) return;
+				ctx.clearRect(0, 0, width, height);
+				const left = 34;
+				const right = width - 34;
+				const trackY = height * 0.62;
+				const xPixel = (x) => left + ((x + 10) / 20) * (right - left);
+				const m1 = number(controls.mass1.value);
+				const m2 = number(controls.mass2.value);
+				const com = (m1 * positions.pos1 + m2 * positions.pos2) / (m1 + m2);
+
+				ctx.strokeStyle = '#40516a';
+				ctx.lineWidth = 4;
+				ctx.lineCap = 'round';
+				ctx.beginPath(); ctx.moveTo(left, trackY); ctx.lineTo(right, trackY); ctx.stroke();
+
+				ctx.font = '12px system-ui, sans-serif';
+				ctx.textAlign = 'center';
+				ctx.textBaseline = 'top';
+				for (let x = -10; x <= 10; x += 2) {
+					const px = xPixel(x);
+					ctx.strokeStyle = '#52637a';
+					ctx.lineWidth = 1;
+					ctx.beginPath(); ctx.moveTo(px, trackY - 5); ctx.lineTo(px, trackY + 6); ctx.stroke();
+					ctx.fillStyle = '#9aabc3';
+					ctx.fillText(String(x), px, trackY + 13);
+				}
+				ctx.fillStyle = '#9aabc3';
+				ctx.textAlign = 'right';
+				ctx.fillText('position (m)', right, trackY + 32);
+
+				const drawMass = (position, mass, color, label) => {
+					const px = xPixel(position);
+					const radius = 15 + Math.min(mass, 10) * 1.15;
+					ctx.save();
+					ctx.shadowColor = color;
+					ctx.shadowBlur = 18;
+					const gradient = ctx.createRadialGradient(px - radius * .35, trackY - radius * .4, 2, px, trackY, radius);
+					gradient.addColorStop(0, '#ffffff');
+					gradient.addColorStop(.18, color);
+					gradient.addColorStop(1, color);
+					ctx.fillStyle = gradient;
+					ctx.beginPath(); ctx.arc(px, trackY, radius, 0, Math.PI * 2); ctx.fill();
+					ctx.restore();
+					ctx.fillStyle = '#eaf3ff';
+					ctx.font = '600 13px system-ui, sans-serif';
+					ctx.textAlign = 'center';
+					ctx.textBaseline = 'bottom';
+					ctx.fillText(`${label} · ${mass.toFixed(1)} kg`, px, trackY - radius - 7);
+					ctx.fillStyle = '#cbd8e9';
+					ctx.font = '12px system-ui, sans-serif';
+					ctx.textBaseline = 'top';
+					ctx.fillText(`${format(position)} m`, px, trackY + radius + 24);
+				};
+				drawMass(positions.pos1, m1, colors.blue, 'm₁');
+				drawMass(positions.pos2, m2, colors.orange, 'm₂');
+
+				const comX = xPixel(com);
+				ctx.strokeStyle = colors.green;
+				ctx.lineWidth = 2;
+				ctx.setLineDash([5, 5]);
+				ctx.beginPath(); ctx.moveTo(comX, 26); ctx.lineTo(comX, trackY - 28); ctx.stroke();
+				ctx.setLineDash([]);
+				ctx.fillStyle = colors.green;
+				ctx.beginPath();
+				ctx.moveTo(comX, 17); ctx.lineTo(comX - 7, 5); ctx.lineTo(comX + 7, 5); ctx.closePath(); ctx.fill();
+				ctx.font = '600 12px system-ui, sans-serif';
+				ctx.textAlign = comX > width - 90 ? 'right' : 'left';
+				ctx.textBaseline = 'middle';
+				ctx.fillText(`xCM = ${format(com)} m`, comX > width - 90 ? comX - 11 : comX + 11, 18);
+			}
+
+			function animate(time) {
+				if (!running) return;
+				if (!previousTime) previousTime = time;
+				elapsed += Math.min((time - previousTime) / 1000, 0.05);
+				previousTime = time;
+				// The two masses move in opposite directions; the centre of mass is recalculated each frame.
+				positions.pos1 = 7 * Math.sin(elapsed * 0.8 - Math.PI / 2);
+				positions.pos2 = 7 * Math.sin(elapsed * 0.8 + Math.PI / 2);
+				controls.pos1.value = positions.pos1;
+				controls.pos2.value = positions.pos2;
+				syncReadouts();
+				requestAnimationFrame(animate);
+			}
+
+			Object.entries(controls).forEach(([key, input]) => {
+				input.addEventListener('input', () => {
+					if (key === 'pos1' || key === 'pos2') positions[key] = number(input.value);
+					syncReadouts();
+				});
+			});
+			document.getElementById('playButton').addEventListener('click', (event) => {
+				running = !running;
+				event.currentTarget.textContent = running ? '❚❚ Pause motion' : '▶ Play motion';
+				if (running) { previousTime = 0; requestAnimationFrame(animate); }
+			});
+			document.getElementById('resetButton').addEventListener('click', () => {
+				running = false;
+				elapsed = 0;
+				previousTime = 0;
+				document.getElementById('playButton').textContent = '▶ Play motion';
+				Object.entries(initial).forEach(([key, value]) => { controls[key].value = value; });
+				positions = { pos1: initial.pos1, pos2: initial.pos2 };
+				syncReadouts();
+			});
+			window.addEventListener('resize', resize);
+			resize();
+			syncReadouts();
+		})();
+	</script>
+</body>
+</html>

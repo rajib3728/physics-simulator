@@ -1,0 +1,220 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+	<meta charset="UTF-8">
+	<meta name="viewport" content="width=device-width, initial-scale=1.0">
+	<title>Wave Interference Lab</title>
+	<style>
+		:root {
+			color-scheme: dark;
+			--bg: #07111f;
+			--panel: #101e30;
+			--line: #23364d;
+			--muted: #9db0c8;
+			--cyan: #54e6f2;
+			--violet: #a78bfa;
+		}
+		* { box-sizing: border-box; }
+		body {
+			margin: 0;
+			min-height: 100vh;
+			padding: 32px 18px;
+			background: radial-gradient(ellipse at 50% -20%, #19314b 0, var(--bg) 58%);
+			color: #eef5ff;
+			font: 15px/1.5 system-ui, -apple-system, Segoe UI, sans-serif;
+		}
+		.app { max-width: 1080px; margin: auto; }
+		header { margin: 0 0 22px; }
+		.eyebrow { color: var(--cyan); text-transform: uppercase; letter-spacing: .16em; font-size: .73rem; font-weight: 700; }
+		h1 { margin: 5px 0; font-size: clamp(1.7rem, 4vw, 2.45rem); letter-spacing: -.04em; }
+		header p { color: var(--muted); margin: 0; }
+		.layout { display: grid; grid-template-columns: minmax(0, 1fr) 275px; gap: 16px; }
+		.card { background: color-mix(in srgb, var(--panel) 94%, transparent); border: 1px solid var(--line); border-radius: 16px; overflow: hidden; box-shadow: 0 18px 50px #0003; }
+		.visual { padding: 14px; }
+		.canvas-wrap { position: relative; }
+		canvas { display: block; width: 100%; height: auto; border-radius: 10px; background: #07111f; }
+		.legend { display: flex; justify-content: space-between; gap: 12px; color: var(--muted); font-size: .78rem; padding: 11px 3px 1px; }
+		.legend span:first-child::before, .legend span:last-child::before { content: ""; display: inline-block; width: 9px; height: 9px; border-radius: 50%; margin-right: 7px; }
+		.legend span:first-child::before { background: var(--cyan); }
+		.legend span:last-child::before { background: var(--violet); }
+		aside { padding: 19px; }
+		h2 { font-size: 1rem; margin: 0 0 17px; }
+		.control { margin: 0 0 19px; }
+		.control-head { display: flex; align-items: baseline; justify-content: space-between; gap: 8px; margin-bottom: 8px; font-size: .87rem; }
+		output { color: var(--cyan); font-variant-numeric: tabular-nums; font-weight: 650; }
+		input[type="range"] { width: 100%; accent-color: var(--cyan); cursor: pointer; }
+		.hint { margin-top: 3px; color: #8095ae; font-size: .75rem; }
+		.buttons { display: flex; gap: 9px; margin-top: 22px; }
+		button { border: 1px solid #2b4560; background: #172a40; color: #eef5ff; padding: 9px 14px; border-radius: 9px; font: inherit; cursor: pointer; }
+		button:hover { border-color: var(--cyan); }
+		button.primary { background: #123744; border-color: #1d7180; }
+		.readout { border-top: 1px solid var(--line); padding-top: 15px; margin-top: 19px; color: var(--muted); font-size: .8rem; }
+		.readout strong { display: block; color: #e7f5ff; font-size: .95rem; margin-top: 4px; }
+		.equation { color: #b7c8dc; font-family: Georgia, serif; font-size: 1.05rem; text-align: center; margin-top: 10px; }
+		@media (max-width: 760px) { body { padding: 22px 12px; } .layout { grid-template-columns: 1fr; } aside { display: grid; grid-template-columns: 1fr 1fr; gap: 0 20px; } aside h2, .buttons, .readout { grid-column: 1 / -1; } }
+		@media (max-width: 440px) { aside { display: block; } .legend { font-size: .7rem; } }
+	</style>
+</head>
+<body>
+	<main class="app">
+		<header>
+			<div class="eyebrow">Interactive physics simulation</div>
+			<h1>Wave Interference Lab</h1>
+			<p>Explore how two coherent sources combine to form bright and dark fringes.</p>
+		</header>
+
+		<section class="layout" aria-label="Interference simulation">
+			<div class="card visual">
+				<div class="canvas-wrap"><canvas id="simulation" aria-label="Animated two-source interference pattern"></canvas></div>
+				<div class="legend"><span>Constructive interference · bright</span><span>Destructive interference · dark</span></div>
+			</div>
+			<aside class="card">
+				<h2>Experiment controls</h2>
+				<div class="control">
+					<div class="control-head"><label for="wavelength">Wavelength</label><output id="wavelengthValue">32 px</output></div>
+					<input id="wavelength" type="range" min="18" max="60" value="32">
+					<div class="hint">Longer wavelength → wider fringes</div>
+				</div>
+				<div class="control">
+					<div class="control-head"><label for="separation">Slit separation</label><output id="separationValue">72 px</output></div>
+					<input id="separation" type="range" min="36" max="130" value="72">
+					<div class="hint">Greater separation → closer fringes</div>
+				</div>
+				<div class="control">
+					<div class="control-head"><label for="distance">Screen distance</label><output id="distanceValue">520 px</output></div>
+					<input id="distance" type="range" min="350" max="720" value="520">
+					<div class="hint">Move the observation screen</div>
+				</div>
+				<div class="buttons">
+					<button class="primary" id="toggle">Pause</button>
+					<button id="reset">Reset</button>
+				</div>
+				<div class="readout">Approximate fringe spacing<strong id="fringe">231 px</strong><div class="equation">Δy ≈ λL / d</div></div>
+			</aside>
+		</section>
+	</main>
+	<script>
+		(() => {
+			const canvas = document.getElementById('simulation');
+			const ctx = canvas.getContext('2d');
+			const controls = {
+				wavelength: document.getElementById('wavelength'),
+				separation: document.getElementById('separation'),
+				distance: document.getElementById('distance')
+			};
+			const outputs = {
+				wavelength: document.getElementById('wavelengthValue'),
+				separation: document.getElementById('separationValue'),
+				distance: document.getElementById('distanceValue')
+			};
+			const W = 900, H = 460;
+			const imageW = 600, imageH = 306;
+			const field = ctx.createImageData(imageW, imageH);
+			let phase = 0, running = true, lastTime = 0;
+
+			function updateReadouts() {
+				const wavelength = Number(controls.wavelength.value);
+				const separation = Number(controls.separation.value);
+				const distance = Number(controls.distance.value);
+				outputs.wavelength.value = `${wavelength} px`;
+				outputs.separation.value = `${separation} px`;
+				outputs.distance.value = `${distance} px`;
+				document.getElementById('fringe').textContent = `${Math.round(wavelength * distance / separation)} px`;
+			}
+
+			function draw() {
+				const wavelength = Number(controls.wavelength.value);
+				const slitGap = Number(controls.separation.value);
+				const screenX = Math.min(850, 285 + (Number(controls.distance.value) - 350) * 0.62);
+				const barrierX = 180;
+				const centerY = H / 2;
+				const slitOffset = slitGap * 0.72;
+				const source1 = { x: barrierX, y: centerY - slitOffset / 2 };
+				const source2 = { x: barrierX, y: centerY + slitOffset / 2 };
+				const areaX = barrierX + 5, areaW = screenX - areaX - 10;
+
+				for (let y = 0; y < imageH; y++) {
+					for (let x = 0; x < imageW; x++) {
+						const px = areaX + x / imageW * areaW;
+						const py = y / imageH * H;
+						const r1 = Math.hypot(px - source1.x, py - source1.y);
+						const r2 = Math.hypot(px - source2.x, py - source2.y);
+						const wave = (Math.cos((r1 / wavelength) * Math.PI * 2 - phase) + Math.cos((r2 / wavelength) * Math.PI * 2 - phase)) / 2;
+						const intensity = Math.min(1, wave * wave);
+						const i = (y * imageW + x) * 4;
+						field.data[i] = Math.round(8 + intensity * 65);
+						field.data[i + 1] = Math.round(18 + intensity * 185);
+						field.data[i + 2] = Math.round(35 + intensity * 220);
+						field.data[i + 3] = 255;
+					}
+				}
+
+				ctx.clearRect(0, 0, W, H);
+				ctx.fillStyle = '#07111f'; ctx.fillRect(0, 0, W, H);
+				const offscreen = document.createElement('canvas');
+				offscreen.width = imageW; offscreen.height = imageH;
+				offscreen.getContext('2d').putImageData(field, 0, 0);
+				ctx.drawImage(offscreen, areaX, 0, areaW, H);
+
+				// Barrier with two openings
+				ctx.fillStyle = '#60738a';
+				ctx.fillRect(barrierX - 5, 0, 10, source1.y - 9);
+				ctx.fillRect(barrierX - 5, source1.y + 9, 10, source2.y - source1.y - 18);
+				ctx.fillRect(barrierX - 5, source2.y + 9, 10, H - source2.y);
+				[source1, source2].forEach((source, index) => {
+					ctx.beginPath(); ctx.arc(source.x, source.y, 5, 0, Math.PI * 2);
+					ctx.fillStyle = index ? '#a78bfa' : '#54e6f2'; ctx.fill();
+				});
+
+				// Coherent wavefronts emerging from each slit
+				const maxRadius = screenX - barrierX;
+				for (let r = ((phase * wavelength / (Math.PI * 2)) % wavelength); r < maxRadius; r += wavelength) {
+					if (r < 3) continue;
+					[source1, source2].forEach((source, index) => {
+						ctx.beginPath(); ctx.arc(source.x, source.y, r, -Math.PI / 2, Math.PI / 2);
+						ctx.strokeStyle = index ? 'rgba(167,139,250,.34)' : 'rgba(84,230,242,.38)';
+						ctx.lineWidth = 1; ctx.stroke();
+					});
+				}
+
+				// Observation screen and intensity trace
+				ctx.fillStyle = '#b9c9dc'; ctx.fillRect(screenX, 32, 2, H - 64);
+				ctx.fillStyle = '#d7e5f4'; ctx.font = '12px system-ui'; ctx.fillText('SCREEN', screenX - 22, 23);
+				const graphX = Math.min(screenX + 12, 870);
+				const graphW = Math.max(8, W - graphX - 12);
+				for (let y = 0; y < H; y += 2) {
+					const py = y - centerY;
+					const r1 = Math.hypot(screenX - source1.x, py - (source1.y - centerY));
+					const r2 = Math.hypot(screenX - source2.x, py - (source2.y - centerY));
+					const intensity = Math.pow(Math.cos(Math.PI * (r1 - r2) / wavelength), 2);
+					ctx.fillStyle = `rgba(84,230,242,${0.12 + intensity * 0.85})`;
+					ctx.fillRect(graphX, y, graphW, 2);
+				}
+			}
+
+			function animate(time) {
+				if (running && time - lastTime > 30) {
+					phase += 0.12;
+					draw();
+					lastTime = time;
+				}
+				requestAnimationFrame(animate);
+			}
+			Object.values(controls).forEach(input => input.addEventListener('input', () => { updateReadouts(); draw(); }));
+			document.getElementById('toggle').addEventListener('click', event => {
+				running = !running;
+				event.currentTarget.textContent = running ? 'Pause' : 'Play';
+				if (running) lastTime = 0;
+			});
+			document.getElementById('reset').addEventListener('click', () => {
+				controls.wavelength.value = 32;
+				controls.separation.value = 72;
+				controls.distance.value = 520;
+				phase = 0; updateReadouts(); draw();
+			});
+			canvas.width = W; canvas.height = H;
+			updateReadouts(); draw(); requestAnimationFrame(animate);
+		})();
+	</script>
+</body>
+</html>

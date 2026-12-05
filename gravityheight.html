@@ -1,0 +1,166 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+	<meta charset="UTF-8">
+	<meta name="viewport" content="width=device-width, initial-scale=1.0">
+	<title>Gravity vs. Height Simulation</title>
+	<style>
+		:root { color-scheme: dark; --bg: #071321; --panel: #102238; --cyan: #54d9ed; --muted: #a9bed0; }
+		* { box-sizing: border-box; }
+		body { margin: 0; min-height: 100vh; padding: 28px 16px; background: radial-gradient(ellipse at 50% 100%, #153b58, var(--bg) 65%); color: #f2f8fc; font: 16px/1.5 system-ui, sans-serif; }
+		main { width: min(900px, 100%); margin: auto; }
+		h1 { margin: 0 0 6px; font-size: clamp(1.7rem, 4vw, 2.5rem); }
+		.intro { margin: 0 0 22px; color: var(--muted); }
+		.card { padding: clamp(18px, 4vw, 30px); background: #0c1b2bdc; border: 1px solid #28435b; border-radius: 18px; box-shadow: 0 18px 55px #0005; }
+		.controls { display: grid; grid-template-columns: 1fr auto; align-items: end; gap: 12px; }
+		label { display: block; margin-bottom: 7px; color: #d7e7f2; font-weight: 650; }
+		.input-wrap { display: flex; align-items: center; gap: 10px; }
+		input[type="number"] { width: 100%; min-width: 0; padding: 12px; border: 1px solid #48627a; border-radius: 9px; background: #071321; color: white; font: inherit; }
+		.unit { color: var(--muted); white-space: nowrap; }
+		button { padding: 12px 18px; border: 0; border-radius: 9px; background: var(--cyan); color: #05202b; font: inherit; font-weight: 750; cursor: pointer; }
+		button:hover { filter: brightness(1.1); }
+		button:focus-visible, input:focus-visible { outline: 3px solid #fff; outline-offset: 2px; }
+		.readouts { display: grid; grid-template-columns: repeat(3, 1fr); gap: 12px; margin: 20px 0; }
+		.metric { padding: 14px; background: #122940; border-radius: 11px; }
+		.metric span { display: block; color: var(--muted); font-size: .88rem; }
+		.metric strong { display: block; margin-top: 3px; font-size: clamp(1.1rem, 3vw, 1.45rem); }
+		.scene { position: relative; height: 310px; overflow: hidden; border: 1px solid #29465f; border-radius: 14px; background: linear-gradient(#10283d 0%, #173d58 72%, #254e45 72%, #183b35 100%); }
+		.stars { position: absolute; inset: 0 0 28%; opacity: .7; background-image: radial-gradient(2px 2px at 12% 23%, #fff, transparent), radial-gradient(1.5px 1.5px at 29% 56%, #fff, transparent), radial-gradient(2px 2px at 74% 21%, #fff, transparent), radial-gradient(1px 1px at 88% 49%, #fff, transparent), radial-gradient(1px 1px at 53% 34%, #fff, transparent); }
+		.earth { position: absolute; left: 50%; bottom: -156px; width: 430px; height: 210px; transform: translateX(-50%); border-radius: 50% 50% 0 0; background: radial-gradient(ellipse at 50% 0%, #51c17a, #20704f 65%, #124438); box-shadow: 0 -12px 42px #42c77955; }
+		.ground { position: absolute; left: 0; right: 0; bottom: 28%; height: 2px; background: #a2dc9b; opacity: .65; }
+		.object { position: absolute; left: 50%; top: 45px; width: 24px; height: 24px; transform: translate(-50%, 0); border-radius: 50%; background: #ffca65; box-shadow: 0 0 20px #ffc55b; transition: top 1.3s cubic-bezier(.2,.8,.3,1); }
+		.altitude-line { position: absolute; top: 58px; bottom: 31%; left: calc(50% + 28px); border-left: 1px dashed #b6d2e3; }
+		.altitude-label { position: absolute; left: calc(50% + 36px); top: 45%; color: #e4f2fb; font-size: .85rem; }
+		.scene-caption { position: absolute; left: 14px; bottom: 12px; color: #e0edf5; font-size: .86rem; }
+		.formula { margin: 16px 0 0; color: var(--muted); text-align: center; font-size: .95rem; }
+		.formula strong { color: #eaf7ff; }
+		.depth-section { margin-top: 22px; padding-top: 20px; border-top: 1px solid #28435b; }
+		.depth-section h2 { margin: 0 0 12px; font-size: 1.25rem; }
+		.depth-controls { display: grid; grid-template-columns: 1fr auto; align-items: end; gap: 12px; }
+		.depth-bar { position: relative; height: 24px; margin: 16px 0 6px; overflow: hidden; border-radius: 999px; background: #071321; border: 1px solid #48627a; }
+		.depth-fill { height: 100%; width: 0; background: linear-gradient(90deg, #54d9ed, #ffca65); transition: width .25s; }
+		.depth-readout { display: flex; justify-content: space-between; gap: 12px; color: var(--muted); }
+		.depth-readout strong { color: #f2f8fc; }
+		.depth-scene { margin: 18px 0 10px; text-align: center; }
+		.earth-cross-section { position: relative; width: 220px; height: 220px; margin: auto; overflow: hidden; border: 2px solid #8bcf9d; border-radius: 50%; background: radial-gradient(circle, #f1a45a 0 12%, #d97949 13% 38%, #a34f43 39% 67%, #287650 68% 100%); box-shadow: 0 0 30px #42c77933; }
+		.depth-path { position: absolute; top: 10px; bottom: 50%; left: 50%; border-left: 1px dashed #e2f2fc; opacity: .8; }
+		.earth-center { position: absolute; top: 50%; left: 50%; width: 8px; height: 8px; transform: translate(-50%, -50%); border-radius: 50%; background: #ffe3a3; box-shadow: 0 0 12px #fff0b0; }
+		.depth-object { position: absolute; z-index: 1; top: 0; left: 50%; width: 20px; height: 20px; transform: translateX(-50%); border: 2px solid #fff4d4; border-radius: 50%; background: #54d9ed; box-shadow: 0 0 16px #54d9ed; transition: top .65s cubic-bezier(.2,.8,.3,1); }
+		.depth-scene-caption { margin: 10px 0 0; color: var(--muted); font-size: .88rem; }
+		#message { min-height: 1.4em; margin: 8px 0 0; color: #ffcf83; font-size: .9rem; }
+		@media (max-width: 560px) { .controls, .depth-controls { grid-template-columns: 1fr; } .controls button, .depth-controls button { width: 100%; } .readouts { grid-template-columns: 1fr; gap: 8px; } .metric { display: flex; justify-content: space-between; align-items: center; gap: 10px; } .metric strong { margin: 0; } .scene { height: 270px; } }
+		@media (prefers-reduced-motion: reduce) { *, *::before, *::after { scroll-behavior: auto !important; transition-duration: .01ms !important; } }
+	</style>
+</head>
+<body>
+	<main>
+		<h1>Gravity vs. Height</h1>
+		<p class="intro">Explore how Earth's gravitational acceleration decreases as you move farther above its surface.</p>
+		<section class="card" aria-label="Gravity height simulation">
+			<div class="controls">
+				<div>
+					<label for="height">Height above Earth's surface</label>
+					<div class="input-wrap">
+						<input id="height" type="number" min="0" max="100000000" step="100" value="0" inputmode="decimal">
+						<span class="unit">km</span>
+					</div>
+				</div>
+				<button id="simulate" type="button">Show simulation</button>
+			</div>
+			<p id="message" role="status" aria-live="polite"></p>
+			<div class="readouts" aria-live="polite">
+				<div class="metric"><span>Gravity at height</span><strong id="gravity">9.81 m/s²</strong></div>
+				<div class="metric"><span>Compared with surface</span><strong id="percent">100%</strong></div>
+				<div class="metric"><span>Distance from Earth's center</span><strong id="distance">6,371 km</strong></div>
+			</div>
+			<div class="scene" role="img" aria-label="Animation showing an object at the selected altitude above Earth">
+				<div class="stars"></div><div class="ground"></div><div class="earth"></div>
+				<div class="altitude-line"></div><div class="altitude-label" id="altitudeLabel">0 km</div>
+				<div class="object" id="object"></div>
+				<div class="scene-caption">Earth (not to scale)</div>
+			</div>
+			<p class="formula">Formula: <strong>g(h) = g₀ × [R ÷ (R + h)]²</strong>, where R = 6,371 km and g₀ = 9.80665 m/s².</p>
+			<section class="depth-section" aria-labelledby="depthTitle">
+				<h2 id="depthTitle">Gravity vs. Depth</h2>
+				<div class="depth-controls">
+					<div>
+						<label for="depth">Depth below Earth's surface</label>
+						<div class="input-wrap">
+							<input id="depth" type="number" min="0" max="6371" step="10" value="0" inputmode="decimal">
+							<span class="unit">km</span>
+						</div>
+					</div>
+					<button id="calculateDepth" type="button">Calculate depth</button>
+				</div>
+				<div class="depth-bar" aria-hidden="true"><div class="depth-fill" id="depthFill"></div></div>
+				<p class="depth-readout"><span>Gravity: <strong id="depthGravity">9.8067 m/s²</strong></span><span>Surface percentage: <strong id="depthPercent">100%</strong></span></p>
+				<div class="depth-scene" role="img" aria-label="Earth cross-section showing an object moving from the surface toward the center as depth increases">
+					<div class="earth-cross-section"><div class="depth-path"></div><div class="earth-center"></div><div class="depth-object" id="depthObject"></div></div>
+					<p class="depth-scene-caption" id="depthSceneCaption">Object at Earth's surface</p>
+				</div>
+				<p class="formula">Uniform-density model: <strong>g(d) = g₀ × (1 − d ÷ R)</strong>, from the surface to Earth's center.</p>
+			</section>
+		</section>
+	</main>
+	<script>
+		const earthRadiusKm = 6371;
+		const surfaceGravity = 9.80665;
+		const heightInput = document.getElementById('height');
+		const message = document.getElementById('message');
+
+		function updateSimulation() {
+			const heightKm = Number(heightInput.value);
+			if (!Number.isFinite(heightKm) || heightKm < 0 || heightKm > 100000000) {
+				message.textContent = 'Enter a height from 0 to 100,000,000 km.';
+				return;
+			}
+			message.textContent = '';
+			const gravity = surfaceGravity * Math.pow(earthRadiusKm / (earthRadiusKm + heightKm), 2);
+			const ratio = gravity / surfaceGravity * 100;
+			const heightLabel = heightKm.toLocaleString(undefined, { maximumFractionDigits: 2 });
+			const distance = earthRadiusKm + heightKm;
+
+			document.getElementById('gravity').textContent = gravity.toFixed(4) + ' m/s²';
+			document.getElementById('percent').textContent = ratio.toFixed(2) + '%';
+			document.getElementById('distance').textContent = distance.toLocaleString(undefined, { maximumFractionDigits: 2 }) + ' km';
+			document.getElementById('altitudeLabel').textContent = heightLabel + ' km';
+
+			// Height is compressed visually so even very large values remain in view.
+			const visualHeight = heightKm === 0 ? 45 : 45 + Math.min(155, 155 * Math.log1p(heightKm) / Math.log1p(100000000));
+			document.getElementById('object').style.top = visualHeight + 'px';
+		}
+
+		document.getElementById('simulate').addEventListener('click', updateSimulation);
+		heightInput.addEventListener('input', updateSimulation);
+		heightInput.addEventListener('keydown', event => { if (event.key === 'Enter') updateSimulation(); });
+
+		const depthInput = document.getElementById('depth');
+		function updateDepth() {
+			const depthKm = Number(depthInput.value);
+			if (!Number.isFinite(depthKm) || depthKm < 0 || depthKm > earthRadiusKm) {
+				message.textContent = 'Enter a depth from 0 to 6,371 km.';
+				return;
+			}
+			message.textContent = '';
+			const depthGravity = surfaceGravity * (1 - depthKm / earthRadiusKm);
+			const depthPercent = (depthGravity / surfaceGravity) * 100;
+			document.getElementById('depthGravity').textContent = depthGravity.toFixed(4) + ' m/s²';
+			document.getElementById('depthPercent').textContent = depthPercent.toFixed(2) + '%';
+			document.getElementById('depthFill').style.width = (depthKm / earthRadiusKm * 100) + '%';
+			document.getElementById('depthObject').style.top = (depthKm / earthRadiusKm * 100) + 'px';
+			document.getElementById('depthSceneCaption').textContent = depthKm === 0
+				? 'Object at Earth\'s surface'
+				: depthKm === earthRadiusKm
+					? 'Object at Earth\'s center'
+					: 'Object ' + depthKm.toLocaleString(undefined, { maximumFractionDigits: 2 }) + ' km below the surface';
+		}
+
+		document.getElementById('calculateDepth').addEventListener('click', updateDepth);
+		depthInput.addEventListener('input', updateDepth);
+		depthInput.addEventListener('keydown', event => { if (event.key === 'Enter') updateDepth(); });
+		updateSimulation();
+		updateDepth();
+	</script>
+</body>
+</html>
+

@@ -1,0 +1,274 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+	<meta charset="UTF-8">
+	<meta name="viewport" content="width=device-width, initial-scale=1.0">
+	<title>LC Circuit Resonance Simulator</title>
+	<style>
+		:root {
+			color-scheme: dark;
+			--bg: #08111f;
+			--panel: #101d30;
+			--panel2: #14243a;
+			--line: #263b56;
+			--text: #e8f1ff;
+			--muted: #91a6c2;
+			--cyan: #45d9ff;
+			--violet: #ad8cff;
+			--green: #63e6a5;
+			--orange: #ffba68;
+		}
+		* { box-sizing: border-box; }
+		body {
+			margin: 0;
+			min-height: 100vh;
+			background: radial-gradient(ellipse at 50% -20%, #193151 0, var(--bg) 62%);
+			color: var(--text);
+			font: 15px/1.5 system-ui, -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif;
+		}
+		.wrap { width: min(1120px, calc(100% - 32px)); margin: 0 auto; padding: 34px 0 42px; }
+		header { margin-bottom: 24px; }
+		.eyebrow { color: var(--cyan); text-transform: uppercase; letter-spacing: .16em; font-size: 11px; font-weight: 750; }
+		h1 { font-size: clamp(26px, 4vw, 38px); line-height: 1.15; margin: 7px 0 8px; letter-spacing: -.03em; }
+		header p { color: var(--muted); margin: 0; max-width: 670px; }
+		.layout { display: grid; grid-template-columns: minmax(0, 1.55fr) minmax(280px, .85fr); gap: 18px; }
+		.panel { background: linear-gradient(145deg, rgba(20,36,58,.97), rgba(13,25,42,.97)); border: 1px solid var(--line); border-radius: 16px; box-shadow: 0 18px 50px #0003; overflow: hidden; }
+		.panel-head { padding: 17px 20px 12px; display: flex; justify-content: space-between; align-items: center; gap: 12px; }
+		.panel h2 { font-size: 15px; margin: 0; font-weight: 700; }
+		.subtle { color: var(--muted); font-size: 12px; }
+		.circuit-area { padding: 4px 14px 0; }
+		canvas { display: block; width: 100%; }
+		#circuit { height: 330px; }
+		.legend { padding: 5px 20px 17px; display: flex; gap: 18px; flex-wrap: wrap; color: var(--muted); font-size: 12px; }
+		.legend span { display: inline-flex; gap: 7px; align-items: center; }
+		.dot { width: 8px; height: 8px; border-radius: 50%; display: inline-block; }
+		.controls { padding: 18px 20px 20px; }
+		.control { margin-bottom: 16px; }
+		.control-top { display: flex; justify-content: space-between; align-items: baseline; gap: 10px; margin-bottom: 7px; }
+		label { font-size: 13px; font-weight: 600; }
+		output { color: var(--cyan); font-variant-numeric: tabular-nums; font-size: 13px; }
+		input[type="range"] { accent-color: var(--cyan); width: 100%; margin: 0; cursor: pointer; }
+		.actions { display: flex; gap: 9px; margin: 18px 0; }
+		button { border: 1px solid #33506f; background: #192d47; color: var(--text); border-radius: 9px; padding: 9px 16px; font: inherit; font-size: 13px; font-weight: 700; cursor: pointer; transition: .15s ease; }
+		button:hover { border-color: var(--cyan); transform: translateY(-1px); }
+		button.primary { color: #04131c; background: var(--cyan); border-color: var(--cyan); }
+		.readouts { display: grid; grid-template-columns: 1fr 1fr; gap: 9px; }
+		.metric { background: #0a1626; border: 1px solid #20354e; border-radius: 10px; padding: 10px 12px; }
+		.metric small { display: block; color: var(--muted); font-size: 11px; }
+		.metric strong { display: block; margin-top: 2px; font-size: 17px; font-variant-numeric: tabular-nums; }
+		.resonance-note { border-left: 2px solid var(--violet); padding: 8px 10px; margin-top: 14px; color: var(--muted); font-size: 12px; background: #ad8cff0c; }
+		.plot-panel { margin-top: 18px; }
+		#plot { height: 230px; padding: 0 12px 12px; }
+		.formula { color: var(--muted); font-size: 12px; padding: 0 20px 15px; }
+		.formula code { color: #d3c4ff; font-family: ui-monospace, SFMono-Regular, Menlo, monospace; }
+		@media (max-width: 760px) {
+			.wrap { padding-top: 24px; }
+			.layout { grid-template-columns: 1fr; }
+			#circuit { height: 270px; }
+			#plot { height: 210px; }
+		}
+	</style>
+</head>
+<body>
+	<main class="wrap">
+		<header>
+			<div class="eyebrow">Interactive physics lab</div>
+			<h1>LC Circuit Resonance</h1>
+			<p>Explore how a series RLC circuit responds to an AC source. Adjust the components and drive frequency to see current, charge, and resonance change in real time.</p>
+		</header>
+
+		<div class="layout">
+			<section class="panel" aria-labelledby="circuit-title">
+				<div class="panel-head"><h2 id="circuit-title">Live circuit animation</h2><span class="subtle" id="status">Running</span></div>
+				<div class="circuit-area"><canvas id="circuit" aria-label="Animated series RLC circuit"></canvas></div>
+				<div class="legend">
+					<span><i class="dot" style="background:var(--cyan)"></i>Current direction / magnitude</span>
+					<span><i class="dot" style="background:var(--violet)"></i>Capacitor charge</span>
+					<span><i class="dot" style="background:var(--orange)"></i>AC source</span>
+				</div>
+			</section>
+
+			<section class="panel" aria-labelledby="controls-title">
+				<div class="panel-head"><h2 id="controls-title">Circuit parameters</h2><span class="subtle">Series RLC</span></div>
+				<div class="controls">
+					<div class="control"><div class="control-top"><label for="inductance">Inductance, L</label><output id="lValue"></output></div><input id="inductance" type="range" min="1" max="100" value="20" aria-label="Inductance in millihenries"></div>
+					<div class="control"><div class="control-top"><label for="capacitance">Capacitance, C</label><output id="cValue"></output></div><input id="capacitance" type="range" min="1" max="100" value="50" aria-label="Capacitance in microfarads"></div>
+					<div class="control"><div class="control-top"><label for="resistance">Resistance, R</label><output id="rValue"></output></div><input id="resistance" type="range" min="1" max="100" value="12" aria-label="Resistance in ohms"></div>
+					<div class="control"><div class="control-top"><label for="frequency">Source frequency</label><output id="fValue"></output></div><input id="frequency" type="range" min="10" max="1000" value="159" aria-label="Source frequency in hertz"></div>
+					<div class="control"><div class="control-top"><label for="voltage">Source voltage (peak)</label><output id="vValue"></output></div><input id="voltage" type="range" min="1" max="20" value="10" aria-label="Source peak voltage in volts"></div>
+					<div class="actions"><button class="primary" id="toggle">Pause</button><button id="reset">Reset</button></div>
+					<div class="readouts" aria-live="polite">
+						<div class="metric"><small>Resonant frequency</small><strong id="f0Readout">—</strong></div>
+						<div class="metric"><small>Current amplitude</small><strong id="iReadout">—</strong></div>
+						<div class="metric"><small>Impedance</small><strong id="zReadout">—</strong></div>
+						<div class="metric"><small>Frequency ratio, f / f₀</small><strong id="ratioReadout">—</strong></div>
+					</div>
+					<div class="resonance-note" id="note">At resonance, inductive and capacitive reactances cancel and the circuit current reaches its maximum.</div>
+				</div>
+			</section>
+		</div>
+
+		<section class="panel plot-panel" aria-labelledby="plot-title">
+			<div class="panel-head"><h2 id="plot-title">Frequency response</h2><span class="subtle">Current amplitude vs. source frequency</span></div>
+			<canvas id="plot" aria-label="Graph of current amplitude against frequency"></canvas>
+			<div class="formula">Series circuit: <code>f₀ = 1 / (2π√LC)</code> &nbsp;·&nbsp; <code>I = V / √(R² + (2πfL − 1/(2πfC))²)</code></div>
+		</section>
+	</main>
+	<script>
+		(() => {
+			const $ = id => document.getElementById(id);
+			const controls = {
+				L: $('inductance'), C: $('capacitance'), R: $('resistance'), f: $('frequency'), V: $('voltage')
+			};
+			const canvases = { circuit: $('circuit'), plot: $('plot') };
+			let running = true, elapsed = 0, lastTime = 0, params;
+			const css = name => getComputedStyle(document.documentElement).getPropertyValue(name).trim();
+			const format = (n, digits = 2) => Number(n).toLocaleString(undefined, { maximumFractionDigits: digits });
+
+			function calculate() {
+				const L = Number(controls.L.value) / 1000;
+				const C = Number(controls.C.value) / 1e6;
+				const R = Number(controls.R.value);
+				const f = Number(controls.f.value);
+				const V = Number(controls.V.value);
+				const f0 = 1 / (2 * Math.PI * Math.sqrt(L * C));
+				const xl = 2 * Math.PI * f * L;
+				const xc = 1 / (2 * Math.PI * f * C);
+				const Z = Math.hypot(R, xl - xc);
+				const I = V / Z;
+				params = { L, C, R, f, V, f0, Z, I, phase: Math.atan2(xl - xc, R) };
+				$('lValue').textContent = `${format(L * 1000, 0)} mH`;
+				$('cValue').textContent = `${format(C * 1e6, 0)} μF`;
+				$('rValue').textContent = `${format(R, 0)} Ω`;
+				$('fValue').textContent = `${format(f, 0)} Hz`;
+				$('vValue').textContent = `${format(V, 0)} V`;
+				$('f0Readout').textContent = `${format(f0, 1)} Hz`;
+				$('iReadout').textContent = `${format(I, 3)} A`;
+				$('zReadout').textContent = `${format(Z, 2)} Ω`;
+				$('ratioReadout').textContent = format(f / f0, 3);
+				const near = Math.abs(f - f0) / f0 < 0.08;
+				$('note').textContent = near
+					? 'Near resonance: inductive and capacitive reactances nearly cancel, so the current is close to its maximum.'
+					: 'At resonance, inductive and capacitive reactances cancel and the circuit current reaches its maximum.';
+				drawPlot();
+			}
+
+			function fitCanvas(canvas) {
+				const rect = canvas.getBoundingClientRect();
+				const dpr = Math.max(1, window.devicePixelRatio || 1);
+				const w = Math.max(1, rect.width), h = Math.max(1, rect.height);
+				if (canvas.width !== Math.round(w * dpr) || canvas.height !== Math.round(h * dpr)) {
+					canvas.width = Math.round(w * dpr); canvas.height = Math.round(h * dpr);
+				}
+				const ctx = canvas.getContext('2d');
+				ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
+				return { ctx, w, h };
+			}
+
+			function drawCircuit(time) {
+				const { ctx, w, h } = fitCanvas(canvases.circuit);
+				ctx.clearRect(0, 0, w, h);
+				const cx = w / 2, top = 43, bottom = h - 40;
+				const left = Math.max(38, w * .12), right = w - left;
+				const midY = (top + bottom) / 2, wire = '#86a0bd';
+				const voltagePhase = 2 * Math.PI * params.f * time;
+				const currentPhase = voltagePhase - params.phase;
+				const charge = Math.cos(currentPhase - Math.PI / 2);
+				const amp = Math.min(1, params.I / (params.V / params.R));
+
+				ctx.lineWidth = 2.4; ctx.strokeStyle = wire; ctx.lineCap = 'round'; ctx.lineJoin = 'round';
+				// Wires and component leads
+				ctx.beginPath(); ctx.moveTo(left, top); ctx.lineTo(right, top); ctx.lineTo(right, midY - 38); ctx.moveTo(right, midY + 38); ctx.lineTo(right, bottom); ctx.lineTo(left, bottom); ctx.lineTo(left, midY + 36); ctx.moveTo(left, midY - 36); ctx.lineTo(left, top); ctx.stroke();
+				// Resistor
+				const rw = Math.min(118, w * .25), rh = 22;
+				ctx.beginPath(); ctx.rect(cx - rw / 2, top - rh / 2, rw, rh); ctx.fillStyle = '#14243a'; ctx.fill(); ctx.strokeStyle = wire; ctx.stroke();
+				ctx.fillStyle = css('--text'); ctx.font = '12px system-ui'; ctx.textAlign = 'center'; ctx.fillText(`R = ${params.R} Ω`, cx, top - 15);
+				// Inductor coil
+				const coilW = Math.min(112, w * .24), coilY = midY, turns = 5, turnW = coilW / turns;
+				ctx.beginPath();
+				for (let i = 0; i < turns; i++) ctx.arc(right, coilY - coilW / 2 + turnW * (i + .5), turnW / 2, -Math.PI / 2, Math.PI / 2, false);
+				ctx.strokeStyle = css('--violet'); ctx.lineWidth = 2.5; ctx.stroke();
+				ctx.fillStyle = css('--text'); ctx.textAlign = 'left'; ctx.fillText(`L = ${format(params.L * 1000, 0)} mH`, right + 12, midY + 4);
+				// Capacitor plates; color indicates signed charge
+				const plate = 33, gap = 12;
+				ctx.strokeStyle = css('--violet'); ctx.lineWidth = 4;
+				ctx.beginPath(); ctx.moveTo(left - plate / 2, midY - gap); ctx.lineTo(left + plate / 2, midY - gap); ctx.moveTo(left - plate / 2, midY + gap); ctx.lineTo(left + plate / 2, midY + gap); ctx.stroke();
+				ctx.fillStyle = css('--text'); ctx.textAlign = 'right'; ctx.fillText(`C = ${format(params.C * 1e6, 0)} μF`, left - 12, midY + 4);
+				// AC source symbol
+				ctx.beginPath(); ctx.arc(right, midY, 37, 0, Math.PI * 2); ctx.fillStyle = '#14243a'; ctx.fill(); ctx.strokeStyle = css('--orange'); ctx.lineWidth = 2.5; ctx.stroke();
+				ctx.beginPath(); ctx.moveTo(right - 19, midY); ctx.bezierCurveTo(right - 10, midY - 17, right - 4, midY - 17, right, midY); ctx.bezierCurveTo(right + 7, midY + 17, right + 12, midY + 17, right + 19, midY); ctx.stroke();
+				ctx.fillStyle = css('--text'); ctx.textAlign = 'left'; ctx.fillText(`AC ${params.V} V`, right + 48, midY + 4);
+				// Moving current markers on the top wire
+				const count = 9, travel = Math.max(1, right - left - 24);
+				for (let i = 0; i < count; i++) {
+					const progress = ((time * (0.32 + params.f / 1800) + i / count) % 1);
+					const x = left + 12 + progress * travel;
+					const intensity = .25 + .75 * amp * Math.abs(Math.sin(currentPhase));
+					ctx.beginPath(); ctx.arc(x, top, 3 + intensity * 2, 0, Math.PI * 2);
+					ctx.fillStyle = `rgba(69,217,255,${.22 + intensity * .72})`; ctx.fill();
+				}
+				// Capacitor polarity and current indication
+				ctx.fillStyle = css('--violet'); ctx.textAlign = 'center'; ctx.font = '16px system-ui';
+				ctx.fillText(charge >= 0 ? '+' : '−', left, midY - 29);
+				ctx.fillText(charge >= 0 ? '−' : '+', left, midY + 39);
+				ctx.fillStyle = css('--muted'); ctx.font = '12px system-ui'; ctx.textAlign = 'center';
+				ctx.fillText(`i(t) = ${format(params.I, 2)} sin(ωt − φ) A`, cx, bottom + 24);
+			}
+
+			function drawPlot() {
+				const { ctx, w, h } = fitCanvas(canvases.plot);
+				ctx.clearRect(0, 0, w, h);
+				const pad = { l: 54, r: 20, t: 17, b: 38 };
+				const pw = w - pad.l - pad.r, ph = h - pad.t - pad.b;
+				const fMax = Math.max(100, Math.min(2000, params.f0 * 2.2));
+				const currentAt = f => params.V / Math.hypot(params.R, 2 * Math.PI * f * params.L - 1 / (2 * Math.PI * Math.max(f, 1e-4) * params.C));
+				const maxI = Math.max(currentAt(params.f0), currentAt(params.f), .001) * 1.15;
+				ctx.font = '11px system-ui'; ctx.lineWidth = 1;
+				ctx.strokeStyle = '#263b56'; ctx.fillStyle = '#91a6c2';
+				for (let i = 0; i <= 4; i++) {
+					const y = pad.t + ph * i / 4;
+					ctx.beginPath(); ctx.moveTo(pad.l, y); ctx.lineTo(w - pad.r, y); ctx.stroke();
+					ctx.textAlign = 'right'; ctx.textBaseline = 'middle'; ctx.fillText(format(maxI * (1 - i / 4), 2), pad.l - 8, y);
+					const x = pad.l + pw * i / 4;
+					ctx.beginPath(); ctx.moveTo(x, pad.t); ctx.lineTo(x, pad.t + ph); ctx.stroke();
+					ctx.textAlign = 'center'; ctx.textBaseline = 'top'; ctx.fillText(`${Math.round(fMax * i / 4)}`, x, pad.t + ph + 7);
+				}
+				ctx.save(); ctx.translate(13, pad.t + ph / 2); ctx.rotate(-Math.PI / 2); ctx.textAlign = 'center'; ctx.textBaseline = 'middle'; ctx.fillText('Current (A)', 0, 0); ctx.restore();
+				ctx.textAlign = 'center'; ctx.textBaseline = 'bottom'; ctx.fillText('Frequency (Hz)', pad.l + pw / 2, h - 2);
+				const xFor = f => pad.l + Math.max(0, Math.min(1, f / fMax)) * pw;
+				const yFor = i => pad.t + ph * (1 - i / maxI);
+				ctx.beginPath();
+				for (let n = 0; n <= 300; n++) {
+					const f = Math.max(.1, fMax * n / 300), x = xFor(f), y = yFor(currentAt(f));
+					if (!n) ctx.moveTo(x, y); else ctx.lineTo(x, y);
+				}
+				ctx.strokeStyle = css('--cyan'); ctx.lineWidth = 2.5; ctx.shadowColor = '#45d9ff88'; ctx.shadowBlur = 9; ctx.stroke(); ctx.shadowBlur = 0;
+				// Resonant frequency marker
+				const rx = xFor(params.f0);
+				ctx.setLineDash([4, 5]); ctx.strokeStyle = css('--violet'); ctx.lineWidth = 1.4; ctx.beginPath(); ctx.moveTo(rx, pad.t); ctx.lineTo(rx, pad.t + ph); ctx.stroke(); ctx.setLineDash([]);
+				ctx.fillStyle = css('--violet'); ctx.textAlign = rx > w - 95 ? 'right' : 'left'; ctx.textBaseline = 'top'; ctx.fillText(`f₀ ${format(params.f0, 1)} Hz`, rx > w - 95 ? rx - 5 : rx + 5, pad.t + 3);
+				// Current operating point
+				const px = xFor(params.f), py = yFor(params.I);
+				ctx.beginPath(); ctx.arc(px, py, 5, 0, Math.PI * 2); ctx.fillStyle = css('--orange'); ctx.fill(); ctx.strokeStyle = '#fff'; ctx.lineWidth = 1.5; ctx.stroke();
+			}
+
+			Object.values(controls).forEach(input => input.addEventListener('input', calculate));
+			$('toggle').addEventListener('click', () => {
+				running = !running; $('toggle').textContent = running ? 'Pause' : 'Resume'; $('status').textContent = running ? 'Running' : 'Paused';
+			});
+			$('reset').addEventListener('click', () => {
+				Object.entries({ L: 20, C: 50, R: 12, f: 159, V: 10 }).forEach(([key, value]) => controls[key].value = value);
+				elapsed = 0; calculate();
+			});
+			window.addEventListener('resize', () => { drawPlot(); drawCircuit(elapsed); });
+			function animate(now) {
+				if (lastTime && running) elapsed += Math.min((now - lastTime) / 1000, .05);
+				lastTime = now;
+				drawCircuit(elapsed);
+				requestAnimationFrame(animate);
+			}
+			calculate(); requestAnimationFrame(animate);
+		})();
+	</script>
+</body>
+</html>

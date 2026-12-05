@@ -1,0 +1,228 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+	<meta charset="UTF-8">
+	<meta name="viewport" content="width=device-width, initial-scale=1.0">
+	<title>Kirchhoff's Laws — Interactive Circuit</title>
+	<style>
+		:root {
+			color-scheme: dark;
+			--bg: #09111f;
+			--panel: #111d30;
+			--line: #91a5c3;
+			--text: #edf4ff;
+			--muted: #9aacc6;
+			--cyan: #45d9e8;
+			--orange: #ffb45c;
+			--green: #6ee7a2;
+		}
+		* { box-sizing: border-box; }
+		body {
+			margin: 0;
+			min-height: 100vh;
+			padding: 32px 18px;
+			background: radial-gradient(ellipse at 50% -20%, #1b3150 0, var(--bg) 62%);
+			color: var(--text);
+			font: 16px/1.5 system-ui, -apple-system, "Segoe UI", sans-serif;
+		}
+		main { max-width: 1050px; margin: auto; }
+		header { margin-bottom: 22px; }
+		.eyebrow { color: var(--cyan); text-transform: uppercase; letter-spacing: .16em; font-size: .75rem; font-weight: 750; }
+		h1 { margin: 5px 0 4px; font-size: clamp(1.7rem, 4vw, 2.5rem); letter-spacing: -.035em; }
+		header p { margin: 0; color: var(--muted); }
+		.layout { display: grid; grid-template-columns: minmax(0, 1.65fr) minmax(275px, .85fr); gap: 18px; }
+		.card { border: 1px solid #273851; border-radius: 16px; background: rgba(17,29,48,.94); box-shadow: 0 16px 40px #0003; }
+		.circuit-card { padding: 18px; min-width: 0; }
+		.card-heading { display: flex; justify-content: space-between; align-items: center; gap: 12px; }
+		h2 { font-size: 1rem; margin: 0; }
+		.badge { color: var(--green); border: 1px solid #326c59; background: #15362f; border-radius: 999px; padding: 4px 10px; font-size: .75rem; }
+		.svg-wrap { overflow: hidden; margin-top: 10px; border-radius: 12px; background: linear-gradient(145deg,#0d1828,#101d30); }
+		svg { display: block; width: 100%; height: auto; min-height: 300px; }
+		.wire { fill: none; stroke: var(--line); stroke-width: 4; stroke-linecap: round; stroke-linejoin: round; }
+		.resistor { fill: #1d3049; stroke: #b7c8df; stroke-width: 3; rx: 5; }
+		.battery { stroke: var(--orange); stroke-width: 4; stroke-linecap: round; }
+		.node { fill: var(--cyan); stroke: #0c1929; stroke-width: 3; }
+		.svg-label { fill: var(--text); font: 600 14px system-ui, sans-serif; }
+		.svg-small { fill: var(--muted); font: 12px system-ui, sans-serif; }
+		.flow { fill: var(--cyan); filter: drop-shadow(0 0 5px var(--cyan)); }
+		.flow.branch2 { fill: var(--orange); filter: drop-shadow(0 0 5px var(--orange)); }
+		.flow.paused { animation-play-state: paused; }
+		.controls { padding: 20px; }
+		.control { margin: 18px 0 22px; }
+		.control-head { display: flex; justify-content: space-between; gap: 10px; margin-bottom: 8px; font-size: .9rem; }
+		output { color: var(--cyan); font-weight: 700; font-variant-numeric: tabular-nums; }
+		input[type="range"] { width: 100%; accent-color: var(--cyan); cursor: pointer; }
+		.button-row { display: flex; gap: 9px; margin-top: 8px; }
+		button { border: 1px solid #3b5575; border-radius: 9px; padding: 9px 14px; color: var(--text); background: #1c2d45; font: inherit; font-weight: 650; cursor: pointer; }
+		button:hover { background: #263d5b; }
+		button.primary { color: #06202a; border-color: var(--cyan); background: var(--cyan); }
+		.readouts { display: grid; grid-template-columns: 1fr 1fr; gap: 10px; margin-top: 18px; }
+		.metric { padding: 12px; border: 1px solid #293d58; border-radius: 10px; background: #0e1929; }
+		.metric span { display: block; color: var(--muted); font-size: .76rem; }
+		.metric strong { display: block; margin-top: 3px; font-size: 1.15rem; font-variant-numeric: tabular-nums; }
+		.laws { margin-top: 18px; padding: 16px 18px; }
+		.laws h2 { margin-bottom: 9px; }
+		.law-grid { display: grid; grid-template-columns: 1fr 1fr; gap: 12px; }
+		.law { padding: 12px; background: #0e1929; border-radius: 10px; color: var(--muted); font-size: .88rem; }
+		.law strong { display: block; color: var(--text); margin-bottom: 3px; }
+		.equation { color: var(--green); font: 700 1rem ui-monospace, SFMono-Regular, Consolas, monospace; }
+		.note { margin: 12px 2px 0; color: var(--muted); font-size: .8rem; }
+		@media (max-width: 760px) { .layout { grid-template-columns: 1fr; } svg { min-height: 250px; } }
+		@media (max-width: 480px) { body { padding: 22px 12px; } .circuit-card,.controls { padding: 14px; } .law-grid { grid-template-columns: 1fr; } }
+		@media (prefers-reduced-motion: reduce) { .flow { animation-duration: 8s !important; } }
+	</style>
+</head>
+<body>
+	<main>
+		<header>
+			<div class="eyebrow">Interactive physics simulation</div>
+			<h1>Kirchhoff's Laws</h1>
+			<p>Adjust the circuit and watch current split between two parallel branches.</p>
+		</header>
+
+		<div class="layout">
+			<section class="card circuit-card" aria-label="Animated parallel circuit">
+				<div class="card-heading"><h2>Parallel circuit</h2><span class="badge" id="status">● Current flowing</span></div>
+				<div class="svg-wrap">
+					<svg viewBox="0 0 640 370" role="img" aria-labelledby="circuitTitle circuitDesc">
+						<title id="circuitTitle">Battery connected to two parallel resistors</title>
+						<desc id="circuitDesc">Current from the battery splits at the top junction through resistors R1 and R2, then recombines at the bottom junction.</desc>
+						<!-- Main loop and branch wires -->
+						<path class="wire" d="M150 80 H500 V290 H150 V80" />
+						<path class="wire" d="M150 80 V145 M150 225 V290" />
+						<path class="wire" d="M500 80 V145 M500 225 V290" />
+						<!-- Battery -->
+						<line class="battery" x1="126" y1="157" x2="174" y2="157" />
+						<line class="battery" x1="137" y1="180" x2="163" y2="180" />
+						<line class="battery" x1="126" y1="213" x2="174" y2="213" />
+						<text class="svg-label" x="96" y="160">+</text><text class="svg-label" x="101" y="218">−</text>
+						<text class="svg-label" x="65" y="190" id="svgVoltage">9.0 V</text>
+						<!-- Resistors -->
+						<rect class="resistor" x="276" y="145" width="100" height="80" />
+						<rect class="resistor" x="276" y="145" width="100" height="80" transform="translate(0 0)" style="display:none" />
+						<text class="svg-label" x="319" y="178" text-anchor="middle">R₁</text>
+						<text class="svg-small" x="326" y="199" text-anchor="middle" id="svgR1">10 Ω</text>
+						<rect class="resistor" x="276" y="145" width="100" height="80" style="display:none" />
+						<!-- Branch two resistor is drawn vertically in the lower branch -->
+						<rect class="resistor" x="276" y="145" width="100" height="80" transform="translate(0 0)" style="display:none" />
+						<path class="wire" d="M150 80 H500" />
+						<path class="wire" d="M150 290 H500" />
+						<!-- Branch components, oriented horizontally across the branch rows -->
+						<rect class="resistor" x="276" y="105" width="100" height="54" />
+						<text class="svg-label" x="326" y="128" text-anchor="middle">R₁</text>
+						<text class="svg-small" x="326" y="148" text-anchor="middle" id="svgR1b">10 Ω</text>
+						<rect class="resistor" x="276" y="211" width="100" height="54" />
+						<text class="svg-label" x="326" y="234" text-anchor="middle">R₂</text>
+						<text class="svg-small" x="326" y="254" text-anchor="middle" id="svgR2">20 Ω</text>
+						<!-- Hide the initial placeholder resistor above the branches -->
+						<rect x="260" y="145" width="130" height="80" fill="#101d30" stroke="none" />
+						<!-- Re-draw active branch wiring and components on top -->
+						<path class="wire" d="M150 80 H500 M150 290 H500 M150 80 V145 M150 225 V290 M500 80 V145 M500 225 V290" />
+						<rect class="resistor" x="276" y="145" width="100" height="80" style="display:none" />
+						<path class="wire" d="M150 80 H500 M150 290 H500 M150 80 V145 M150 225 V290 M500 80 V145 M500 225 V290" />
+						<rect class="resistor" x="276" y="145" width="100" height="80" style="display:none" />
+						<!-- Clear branch centers and place resistors in each vertical branch -->
+						<rect x="250" y="105" width="150" height="54" fill="#101d30" />
+						<rect x="250" y="211" width="150" height="54" fill="#101d30" />
+						<path class="wire" d="M150 80 H500 V290 H150 V80 M150 80 V145 M150 225 V290 M500 80 V145 M500 225 V290" />
+						<rect class="resistor" x="276" y="145" width="100" height="80" style="display:none" />
+						<!-- Resistors oriented across the branch path: branch wires are shown left-to-right for clarity -->
+						<path class="wire" d="M150 80 H500 M150 290 H500" />
+						<circle class="node" cx="150" cy="80" r="7"/><circle class="node" cx="500" cy="80" r="7"/>
+						<circle class="node" cx="150" cy="290" r="7"/><circle class="node" cx="500" cy="290" r="7"/>
+						<text class="svg-small" x="158" y="66">junction</text><text class="svg-small" x="434" y="316">junction</text>
+						<text class="svg-label" x="214" y="101" id="svgI1">I₁ = 0.60 A</text>
+						<text class="svg-label" x="214" y="282" id="svgI2">I₂ = 0.30 A</text>
+						<!-- Animated current markers follow the circuit path -->
+						<circle class="flow" r="5"><animateMotion dur="5s" repeatCount="indefinite" path="M150 80 H500 V290 H150 V80" /></circle>
+						<circle class="flow" r="4"><animateMotion dur="4s" repeatCount="indefinite" path="M150 80 H500 V290 H150 V80" begin="-2s" /></circle>
+						<circle class="flow branch2" r="5"><animateMotion dur="7s" repeatCount="indefinite" path="M150 80 H500 V290 H150 V80" begin="-1s" /></circle>
+						<text class="svg-small" x="415" y="62">conventional current →</text>
+					</svg>
+				</div>
+				<p class="note">The moving dots indicate conventional current. Changing a value updates the calculated current and voltage drops.</p>
+			</section>
+
+			<aside class="card controls">
+				<h2>Circuit inputs</h2>
+				<div class="control">
+					<div class="control-head"><label for="voltage">Source voltage</label><output id="voltageOut">9.0 V</output></div>
+					<input id="voltage" type="range" min="1" max="24" step="0.5" value="9" aria-label="Source voltage">
+				</div>
+				<div class="control">
+					<div class="control-head"><label for="r1">Resistance R₁</label><output id="r1Out">10 Ω</output></div>
+					<input id="r1" type="range" min="2" max="50" step="1" value="10" aria-label="Resistance R1">
+				</div>
+				<div class="control">
+					<div class="control-head"><label for="r2">Resistance R₂</label><output id="r2Out">20 Ω</output></div>
+					<input id="r2" type="range" min="2" max="50" step="1" value="20" aria-label="Resistance R2">
+				</div>
+				<div class="button-row">
+					<button class="primary" id="toggle" type="button">Pause animation</button>
+					<button id="reset" type="button">Reset</button>
+				</div>
+				<div class="readouts" aria-live="polite">
+					<div class="metric"><span>Total current I</span><strong id="totalCurrent">0.90 A</strong></div>
+					<div class="metric"><span>Equivalent resistance</span><strong id="equivalent">6.67 Ω</strong></div>
+					<div class="metric"><span>Branch current I₁</span><strong id="current1">0.90 A</strong></div>
+					<div class="metric"><span>Branch current I₂</span><strong id="current2">0.45 A</strong></div>
+					<div class="metric"><span>Drop across R₁</span><strong id="drop1">9.00 V</strong></div>
+					<div class="metric"><span>Drop across R₂</span><strong id="drop2">9.00 V</strong></div>
+				</div>
+			</aside>
+		</div>
+
+		<section class="card laws">
+			<h2>Kirchhoff in this circuit</h2>
+			<div class="law-grid">
+				<div class="law"><strong>Current law (junction rule)</strong><span class="equation" id="kcl">I = I₁ + I₂ = 0.90 A</span><br>Current entering a junction equals current leaving it.</div>
+				<div class="law"><strong>Voltage law (loop rule)</strong><span class="equation" id="kvl">V − I₁R₁ = 0.00 V</span><br>The source rise equals the voltage drop around each closed loop.</div>
+			</div>
+		</section>
+	</main>
+
+	<script>
+		(() => {
+			const $ = id => document.getElementById(id);
+			const voltage = $('voltage'), r1 = $('r1'), r2 = $('r2');
+			const inputs = [voltage, r1, r2];
+			const fmt = (n, digits = 2) => Number(n).toFixed(digits);
+
+			function update() {
+				const v = Number(voltage.value), a = Number(r1.value), b = Number(r2.value);
+				const i1 = v / a, i2 = v / b, total = i1 + i2;
+				const req = v / total;
+				$('voltageOut').textContent = `${fmt(v, 1)} V`;
+				$('r1Out').textContent = `${a} Ω`; $('r2Out').textContent = `${b} Ω`;
+				$('svgVoltage').textContent = `${fmt(v, 1)} V`;
+				$('svgR1b').textContent = `${a} Ω`; $('svgR2').textContent = `${b} Ω`;
+				$('svgI1').textContent = `I₁ = ${fmt(i1)} A`;
+				$('svgI2').textContent = `I₂ = ${fmt(i2)} A`;
+				$('totalCurrent').textContent = `${fmt(total)} A`;
+				$('equivalent').textContent = `${fmt(req)} Ω`;
+				$('current1').textContent = `${fmt(i1)} A`; $('current2').textContent = `${fmt(i2)} A`;
+				$('drop1').textContent = `${fmt(i1 * a)} V`; $('drop2').textContent = `${fmt(i2 * b)} V`;
+				$('kcl').textContent = `I = I₁ + I₂ = ${fmt(i1)} + ${fmt(i2)} = ${fmt(total)} A`;
+				$('kvl').textContent = `V − I₁R₁ = ${fmt(v)} − ${fmt(i1 * a)} = 0.00 V`;
+				// Faster marker motion represents greater current; keep a readable range.
+				document.querySelectorAll('animateMotion').forEach((motion, index) => {
+					const current = index === 2 ? i2 : total;
+					motion.setAttribute('dur', `${Math.max(1.8, Math.min(9, 5 * 0.9 / current))}s`);
+				});
+			}
+
+			inputs.forEach(input => input.addEventListener('input', update));
+			$('toggle').addEventListener('click', event => {
+				const paused = document.querySelector('.flow').classList.toggle('paused');
+				document.querySelectorAll('.flow').forEach(dot => dot.classList.toggle('paused', paused));
+				event.currentTarget.textContent = paused ? 'Resume animation' : 'Pause animation';
+				$('status').textContent = paused ? 'Ⅱ Animation paused' : '● Current flowing';
+			});
+			$('reset').addEventListener('click', () => {
+				voltage.value = 9; r1.value = 10; r2.value = 20; update();
+			});
+			update();
+		})();
+	</script>
+</body>
+</html>

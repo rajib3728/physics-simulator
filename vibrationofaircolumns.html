@@ -1,0 +1,273 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+	<meta charset="UTF-8">
+	<meta name="viewport" content="width=device-width, initial-scale=1.0">
+	<title>Vibration of Air Columns</title>
+	<style>
+		:root {
+			color-scheme: dark;
+			--bg: #0b1220;
+			--panel: #121d30;
+			--line: #2a3a53;
+			--text: #e8f0fb;
+			--muted: #9fb0c7;
+			--cyan: #45d6e8;
+			--orange: #ffb45c;
+		}
+		* { box-sizing: border-box; }
+		body {
+			margin: 0;
+			min-height: 100vh;
+			padding: 28px 18px;
+			background: radial-gradient(ellipse at top, #172943 0, var(--bg) 62%);
+			color: var(--text);
+			font: 16px/1.5 system-ui, -apple-system, Segoe UI, sans-serif;
+		}
+		main { width: min(100%, 1000px); margin: 0 auto; }
+		h1 { margin: 0 0 5px; font-size: clamp(1.7rem, 4vw, 2.45rem); letter-spacing: -.03em; }
+		.intro { margin: 0 0 22px; color: var(--muted); }
+		.card { padding: clamp(16px, 3vw, 26px); border: 1px solid var(--line); border-radius: 18px; background: #101a2acc; box-shadow: 0 18px 55px #0004; }
+		.controls { display: grid; grid-template-columns: repeat(4, minmax(130px, 1fr)); gap: 14px; align-items: end; }
+		label { display: block; margin-bottom: 6px; color: var(--muted); font-size: .88rem; }
+		select, button {
+			min-height: 42px; width: 100%; padding: 9px 12px; border: 1px solid #3b506c;
+			border-radius: 9px; background: #17263b; color: var(--text); font: inherit;
+		}
+		select:focus, button:focus-visible, input:focus-visible { outline: 2px solid var(--cyan); outline-offset: 2px; }
+		button { cursor: pointer; border-color: #228b9b; background: #116576; font-weight: 650; }
+		button:hover { background: #168094; }
+		.range-wrap { display: flex; align-items: center; gap: 9px; min-height: 42px; }
+		input[type="range"] { width: 100%; accent-color: var(--cyan); }
+		.range-value { min-width: 46px; color: var(--text); text-align: right; font-variant-numeric: tabular-nums; }
+		.readouts { display: flex; flex-wrap: wrap; gap: 10px 24px; margin: 18px 0 12px; color: var(--muted); }
+		.readouts strong { color: var(--text); font-variant-numeric: tabular-nums; }
+		.canvas-wrap { position: relative; overflow: hidden; border: 1px solid var(--line); border-radius: 13px; background: #0b1422; }
+		canvas { display: block; width: 100%; height: 330px; }
+		.legend { display: flex; flex-wrap: wrap; gap: 16px; margin-top: 12px; color: var(--muted); font-size: .88rem; }
+		.key { display: inline-flex; align-items: center; gap: 7px; }
+		.dot { width: 10px; height: 10px; border-radius: 50%; background: var(--cyan); }
+		.dash { width: 18px; border-top: 2px dashed var(--orange); }
+		.note { margin: 15px 0 0; color: var(--muted); font-size: .9rem; }
+		@media (max-width: 680px) {
+			.controls { grid-template-columns: repeat(2, minmax(120px, 1fr)); }
+			canvas { height: 300px; }
+		}
+		@media (max-width: 390px) { .controls { grid-template-columns: 1fr; } }
+	</style>
+</head>
+<body>
+	<main>
+		<h1>Vibration of Air Columns</h1>
+		<p class="intro">Explore standing waves in pipes with different end conditions.</p>
+
+		<section class="card" aria-label="Air column simulation">
+			<div class="controls">
+				<div>
+					<label for="pipeType">Pipe type</label>
+					<select id="pipeType">
+						<option value="closed">Closed at one end</option>
+						<option value="open">Open at both ends</option>
+					</select>
+				</div>
+				<div>
+					<label for="mode">Resonant mode</label>
+					<select id="mode"></select>
+				</div>
+				<div>
+					<label for="length">Pipe length</label>
+					<div class="range-wrap"><input id="length" type="range" min="0.30" max="1.50" step="0.01" value="0.80"><span class="range-value" id="lengthValue">0.80 m</span></div>
+				</div>
+				<div>
+					<label for="amplitude">Animation amplitude</label>
+					<div class="range-wrap"><input id="amplitude" type="range" min="0.05" max="0.35" step="0.01" value="0.18"><span class="range-value" id="amplitudeValue">0.18</span></div>
+				</div>
+				<div><button id="playButton" type="button">❚❚ Pause</button></div>
+			</div>
+
+			<div class="readouts" aria-live="polite">
+				<span>Harmonic: <strong id="harmonicValue">1st</strong></span>
+				<span>Frequency: <strong id="frequencyValue">—</strong></span>
+				<span>Sound speed: <strong>343 m/s</strong></span>
+			</div>
+
+			<div class="canvas-wrap">
+				<canvas id="scene" aria-label="Animated pipe showing air particle motion and standing wave"></canvas>
+			</div>
+			<div class="legend">
+				<span class="key"><i class="dot"></i> Air particles (motion exaggerated)</span>
+				<span class="key"><i class="dash"></i> Displacement envelope</span>
+			</div>
+			<p class="note" id="explanation">A closed end is a displacement node; the open end is a displacement antinode. Only odd harmonics occur.</p>
+		</section>
+	</main>
+
+	<script>
+		(() => {
+			const canvas = document.getElementById('scene');
+			const ctx = canvas.getContext('2d');
+			const pipeType = document.getElementById('pipeType');
+			const modeSelect = document.getElementById('mode');
+			const lengthInput = document.getElementById('length');
+			const amplitudeInput = document.getElementById('amplitude');
+			const playButton = document.getElementById('playButton');
+			const speedOfSound = 343;
+			let running = true;
+			let elapsed = 0;
+			let previousTime = 0;
+			let width = 0;
+			let height = 0;
+			let pixelRatio = 1;
+
+			function updateModes() {
+				const type = pipeType.value;
+				const modes = type === 'closed'
+					? [{ n: 1, label: '1st (fundamental)' }, { n: 3, label: '3rd' }, { n: 5, label: '5th' }, { n: 7, label: '7th' }]
+					: [{ n: 1, label: '1st (fundamental)' }, { n: 2, label: '2nd' }, { n: 3, label: '3rd' }, { n: 4, label: '4th' }];
+				modeSelect.replaceChildren(...modes.map(mode => {
+					const option = document.createElement('option');
+					option.value = mode.n;
+					option.textContent = mode.label;
+					return option;
+				}));
+				document.getElementById('explanation').textContent = type === 'closed'
+					? 'A closed end is a displacement node; the open end is a displacement antinode. Only odd harmonics occur.'
+					: 'Both open ends are displacement antinodes. The pipe supports all integer harmonics.';
+				updateReadouts();
+			}
+
+			function updateReadouts() {
+				const n = Number(modeSelect.value || 1);
+				const length = Number(lengthInput.value);
+				const frequency = pipeType.value === 'closed'
+					? n * speedOfSound / (4 * length)
+					: n * speedOfSound / (2 * length);
+				const suffix = n === 1 ? 'st' : n === 2 ? 'nd' : n === 3 ? 'rd' : 'th';
+				document.getElementById('harmonicValue').textContent = `${n}${suffix}`;
+				document.getElementById('frequencyValue').textContent = `${frequency.toFixed(1)} Hz`;
+				document.getElementById('lengthValue').textContent = `${length.toFixed(2)} m`;
+				document.getElementById('amplitudeValue').textContent = Number(amplitudeInput.value).toFixed(2);
+			}
+
+			function resize() {
+				const rect = canvas.getBoundingClientRect();
+				pixelRatio = Math.min(window.devicePixelRatio || 1, 2);
+				width = rect.width;
+				height = rect.height;
+				canvas.width = Math.round(width * pixelRatio);
+				canvas.height = Math.round(height * pixelRatio);
+				ctx.setTransform(pixelRatio, 0, 0, pixelRatio, 0, 0);
+				draw(0);
+			}
+
+			function draw(time) {
+				if (!width || !height) return;
+				ctx.clearRect(0, 0, width, height);
+				const left = 58;
+				const right = width - 32;
+				const pipeWidth = Math.max(100, right - left);
+				const centerY = height * 0.51;
+				const pipeHeight = Math.min(92, height * 0.29);
+				const top = centerY - pipeHeight / 2;
+				const bottom = centerY + pipeHeight / 2;
+				const type = pipeType.value;
+				const n = Number(modeSelect.value || 1);
+				const amplitude = Number(amplitudeInput.value);
+				const k = type === 'closed' ? n * Math.PI / 2 : n * Math.PI;
+				const phase = elapsed * 2.2;
+				const displacement = x => type === 'closed' ? Math.sin(k * x) : Math.cos(k * x);
+
+				// Pipe walls, with the appropriate open end(s).
+				ctx.lineWidth = 5;
+				ctx.strokeStyle = '#91a8c3';
+				ctx.lineCap = 'round';
+				ctx.beginPath();
+				ctx.moveTo(left, top); ctx.lineTo(right, top);
+				ctx.moveTo(left, bottom); ctx.lineTo(right, bottom);
+				if (type === 'closed') {
+					ctx.moveTo(left, top); ctx.lineTo(left, bottom);
+				}
+				ctx.stroke();
+				ctx.fillStyle = '#9fb0c7';
+				ctx.font = '12px system-ui, sans-serif';
+				ctx.textAlign = 'center';
+				ctx.fillText(type === 'closed' ? 'CLOSED' : 'OPEN', left, top - 15);
+				ctx.fillText('OPEN', right, top - 15);
+
+				// Dashed curves show the positive and negative displacement envelopes.
+				ctx.save();
+				ctx.setLineDash([6, 6]);
+				ctx.lineWidth = 1.6;
+				ctx.strokeStyle = '#ffb45c';
+				for (const sign of [-1, 1]) {
+					ctx.beginPath();
+					for (let i = 0; i <= 180; i++) {
+						const x = i / 180;
+						const px = left + x * pipeWidth;
+						const py = centerY - sign * displacement(x) * amplitude * pipeHeight * 1.45;
+						if (i === 0) ctx.moveTo(px, py); else ctx.lineTo(px, py);
+					}
+					ctx.stroke();
+				}
+				ctx.restore();
+
+				// A faint center line and moving dots visualize oscillating air particles.
+				ctx.strokeStyle = '#34445b';
+				ctx.lineWidth = 1;
+				ctx.setLineDash([3, 5]);
+				ctx.beginPath(); ctx.moveTo(left, centerY); ctx.lineTo(right, centerY); ctx.stroke();
+				ctx.setLineDash([]);
+				const columns = Math.max(36, Math.floor(pipeWidth / 12));
+				for (let i = 0; i <= columns; i++) {
+					const x = i / columns;
+					const shift = displacement(x) * Math.cos(phase) * amplitude * pipeWidth * 0.085;
+					const px = left + x * pipeWidth + shift;
+					ctx.beginPath();
+					ctx.arc(px, centerY, 2.5, 0, Math.PI * 2);
+					ctx.fillStyle = '#45d6e8';
+					ctx.fill();
+				}
+
+				// Mark displacement nodes and antinodes along the pipe.
+				const marks = type === 'closed'
+					? Array.from({ length: (n + 1) / 2 + 1 }, (_, i) => ({ x: i / n, node: i % 2 === 0 }))
+					: Array.from({ length: n * 2 + 1 }, (_, i) => ({ x: i / (2 * n), node: i % 2 === 1 }));
+				marks.forEach(mark => {
+					const px = left + mark.x * pipeWidth;
+					ctx.beginPath();
+					ctx.arc(px, bottom + 19, 4, 0, Math.PI * 2);
+					ctx.fillStyle = mark.node ? '#ffb45c' : '#45d6e8';
+					ctx.fill();
+				});
+				ctx.fillStyle = '#9fb0c7';
+				ctx.font = '12px system-ui, sans-serif';
+				ctx.textAlign = 'left';
+				ctx.fillText('Displacement nodes (orange) and antinodes (cyan)', left, bottom + 43);
+			}
+
+			function animate(now) {
+				if (running) {
+					if (previousTime) elapsed += Math.min((now - previousTime) / 1000, 0.05);
+					draw(now);
+				}
+				previousTime = now;
+				requestAnimationFrame(animate);
+			}
+
+			pipeType.addEventListener('change', updateModes);
+			modeSelect.addEventListener('change', updateReadouts);
+			lengthInput.addEventListener('input', updateReadouts);
+			amplitudeInput.addEventListener('input', updateReadouts);
+			playButton.addEventListener('click', () => {
+				running = !running;
+				playButton.textContent = running ? '❚❚ Pause' : '▶ Resume';
+				if (running) previousTime = 0;
+			});
+			window.addEventListener('resize', resize);
+			updateModes();
+			resize();
+			requestAnimationFrame(animate);
+		})();
+	</script>
+</body>
+</html>

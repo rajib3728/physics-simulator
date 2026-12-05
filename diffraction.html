@@ -1,0 +1,279 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+	<meta charset="UTF-8">
+	<meta name="viewport" content="width=device-width, initial-scale=1.0">
+	<title>Single-Slit Diffraction Simulation</title>
+	<style>
+		:root {
+			color-scheme: dark;
+			--background: #08111f;
+			--panel: #111d30;
+			--muted: #9bacbf;
+			--text: #edf5ff;
+			--cyan: #54d8ff;
+			--border: rgba(165, 190, 220, .16);
+		}
+		* { box-sizing: border-box; }
+		body {
+			margin: 0;
+			min-height: 100vh;
+			padding: 32px 18px;
+			background: radial-gradient(ellipse at 50% 0%, #142744 0, var(--background) 58%);
+			color: var(--text);
+			font: 15px/1.5 system-ui, -apple-system, "Segoe UI", sans-serif;
+		}
+		main { width: min(1050px, 100%); margin: 0 auto; }
+		header { margin: 0 0 22px; }
+		.eyebrow { color: var(--cyan); font-size: .75rem; font-weight: 700; letter-spacing: .16em; text-transform: uppercase; }
+		h1 { margin: 5px 0 4px; font-size: clamp(1.7rem, 4vw, 2.45rem); letter-spacing: -.04em; }
+		header p { margin: 0; color: var(--muted); }
+		.card { overflow: hidden; border: 1px solid var(--border); border-radius: 16px; background: rgba(17, 29, 48, .92); box-shadow: 0 20px 70px #0005; }
+		.canvas-wrap { padding: 12px; background: #091422; }
+		canvas { display: block; width: 100%; height: auto; border-radius: 9px; }
+		.controls { display: grid; grid-template-columns: auto minmax(160px, 1fr) minmax(160px, 1fr); align-items: center; gap: 20px; padding: 18px 20px; }
+		.buttons { display: flex; gap: 9px; }
+		button { min-height: 40px; padding: 0 15px; border: 1px solid var(--border); border-radius: 9px; background: #1a2a41; color: var(--text); font: inherit; font-weight: 650; cursor: pointer; }
+		button:hover { border-color: var(--cyan); }
+		button:focus-visible, input:focus-visible { outline: 2px solid var(--cyan); outline-offset: 3px; }
+		.primary { border-color: #3ab8dc; background: #087c9d; }
+		.control { display: grid; grid-template-columns: 1fr auto; gap: 4px 12px; align-items: center; }
+		.control label { color: #d7e5f4; font-size: .9rem; }
+		.control output { color: var(--cyan); font-variant-numeric: tabular-nums; font-size: .9rem; }
+		input[type="range"] { grid-column: 1 / -1; width: 100%; accent-color: var(--cyan); cursor: pointer; }
+		.note { margin: 0; padding: 0 20px 18px; color: var(--muted); font-size: .83rem; }
+		@media (max-width: 700px) {
+			body { padding: 22px 12px; }
+			.controls { grid-template-columns: 1fr 1fr; gap: 18px 14px; padding: 15px; }
+			.buttons { grid-column: 1 / -1; }
+			.note { padding: 0 15px 15px; }
+			.canvas-wrap { padding: 6px; }
+		}
+		@media (max-width: 420px) { .controls { grid-template-columns: 1fr; } .buttons { grid-column: auto; } }
+	</style>
+</head>
+<body>
+	<main>
+		<header>
+			<div class="eyebrow">Interactive physics</div>
+			<h1>Single-slit diffraction</h1>
+			<p>Watch waves spread through a narrow opening and form a diffraction pattern.</p>
+		</header>
+
+		<section class="card" aria-label="Diffraction simulation">
+			<div class="canvas-wrap">
+				<canvas id="simulation" width="960" height="500" role="img" aria-label="Animated wavefronts passing through a slit and an intensity pattern on a screen"></canvas>
+			</div>
+			<div class="controls">
+				<div class="buttons">
+					<button class="primary" id="playButton" type="button">Pause</button>
+					<button id="resetButton" type="button">Reset</button>
+				</div>
+				<div class="control">
+					<label for="wavelength">Wavelength</label>
+					<output id="wavelengthValue" for="wavelength">550 nm</output>
+					<input id="wavelength" type="range" min="400" max="700" step="10" value="550">
+				</div>
+				<div class="control">
+					<label for="slitWidth">Slit width</label>
+					<output id="slitWidthValue" for="slitWidth">4.0 μm</output>
+					<input id="slitWidth" type="range" min="1" max="8" step="0.5" value="4">
+				</div>
+			</div>
+			<p class="note">The graph shows relative intensity, following <em>I(θ) = I₀ [sin(β) / β]²</em>, where <em>β = πa sin(θ) / λ</em>.</p>
+		</section>
+	</main>
+
+	<script>
+		(() => {
+			const canvas = document.getElementById('simulation');
+			const ctx = canvas.getContext('2d');
+			const wavelength = document.getElementById('wavelength');
+			const slitWidth = document.getElementById('slitWidth');
+			const wavelengthValue = document.getElementById('wavelengthValue');
+			const slitWidthValue = document.getElementById('slitWidthValue');
+			const playButton = document.getElementById('playButton');
+			const resetButton = document.getElementById('resetButton');
+			const W = 960, H = 500;
+			let phase = 0;
+			let playing = true;
+			let previousTime = 0;
+
+			function intensityAt(y, center, halfHeight) {
+				const theta = Math.atan((y - center) / 300);
+				const lambda = Number(wavelength.value) * 1e-9;
+				const aperture = Number(slitWidth.value) * 1e-6;
+				const beta = Math.PI * aperture * Math.sin(theta) / lambda;
+				if (Math.abs(beta) < 1e-8) return 1;
+				const value = Math.sin(beta) / beta;
+				return value * value;
+			}
+
+			function draw() {
+				const scale = canvas.clientWidth / W;
+				const pixelRatio = window.devicePixelRatio || 1;
+				const pixelWidth = Math.round(canvas.clientWidth * pixelRatio);
+				const pixelHeight = Math.round(canvas.clientWidth * H / W * pixelRatio);
+				if (canvas.width !== pixelWidth || canvas.height !== pixelHeight) {
+					canvas.width = pixelWidth;
+					canvas.height = pixelHeight;
+				}
+				ctx.setTransform(scale * pixelRatio, 0, 0, scale * pixelRatio, 0, 0);
+				ctx.clearRect(0, 0, W, H);
+				ctx.fillStyle = '#091422';
+				ctx.fillRect(0, 0, W, H);
+
+				const center = 250;
+				const slitHalf = 16 + Number(slitWidth.value) * 5;
+				const barrierX = 270;
+				const screenX = 650;
+				const graph = { x: 720, y: 58, w: 205, h: 384 };
+
+				// Incoming plane wavefronts.
+				ctx.save();
+				ctx.beginPath();
+				ctx.rect(22, 38, barrierX - 25, 424);
+				ctx.clip();
+				for (let x = 25 + ((phase * 38) % 52); x < barrierX; x += 52) {
+					ctx.beginPath();
+					ctx.moveTo(x, 42);
+					ctx.lineTo(x, 458);
+					ctx.strokeStyle = 'rgba(84, 216, 255, .42)';
+					ctx.lineWidth = 2;
+					ctx.stroke();
+				}
+				ctx.restore();
+
+				// Slit barrier and aperture.
+				ctx.fillStyle = '#43536a';
+				ctx.fillRect(barrierX, 36, 12, center - slitHalf - 36);
+				ctx.fillRect(barrierX, center + slitHalf, 12, 464 - center - slitHalf);
+				ctx.fillStyle = '#d9f7ff';
+				ctx.shadowColor = '#54d8ff';
+				ctx.shadowBlur = 14;
+				ctx.fillRect(barrierX, center - slitHalf, 12, slitHalf * 2);
+				ctx.shadowBlur = 0;
+				ctx.fillStyle = '#a9bbcf';
+				ctx.font = '13px system-ui, sans-serif';
+				ctx.fillText('slit', barrierX - 2, center + slitHalf + 20);
+
+				// Huygens wavefronts radiating from the aperture.
+				ctx.save();
+				ctx.beginPath();
+				ctx.rect(barrierX + 12, 38, screenX - barrierX - 12, 424);
+				ctx.clip();
+				const radiusOffset = (phase * 60) % 58;
+				for (let radius = 30 + radiusOffset; radius < 580; radius += 58) {
+					ctx.beginPath();
+					ctx.arc(barrierX + 6, center, radius, -Math.PI / 2, Math.PI / 2);
+					ctx.strokeStyle = `rgba(84, 216, 255, ${Math.max(.12, .48 - radius / 1500)})`;
+					ctx.lineWidth = 2;
+					ctx.stroke();
+				}
+				ctx.restore();
+
+				// Diffraction intensity on the observation screen.
+				const screenTop = 55, screenBottom = 445;
+				const glow = ctx.createLinearGradient(screenX - 11, 0, screenX + 11, 0);
+				glow.addColorStop(0, 'rgba(84,216,255,0)');
+				glow.addColorStop(.5, 'rgba(84,216,255,.32)');
+				glow.addColorStop(1, 'rgba(84,216,255,0)');
+				ctx.fillStyle = glow;
+				ctx.fillRect(screenX - 11, screenTop, 22, screenBottom - screenTop);
+				for (let y = screenTop; y < screenBottom; y += 2) {
+					const value = intensityAt(y, center, 195);
+					ctx.fillStyle = `rgba(120, 226, 255, ${Math.min(.98, value * .95)})`;
+					ctx.fillRect(screenX - 3, y, 6, 2.5);
+				}
+				ctx.strokeStyle = 'rgba(206, 232, 255, .55)';
+				ctx.lineWidth = 1;
+				ctx.beginPath();
+				ctx.moveTo(screenX, screenTop);
+				ctx.lineTo(screenX, screenBottom);
+				ctx.stroke();
+				ctx.fillStyle = '#a9bbcf';
+				ctx.fillText('screen', screenX - 20, 472);
+
+				// Relative intensity graph.
+				ctx.fillStyle = '#dceafa';
+				ctx.font = '600 14px system-ui, sans-serif';
+				ctx.fillText('Intensity pattern', graph.x, 33);
+				ctx.fillStyle = '#13243a';
+				ctx.fillRect(graph.x, graph.y, graph.w, graph.h);
+				ctx.strokeStyle = 'rgba(177, 201, 230, .2)';
+				ctx.lineWidth = 1;
+				for (let i = 0; i <= 4; i++) {
+					const y = graph.y + i * graph.h / 4;
+					ctx.beginPath(); ctx.moveTo(graph.x, y); ctx.lineTo(graph.x + graph.w, y); ctx.stroke();
+				}
+				const plotCenter = graph.y + graph.h / 2;
+				ctx.beginPath();
+				for (let y = 0; y <= graph.h; y += 1) {
+					const value = intensityAt(center + (y - graph.h / 2), center, graph.h / 2);
+					const x = graph.x + value * graph.w;
+					if (y === 0) ctx.moveTo(x, graph.y + y);
+					else ctx.lineTo(x, graph.y + y);
+				}
+				ctx.strokeStyle = '#54d8ff';
+				ctx.lineWidth = 2.5;
+				ctx.shadowColor = '#54d8ff';
+				ctx.shadowBlur = 8;
+				ctx.stroke();
+				ctx.shadowBlur = 0;
+				ctx.strokeStyle = 'rgba(224, 240, 255, .3)';
+				ctx.setLineDash([4, 5]);
+				ctx.beginPath(); ctx.moveTo(graph.x, plotCenter); ctx.lineTo(graph.x + graph.w, plotCenter); ctx.stroke();
+				ctx.setLineDash([]);
+				ctx.fillStyle = '#9bacbf';
+				ctx.font = '11px system-ui, sans-serif';
+				ctx.fillText('0', graph.x - 15, plotCenter + 4);
+				ctx.fillText('1', graph.x - 15, graph.y + 5);
+				ctx.fillText('relative intensity', graph.x + 43, 462);
+				ctx.save();
+				ctx.translate(graph.x + graph.w + 20, graph.y + graph.h / 2);
+				ctx.rotate(-Math.PI / 2);
+				ctx.fillText('position on screen', -53, 0);
+				ctx.restore();
+
+				ctx.fillStyle = '#9bacbf';
+				ctx.font = '12px system-ui, sans-serif';
+				ctx.fillText('Waves', 36, 478);
+				ctx.fillText('Aperture', 226, 478);
+			}
+
+			function animate(time) {
+				const delta = previousTime ? Math.min((time - previousTime) / 1000, .05) : 0;
+				previousTime = time;
+				if (playing) phase = (phase + delta) % 10;
+				draw();
+				requestAnimationFrame(animate);
+			}
+
+			function updateLabels() {
+				wavelengthValue.value = `${wavelength.value} nm`;
+				slitWidthValue.value = `${Number(slitWidth.value).toFixed(1)} μm`;
+			}
+
+			wavelength.addEventListener('input', updateLabels);
+			slitWidth.addEventListener('input', updateLabels);
+			playButton.addEventListener('click', () => {
+				playing = !playing;
+				playButton.textContent = playing ? 'Pause' : 'Play';
+				playButton.setAttribute('aria-label', playing ? 'Pause animation' : 'Resume animation');
+			});
+			resetButton.addEventListener('click', () => {
+				phase = 0;
+				wavelength.value = '550';
+				slitWidth.value = '4';
+				updateLabels();
+				playing = true;
+				playButton.textContent = 'Pause';
+			});
+
+			updateLabels();
+			requestAnimationFrame(animate);
+			window.addEventListener('resize', draw);
+		})();
+	</script>
+</body>
+</html>

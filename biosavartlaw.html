@@ -1,0 +1,90 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+	<meta charset="UTF-8">
+	<meta name="viewport" content="width=device-width, initial-scale=1">
+	<title>Biot–Savart Law Simulation</title>
+	<style>
+		:root{color-scheme:dark;--bg:#081321;--panel:#122238;--text:#edf5ff;--muted:#a9bad0;--cyan:#55d9e8;--gold:#ffb957}
+		*{box-sizing:border-box}body{margin:0;padding:28px 18px;background:radial-gradient(ellipse at top,#193454,var(--bg) 70%);color:var(--text);font:16px/1.5 system-ui, sans-serif}
+		main{max-width:1050px;margin:auto}h1{margin:0 0 4px;font-size:clamp(1.7rem,4vw,2.4rem)}header p{margin:0 0 20px;color:var(--muted)}
+		.layout{display:grid;grid-template-columns:minmax(0,1fr) 285px;gap:18px}.card{background:var(--panel);border:1px solid #2b405b;border-radius:14px;box-shadow:0 12px 35px #0003}
+		.visual{padding:12px;min-width:0}canvas{display:block;width:100%;height:440px;border-radius:9px;background:#091625}aside{padding:20px}h2{font-size:1.15rem;margin:0 0 16px}
+		.control{margin:17px 0}.control label{display:flex;justify-content:space-between;gap:8px;margin-bottom:7px}.control output{color:var(--cyan);font-variant-numeric:tabular-nums}input{width:100%;accent-color:var(--cyan)}
+		button{width:100%;margin-top:8px;padding:10px;border:1px solid #38536f;border-radius:8px;background:#1a3049;color:var(--text);font:inherit;cursor:pointer}button:hover{background:#25415f}
+		.readout,.equation{margin-top:18px;padding:13px;border-radius:9px;background:#091625}.readout small{display:block;color:var(--muted)}.readout strong{color:var(--gold);font-size:1.12rem}.equation{padding:0;background:none;color:var(--muted);font-size:.88rem}.equation b{color:var(--text);font-weight:500}
+		.legend{display:flex;flex-wrap:wrap;gap:15px;padding:10px 5px 2px;color:var(--muted);font-size:.85rem}.dot{display:inline-block;width:9px;height:9px;margin-right:6px;border-radius:50%;background:var(--gold)}
+		@media(max-width:760px){.layout{grid-template-columns:1fr}canvas{height:min(440px,65vw);min-height:300px}aside{padding:16px}}
+	</style>
+</head>
+<body>
+	<main>
+		<header><h1>Biot–Savart Law</h1><p>Explore the magnetic field produced by a finite, straight current-carrying wire.</p></header>
+		<section class="layout">
+			<div class="card visual">
+				<canvas id="scene" aria-label="Animated diagram showing a current-carrying wire and magnetic field"></canvas>
+				<div class="legend"><span><i class="dot"></i>Moving current element dℓ</span><span>× Field into the page</span><span>Dashed line: distance r</span></div>
+			</div>
+			<aside class="card">
+				<h2>Simulation controls</h2>
+				<div class="control"><label for="current">Current, I <output id="currentValue">5.0 A</output></label><input id="current" type="range" min="1" max="10" step="0.5" value="5"></div>
+				<div class="control"><label for="length">Wire length, L <output id="lengthValue">4.0 m</output></label><input id="length" type="range" min="2" max="8" step="0.5" value="4"></div>
+				<div class="control"><label for="distance">Distance, r <output id="distanceValue">2.00 m</output></label><input id="distance" type="range" min="1" max="4" step="0.25" value="2"></div>
+				<button id="toggle" type="button">Pause animation</button>
+				<div class="readout"><small>Magnetic field at observation point P</small><strong id="fieldValue">—</strong></div>
+				<p class="equation"><b>dB = (μ₀ / 4π) · I (dℓ × r̂) / r²</b><br>Finite straight wire:<br><b>B = (μ₀I / 2πr) · L / √(L² + 4r²)</b><br>Direction: into the page (×).</p>
+			</aside>
+		</section>
+	</main>
+	<script>
+		(()=>{
+			const canvas=document.getElementById('scene'),ctx=canvas.getContext('2d');
+			const current=document.getElementById('current'),length=document.getElementById('length'),distance=document.getElementById('distance');
+			const toggle=document.getElementById('toggle'),mu0=4*Math.PI*1e-7;
+			let running=true,phase=0,lastTime=0;
+			function update(){
+				const I=+current.value,L=+length.value,r=+distance.value;
+				document.getElementById('currentValue').textContent=I.toFixed(1)+' A';
+				document.getElementById('lengthValue').textContent=L.toFixed(1)+' m';
+				document.getElementById('distanceValue').textContent=r.toFixed(2)+' m';
+				const B=mu0*I*L/(2*Math.PI*r*Math.sqrt(L*L+4*r*r));
+				document.getElementById('fieldValue').textContent=(B*1e6).toFixed(3)+' μT';
+			}
+			function arrow(x1,y1,x2,y2,color){
+				const a=Math.atan2(y2-y1,x2-x1);ctx.strokeStyle=color;ctx.fillStyle=color;ctx.lineWidth=2;
+				ctx.beginPath();ctx.moveTo(x1,y1);ctx.lineTo(x2,y2);ctx.stroke();ctx.beginPath();ctx.moveTo(x2,y2);
+				ctx.lineTo(x2-9*Math.cos(a-.45),y2-9*Math.sin(a-.45));ctx.lineTo(x2-9*Math.cos(a+.45),y2-9*Math.sin(a+.45));ctx.closePath();ctx.fill();
+			}
+			function draw(){
+				const w=canvas.clientWidth,h=canvas.clientHeight;if(!w||!h)return;ctx.clearRect(0,0,w,h);
+				const cx=w*.38,cy=h*.5,scale=Math.min((h-90)/8,(w-100)/8),half=+length.value*scale/2;
+				const px=cx+(+distance.value)*scale,top=cy-half,bottom=cy+half;
+				ctx.strokeStyle='#17283b';ctx.lineWidth=1;
+				for(let x=20;x<w;x+=32){ctx.beginPath();ctx.moveTo(x,0);ctx.lineTo(x,h);ctx.stroke()}
+				for(let y=16;y<h;y+=32){ctx.beginPath();ctx.moveTo(0,y);ctx.lineTo(w,y);ctx.stroke()}
+				// Crosses indicate magnetic field directed into the screen for upward current.
+				for(let row=0;row<4;row++)for(let col=0;col<5;col++){
+					const x=25+col*(w-50)/4,y=35+row*(h-70)/3;if(Math.abs(x-cx)<20&&y>top-8&&y<bottom+8)continue;
+					ctx.strokeStyle='#55d9e8';ctx.lineWidth=1.4;ctx.beginPath();ctx.arc(x,y,7,0,Math.PI*2);ctx.stroke();
+					ctx.beginPath();ctx.moveTo(x-3,y-3);ctx.lineTo(x+3,y+3);ctx.moveTo(x+3,y-3);ctx.lineTo(x-3,y+3);ctx.stroke();
+				}
+				ctx.strokeStyle='#ffb957';ctx.lineWidth=8;ctx.lineCap='round';ctx.beginPath();ctx.moveTo(cx,top);ctx.lineTo(cx,bottom);ctx.stroke();ctx.lineCap='butt';
+				arrow(cx,cy+24,cx,cy-24,'#fff0d6');ctx.fillStyle='#edf5ff';ctx.font='14px system-ui';ctx.fillText('I',cx+12,cy-24);
+				const y=top+(phase%1)*(bottom-top);ctx.shadowColor='#ffb957';ctx.shadowBlur=15;ctx.fillStyle='#fff2d8';ctx.beginPath();ctx.arc(cx,y,7,0,Math.PI*2);ctx.fill();ctx.shadowBlur=0;
+				ctx.fillStyle='#ffca76';ctx.fillText('dℓ',cx-29,y-11);
+				ctx.setLineDash([6,5]);ctx.strokeStyle='#a9bad0';ctx.lineWidth=1.3;ctx.beginPath();ctx.moveTo(cx,cy+22);ctx.lineTo(px,cy+22);ctx.stroke();ctx.setLineDash([]);
+				ctx.fillStyle='#a9bad0';ctx.fillText('r = '+(+distance.value).toFixed(2)+' m',(cx+px)/2-27,cy+41);
+				ctx.fillStyle='#55d9e8';ctx.beginPath();ctx.arc(px,cy,6,0,Math.PI*2);ctx.fill();ctx.fillStyle='#edf5ff';ctx.fillText('P',px+10,cy-9);
+				arrow(cx+18,y,px-10,cy,'#d3a6ff');ctx.fillStyle='#d3a6ff';ctx.fillText('r⃗',(cx+px)/2+5,(y+cy)/2-10);
+				ctx.fillStyle='#edf5ff';ctx.fillText('Finite straight wire',14,23);ctx.fillText('L = '+(+length.value).toFixed(1)+' m',cx+16,top+5);
+			}
+			function animate(time){if(running&&time-lastTime>35){phase+=.006;lastTime=time;draw()}requestAnimationFrame(animate)}
+			[current,length,distance].forEach(el=>el.addEventListener('input',()=>{update();draw()}));
+			toggle.addEventListener('click',()=>{running=!running;toggle.textContent=running?'Pause animation':'Resume animation'});
+			window.addEventListener('resize',resize);
+			function resize(){const rect=canvas.getBoundingClientRect(),dpr=Math.min(devicePixelRatio||1,2);canvas.width=Math.round(rect.width*dpr);canvas.height=Math.round(rect.height*dpr);ctx.setTransform(dpr,0,0,dpr,0,0);draw()}
+			update();resize();requestAnimationFrame(animate);
+		})();
+	</script>
+</body>
+</html>

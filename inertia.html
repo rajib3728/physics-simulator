@@ -1,0 +1,300 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+	<meta charset="UTF-8">
+	<meta name="viewport" content="width=device-width, initial-scale=1.0">
+	<title>Inertia in Motion</title>
+	<style>
+		:root {
+			color-scheme: dark;
+			--bg: #0b1220;
+			--panel: #121d30;
+			--line: #273750;
+			--text: #edf4ff;
+			--muted: #9eafc7;
+			--cyan: #54d9e8;
+			--orange: #ffb454;
+		}
+		* { box-sizing: border-box; }
+		body {
+			margin: 0;
+			min-height: 100vh;
+			padding: 28px 18px;
+			display: grid;
+			place-items: center;
+			background: radial-gradient(ellipse at 50% 0%, #172b45 0, var(--bg) 62%);
+			color: var(--text);
+			font: 16px/1.5 system-ui, -apple-system, Segoe UI, sans-serif;
+		}
+		.app { width: min(940px, 100%); }
+		header { margin-bottom: 20px; }
+		.eyebrow { color: var(--cyan); text-transform: uppercase; letter-spacing: .16em; font-size: .75rem; font-weight: 750; }
+		h1 { margin: 5px 0 4px; font-size: clamp(1.8rem, 5vw, 2.7rem); line-height: 1.15; }
+		header p { margin: 0; color: var(--muted); }
+		.layout { display: grid; grid-template-columns: minmax(0, 1fr) 270px; gap: 16px; }
+		.card { background: color-mix(in srgb, var(--panel) 94%, transparent); border: 1px solid var(--line); border-radius: 16px; overflow: hidden; }
+		.scene { padding: 12px; }
+		canvas { display: block; width: 100%; height: 330px; border-radius: 10px; background: linear-gradient(#101b2c, #111e30); }
+		.legend { display: flex; gap: 18px; padding: 11px 8px 2px; color: var(--muted); font-size: .82rem; }
+		.legend span { display: inline-flex; align-items: center; gap: 7px; }
+		.dot { width: 9px; height: 9px; border-radius: 50%; background: var(--orange); }
+		.dot.cyan { background: var(--cyan); }
+		.controls { padding: 19px; }
+		.controls h2 { margin: 0 0 18px; font-size: 1.05rem; }
+		.control { margin: 0 0 19px; }
+		.label-row { display: flex; justify-content: space-between; gap: 8px; margin-bottom: 7px; font-size: .9rem; }
+		output { color: var(--cyan); font-weight: 700; font-variant-numeric: tabular-nums; }
+		input[type="range"] { width: 100%; accent-color: var(--cyan); cursor: pointer; }
+		.buttons { display: flex; gap: 9px; margin-top: 21px; }
+		button { flex: 1; min-height: 42px; border: 0; border-radius: 9px; padding: 9px 12px; font: inherit; font-weight: 700; cursor: pointer; }
+		button:focus-visible, input:focus-visible { outline: 3px solid #fff; outline-offset: 3px; }
+		#startBtn { color: #07151b; background: var(--cyan); }
+		#resetBtn { color: var(--text); background: #263750; }
+		button:hover { filter: brightness(1.08); }
+		.readout { display: grid; grid-template-columns: 1fr 1fr; gap: 9px; margin-top: 18px; }
+		.metric { padding: 10px; border-radius: 9px; background: #0d1727; }
+		.metric small { display: block; color: var(--muted); font-size: .75rem; }
+		.metric strong { display: block; margin-top: 2px; font-size: 1.1rem; font-variant-numeric: tabular-nums; }
+		.status { min-height: 44px; margin: 13px 0 0; color: var(--muted); font-size: .85rem; }
+		.note { margin: 16px 2px 0; color: var(--muted); font-size: .85rem; }
+		@media (max-width: 700px) {
+			body { padding: 20px 12px; }
+			.layout { grid-template-columns: 1fr; }
+			canvas { height: 280px; }
+			.controls { padding: 16px; }
+			.control { margin-bottom: 13px; }
+		}
+		@media (prefers-reduced-motion: reduce) { * { scroll-behavior: auto; } }
+	</style>
+</head>
+<body>
+	<main class="app">
+		<header>
+			<div class="eyebrow">A physics interactive</div>
+			<h1>Inertia in Motion</h1>
+			<p>Give the cart a push, then watch it keep moving when the force is removed.</p>
+		</header>
+
+		<section class="layout" aria-label="Inertia simulation">
+			<div class="card scene">
+				<canvas id="simulation" role="img" aria-label="Animation of a loaded cart accelerating under a push, then coasting at constant speed"></canvas>
+				<div class="legend" aria-hidden="true">
+					<span><i class="dot"></i> Applied force</span>
+					<span><i class="dot cyan"></i> Motion</span>
+				</div>
+			</div>
+
+			<section class="card controls" aria-labelledby="controlsTitle">
+				<h2 id="controlsTitle">Adjust the experiment</h2>
+				<div class="control">
+					<div class="label-row"><label for="mass">Cart mass</label><output id="massValue" for="mass">20 kg</output></div>
+					<input id="mass" type="range" min="10" max="100" step="5" value="20">
+				</div>
+				<div class="control">
+					<div class="label-row"><label for="force">Push force</label><output id="forceValue" for="force">40 N</output></div>
+					<input id="force" type="range" min="10" max="100" step="5" value="40">
+				</div>
+				<div class="readout" aria-live="polite">
+					<div class="metric"><small>Acceleration</small><strong id="acceleration">2.00 m/s²</strong></div>
+					<div class="metric"><small>Speed</small><strong id="speed">0.00 m/s</strong></div>
+				</div>
+				<div class="buttons">
+					<button id="startBtn" type="button">Start push</button>
+					<button id="resetBtn" type="button">Reset</button>
+				</div>
+				<p class="status" id="status" aria-live="polite">Ready. Change the mass or force, then start the simulation.</p>
+			</section>
+		</section>
+		<p class="note"><strong>Newton’s first law:</strong> an object keeps its state of motion unless a net external force acts on it. In this idealized model, friction is zero, so the cart coasts at constant speed after the push.</p>
+	</main>
+
+	<script>
+		(() => {
+			const canvas = document.getElementById('simulation');
+			const ctx = canvas.getContext('2d');
+			const massInput = document.getElementById('mass');
+			const forceInput = document.getElementById('force');
+			const massValue = document.getElementById('massValue');
+			const forceValue = document.getElementById('forceValue');
+			const accelerationReadout = document.getElementById('acceleration');
+			const speedReadout = document.getElementById('speed');
+			const startBtn = document.getElementById('startBtn');
+			const status = document.getElementById('status');
+
+			let width = 0;
+			let height = 0;
+			let cartX = 82;
+			let velocity = 0;
+			let phase = 'ready';
+			let pushTime = 0;
+			let lastTime = 0;
+			const pushDuration = 1.5;
+			const cartWidth = 100;
+
+			const mass = () => Number(massInput.value);
+			const force = () => Number(forceInput.value);
+			const acceleration = () => force() / mass();
+
+			function resize() {
+				const rect = canvas.getBoundingClientRect();
+				const dpr = Math.min(window.devicePixelRatio || 1, 2);
+				width = rect.width;
+				height = rect.height;
+				canvas.width = Math.round(width * dpr);
+				canvas.height = Math.round(height * dpr);
+				ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
+				draw();
+			}
+
+			function updateReadouts() {
+				massValue.value = `${mass()} kg`;
+				forceValue.value = `${force()} N`;
+				accelerationReadout.textContent = `${acceleration().toFixed(2)} m/s²`;
+				speedReadout.textContent = `${velocity.toFixed(2)} m/s`;
+			}
+
+			function arrow(x1, y1, x2, y2, color, label) {
+				const angle = Math.atan2(y2 - y1, x2 - x1);
+				ctx.strokeStyle = color;
+				ctx.fillStyle = color;
+				ctx.lineWidth = 3;
+				ctx.beginPath();
+				ctx.moveTo(x1, y1);
+				ctx.lineTo(x2, y2);
+				ctx.stroke();
+				ctx.beginPath();
+				ctx.moveTo(x2, y2);
+				ctx.lineTo(x2 - 10 * Math.cos(angle - .45), y2 - 10 * Math.sin(angle - .45));
+				ctx.lineTo(x2 - 10 * Math.cos(angle + .45), y2 - 10 * Math.sin(angle + .45));
+				ctx.closePath();
+				ctx.fill();
+				ctx.font = '600 13px system-ui, sans-serif';
+				ctx.fillText(label, x1, y1 - 8);
+			}
+
+			function draw() {
+				if (!width || !height) return;
+				ctx.clearRect(0, 0, width, height);
+				const trackY = height * .77;
+				const maxX = Math.max(12, width - cartWidth - 24);
+
+				// Subtle motion reference marks.
+				ctx.strokeStyle = '#263750';
+				ctx.lineWidth = 1;
+				for (let x = 20; x < width; x += 38) {
+					ctx.beginPath(); ctx.moveTo(x, trackY + 16); ctx.lineTo(x, trackY + 23); ctx.stroke();
+				}
+				ctx.fillStyle = '#657a97';
+				ctx.fillRect(18, trackY + 4, width - 36, 4);
+				ctx.fillStyle = '#334966';
+				ctx.fillRect(18, trackY + 8, width - 36, 3);
+
+				const x = Math.min(cartX, maxX);
+				const bodyY = trackY - 57;
+				// Cart body and load.
+				ctx.fillStyle = '#267a91';
+				ctx.beginPath();
+				ctx.roundRect(x, bodyY + 22, cartWidth, 34, 7);
+				ctx.fill();
+				ctx.fillStyle = '#54d9e8';
+				ctx.fillRect(x + 7, bodyY + 19, cartWidth - 14, 5);
+				const blockCount = Math.max(1, Math.min(5, Math.round(mass() / 20)));
+				const blockColors = ['#ffb454', '#e89a3e', '#ffc775', '#d98933', '#ffca84'];
+				for (let i = 0; i < blockCount; i++) {
+					const blockW = 14;
+					const bx = x + 12 + i * 17;
+					const bh = 18 + (i % 2) * 5;
+					ctx.fillStyle = blockColors[i];
+					ctx.beginPath();
+					ctx.roundRect(bx, bodyY + 18 - bh, blockW, bh, 3);
+					ctx.fill();
+				}
+				ctx.fillStyle = '#09111d';
+				for (const wx of [x + 23, x + 77]) {
+					ctx.beginPath(); ctx.arc(wx, trackY - 4, 12, 0, Math.PI * 2); ctx.fill();
+					ctx.fillStyle = '#91a4bd';
+					ctx.beginPath(); ctx.arc(wx, trackY - 4, 5, 0, Math.PI * 2); ctx.fill();
+					ctx.fillStyle = '#09111d';
+				}
+
+				if (phase === 'pushing') {
+					arrow(x + cartWidth + 8, bodyY + 39, x + cartWidth + 62, bodyY + 39, '#ffb454', `Push ${force()} N`);
+				}
+				if (velocity > .03 && phase !== 'ready') {
+					arrow(x + 22, bodyY - 15, x + 78, bodyY - 15, '#54d9e8', 'Motion');
+				}
+				if (phase === 'coasting') {
+					ctx.fillStyle = '#9eafc7';
+					ctx.font = '13px system-ui, sans-serif';
+					ctx.fillText('No push — cart keeps moving', 20, 28);
+				} else if (phase === 'pushing') {
+					ctx.fillStyle = '#ffcb82';
+					ctx.font = '13px system-ui, sans-serif';
+					ctx.fillText('Force applied: cart accelerates', 20, 28);
+				}
+			}
+
+			function reset() {
+				cartX = 82;
+				velocity = 0;
+				pushTime = 0;
+				phase = 'ready';
+				startBtn.textContent = 'Start push';
+				status.textContent = 'Ready. Change the mass or force, then start the simulation.';
+				updateReadouts();
+				draw();
+			}
+
+			function start() {
+				if (phase === 'pushing' || phase === 'coasting') return;
+				if (phase === 'edge') reset();
+				phase = 'pushing';
+				pushTime = 0;
+				startBtn.textContent = 'Running…';
+				status.textContent = `Applying ${force()} N for ${pushDuration} seconds. More mass means less acceleration for the same force.`;
+			}
+
+			function frame(time) {
+				if (!lastTime) lastTime = time;
+				const dt = Math.min((time - lastTime) / 1000, .04);
+				lastTime = time;
+				const maxX = Math.max(12, width - cartWidth - 24);
+
+				if (phase === 'pushing') {
+					const step = Math.min(dt, pushDuration - pushTime);
+					velocity += acceleration() * step;
+					cartX += velocity * 30 * step;
+					pushTime += step;
+					if (pushTime >= pushDuration) {
+						phase = 'coasting';
+						startBtn.textContent = 'Inertia active';
+						status.textContent = `Push removed. With no friction, the cart continues at ${velocity.toFixed(2)} m/s.`;
+					}
+				} else if (phase === 'coasting') {
+					cartX += velocity * 30 * dt;
+				}
+
+				if ((phase === 'pushing' || phase === 'coasting') && cartX >= maxX) {
+					cartX = maxX;
+					phase = 'edge';
+					startBtn.textContent = 'Start again';
+					status.textContent = 'The cart reached the end of the track. Reset to run another trial.';
+				}
+				updateReadouts();
+				draw();
+				requestAnimationFrame(frame);
+			}
+
+			massInput.addEventListener('input', () => { updateReadouts(); draw(); });
+			forceInput.addEventListener('input', () => { updateReadouts(); draw(); });
+			startBtn.addEventListener('click', start);
+			document.getElementById('resetBtn').addEventListener('click', reset);
+			window.addEventListener('resize', resize);
+			if ('ResizeObserver' in window) new ResizeObserver(resize).observe(canvas);
+			resize();
+			updateReadouts();
+			requestAnimationFrame(frame);
+		})();
+	</script>
+</body>
+</html>

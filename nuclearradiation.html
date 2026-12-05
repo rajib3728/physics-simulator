@@ -1,0 +1,59 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+	<meta charset="UTF-8">
+	<meta name="viewport" content="width=device-width, initial-scale=1">
+	<title>Nuclear Radiation Simulation</title>
+	<style>
+		:root{color-scheme:dark;--bg:#081321;--panel:#112238;--line:#29415c;--text:#edf5ff;--muted:#a3b4c9;--a:#55d9ec;--b:#ffca70;--g:#c4a0ff}
+		*{box-sizing:border-box}body{margin:0;background:radial-gradient(ellipse at top,#19324c,var(--bg) 65%);color:var(--text);font:15px/1.5 system-ui,Segoe UI,sans-serif}
+		main{max-width:1100px;margin:auto;padding:32px 20px}header{margin-bottom:20px}.tag{color:var(--a);font-size:.75rem;font-weight:800;letter-spacing:.15em;text-transform:uppercase}h1{font-size:clamp(2rem,5vw,3rem);line-height:1.1;margin:6px 0}header p,.sub{color:var(--muted);margin:0}
+		.grid{display:grid;grid-template-columns:minmax(0,1.6fr) minmax(270px,.8fr);gap:16px}.card{background:#102036eF;border:1px solid var(--line);border-radius:15px;overflow:hidden;box-shadow:0 15px 40px #0003}.bar{padding:14px 17px;border-bottom:1px solid var(--line);font-weight:700;display:flex;justify-content:space-between}.status{color:#7ee0b1;font-size:.8rem}canvas{display:block;width:100%;height:350px;background:linear-gradient(#0b1929,#091522)}.legend{padding:12px 17px;border-top:1px solid var(--line);display:flex;gap:16px;flex-wrap:wrap;color:var(--muted);font-size:.8rem}.legend span{display:flex;gap:7px;align-items:center}.dot{width:9px;height:9px;border-radius:50%}
+		.controls{padding:18px}.controls h2,.info h2{font-size:1rem;margin:0 0 12px}.types{display:grid;grid-template-columns:repeat(3,1fr);gap:8px}button,select{font:inherit;color:var(--text)}button{cursor:pointer}.type{border:1px solid var(--line);background:#0b1929;border-radius:9px;padding:10px 4px;font-weight:700}.type:hover,.type.active{border-color:var(--a);background:#153348}.type[data-type=beta].active{border-color:var(--b);background:#392e1b}.type[data-type=gamma].active{border-color:var(--g);background:#2c2340}.control{margin-top:19px}.label{display:flex;justify-content:space-between;align-items:center;margin-bottom:7px;font-size:.87rem;font-weight:650}output{color:var(--a)}input[type=range]{width:100%;accent-color:var(--a)}select{width:100%;padding:10px;background:#0b1929;border:1px solid var(--line);border-radius:8px}.actions{display:flex;gap:9px;margin-top:20px}.actions button{flex:1;padding:10px;border:1px solid var(--line);border-radius:8px;background:#1a3048;font-weight:700}.actions .primary{background:var(--a);color:#07131e;border-color:var(--a)}.info{margin-top:16px;padding:17px}.info p{margin:0;color:var(--muted)}.facts{display:grid;grid-template-columns:repeat(3,1fr);gap:9px;margin-top:13px}.fact{padding:9px 11px;background:#0b1929;border:1px solid var(--line);border-radius:9px}.fact small{display:block;color:var(--muted);font-size:.72rem}.fact strong{font-size:.85rem}.note{font-size:.75rem;color:#8296ac;margin-top:13px}
+		@media(max-width:760px){.grid{grid-template-columns:1fr}canvas{height:300px}}@media(max-width:440px){main{padding:23px 13px}canvas{height:260px}.facts{gap:5px}.fact{padding:8px}.fact strong{font-size:.75rem}}
+	</style>
+</head>
+<body>
+	<main>
+		<header><div class="tag">Interactive physics model</div><h1>Nuclear radiation</h1><p>Compare alpha, beta and gamma radiation and see how shielding changes their paths.</p></header>
+		<div class="grid">
+			<section class="card" aria-label="Radiation animation">
+				<div class="bar"><span>Particle path visualizer</span><span class="status" id="status">● Running</span></div>
+				<canvas id="scene" aria-label="Animated radiation particles travelling from a source to a detector"></canvas>
+				<div class="legend"><span><i class="dot" style="background:var(--a)"></i>Alpha · helium nucleus</span><span><i class="dot" style="background:var(--b)"></i>Beta · electron</span><span><i class="dot" style="background:var(--g)"></i>Gamma · photon</span></div>
+			</section>
+			<aside class="card controls">
+				<h2>Simulation controls</h2>
+				<div class="types" role="group" aria-label="Radiation type"><button class="type active" data-type="alpha" aria-pressed="true">Alpha</button><button class="type" data-type="beta" aria-pressed="false">Beta</button><button class="type" data-type="gamma" aria-pressed="false">Gamma</button></div>
+				<div class="control"><div class="label"><label for="rate">Emission rate</label><output id="rateOut">5 / s</output></div><input id="rate" type="range" min="1" max="10" value="5"></div>
+				<div class="control"><div class="label"><label for="shield">Shielding material</label></div><select id="shield"><option value="none">No shielding</option><option value="paper">Paper / skin</option><option value="aluminium">Aluminium</option><option value="lead">Thick lead</option></select></div>
+				<div class="actions"><button class="primary" id="pause">Pause</button><button id="reset">Reset</button></div>
+			</aside>
+		</div>
+		<section class="card info" aria-live="polite"><h2 id="title">Alpha radiation</h2><p id="description">Alpha particles are helium nuclei. They ionise strongly but travel only a short distance in air and are stopped by paper or the outer layer of skin.</p><div class="facts"><div class="fact"><small>Charge</small><strong id="charge">+2</strong></div><div class="fact"><small>Penetration</small><strong id="penetration">Low</strong></div><div class="fact"><small>Typical shield</small><strong id="typical">Paper</strong></div></div><div class="note">Illustrative qualitative model only; particle counts and shielding are not calibrated dose or safety measurements.</div></section>
+	</main>
+	<script>
+		(()=>{
+			const canvas=document.getElementById('scene'),ctx=canvas.getContext('2d'),rate=document.getElementById('rate'),shield=document.getElementById('shield');
+			const colors={alpha:'#55d9ec',beta:'#ffca70',gamma:'#c4a0ff'};
+			const data={alpha:{title:'Alpha radiation',description:'Alpha particles are helium nuclei. They ionise strongly but travel only a short distance in air and are stopped by paper or the outer layer of skin.',charge:'+2',penetration:'Low',typical:'Paper'},beta:{title:'Beta radiation',description:'Beta-minus radiation consists of fast electrons. It penetrates farther than alpha radiation, but a sheet of aluminium can reduce its passage.',charge:'−1',penetration:'Medium',typical:'Aluminium'},gamma:{title:'Gamma radiation',description:'Gamma rays are high-energy electromagnetic photons with no electric charge. Dense, thick materials such as lead reduce their intensity.',charge:'0',penetration:'High',typical:'Thick lead'}};
+			const transmission={alpha:{paper:.02,aluminium:.01,lead:.01},beta:{paper:.86,aluminium:.12,lead:.05},gamma:{paper:.98,aluminium:.78,lead:.28}};
+			let kind='alpha',running=true,particles=[],last=0,acc=0,w=0,h=0,dpr=1;
+			function resize(){const r=canvas.getBoundingClientRect();w=r.width;h=r.height;dpr=Math.min(devicePixelRatio||1,2);canvas.width=w*dpr;canvas.height=h*dpr;ctx.setTransform(dpr,0,0,dpr,0,0)}
+			function layout(){return{sx:w*.13,bx:w*.62,dx:w*.87,y:h*.51}}
+			function text(s,x,y){ctx.fillStyle='#9aafc5';ctx.font='700 9px system-ui';ctx.textAlign='center';ctx.fillText(s,x,y)}
+			function draw(){ctx.clearRect(0,0,w,h);const{sx,bx,dx,y}=layout();ctx.setLineDash([4,7]);ctx.strokeStyle='#29415c';ctx.beginPath();ctx.moveTo(sx+20,y);ctx.lineTo(dx-18,y);ctx.stroke();ctx.setLineDash([]);
+				const glow=ctx.createRadialGradient(sx,y,2,sx,y,38);glow.addColorStop(0,colors[kind]+'66');glow.addColorStop(1,colors[kind]+'00');ctx.fillStyle=glow;ctx.beginPath();ctx.arc(sx,y,38,0,Math.PI*2);ctx.fill();ctx.fillStyle='#20364e';ctx.strokeStyle='#8ba3bc';ctx.lineWidth=1.5;ctx.beginPath();ctx.roundRect(sx-15,y-24,30,48,7);ctx.fill();ctx.stroke();ctx.fillStyle=colors[kind];ctx.beginPath();ctx.arc(sx,y,6,0,Math.PI*2);ctx.fill();text('SOURCE',sx,y+46);
+				if(shield.value!=='none'){const names={paper:'PAPER',aluminium:'ALUMINIUM',lead:'LEAD'},fills={paper:'#dce5eb',aluminium:'#7892a7',lead:'#827896'};ctx.fillStyle=fills[shield.value];ctx.strokeStyle='#d5e0eb';ctx.beginPath();ctx.roundRect(bx-10,y-53,20,106,4);ctx.fill();ctx.stroke();ctx.fillStyle='#102036';ctx.font='bold 9px system-ui';ctx.fillText(shield.value==='paper'?'P':shield.value==='aluminium'?'Al':'Pb',bx,y+3);text(names[shield.value],bx,y+70)}else text('NO SHIELD',bx,y+70);
+				ctx.fillStyle='#17364a';ctx.strokeStyle='#4ba9bc';ctx.beginPath();ctx.roundRect(dx-13,y-29,26,58,6);ctx.fill();ctx.stroke();ctx.fillStyle='#77e5f2';ctx.beginPath();ctx.arc(dx,y,5,0,Math.PI*2);ctx.fill();text('DETECTOR',dx,y+46);
+				for(const p of particles){ctx.save();ctx.strokeStyle=ctx.fillStyle=colors[p.kind];ctx.shadowColor=colors[p.kind];ctx.shadowBlur=10;if(p.kind==='gamma'){ctx.lineWidth=2;ctx.beginPath();for(let x=p.x-10;x<=p.x+10;x+=2){const yy=p.y+Math.sin((x-p.x)*.7+p.phase)*4;x===p.x-10?ctx.moveTo(x,yy):ctx.lineTo(x,yy)}ctx.stroke()}else{ctx.beginPath();ctx.arc(p.x,p.y,p.kind==='alpha'?5:3.5,0,Math.PI*2);ctx.fill();if(p.kind==='alpha'){ctx.fillStyle='#e8fdff';ctx.font='bold 7px system-ui';ctx.fillText('+',p.x,p.y+2.5)}}ctx.restore()}}
+			function emit(){const{sx,y}=layout();particles.push({kind,x:sx+18,y:y+(Math.random()-.5)*12,speed:(kind==='alpha'?105:kind==='beta'?165:220)*(.8+Math.random()*.4),phase:Math.random()*6.28,checked:false})}
+			function animate(now){if(!w||!h)resize();const dt=Math.min((now-(last||now))/1000,.05);last=now;if(running){acc+=dt*Number(rate.value);while(acc>=1){emit();acc--}const{bx,dx}=layout();particles=particles.filter(p=>{p.x+=p.speed*dt;if(shield.value!=='none'&&!p.checked&&p.x>=bx-13){p.checked=true;if(Math.random()>transmission[p.kind][shield.value])return false}return p.x<dx-16&&p.x<w+12})}draw();requestAnimationFrame(animate)}
+			document.querySelectorAll('.type').forEach(button=>button.addEventListener('click',()=>{kind=button.dataset.type;document.querySelectorAll('.type').forEach(b=>{const active=b===button;b.classList.toggle('active',active);b.setAttribute('aria-pressed',String(active))});for(const key of ['title','description','charge','penetration','typical'])document.getElementById(key).textContent=data[kind][key];draw()}));
+			rate.addEventListener('input',()=>document.getElementById('rateOut').textContent=rate.value+' / s');shield.addEventListener('change',draw);
+			document.getElementById('pause').addEventListener('click',e=>{running=!running;e.currentTarget.textContent=running?'Pause':'Resume';document.getElementById('status').textContent=running?'● Running':'Ⅱ Paused'});
+			document.getElementById('reset').addEventListener('click',()=>{particles=[];acc=0;last=0;draw()});window.addEventListener('resize',resize);resize();requestAnimationFrame(animate)
+		})();
+	</script>
+</body>
+</html>

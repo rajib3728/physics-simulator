@@ -1,0 +1,237 @@
+<!doctype html>
+<html lang="en">
+<head>
+	<meta charset="utf-8">
+	<meta name="viewport" content="width=device-width, initial-scale=1">
+	<title>Planck's Law — Blackbody Radiation</title>
+	<style>
+		:root {
+			color-scheme: dark;
+			--bg: #07111f;
+			--panel: #101e30;
+			--muted: #9fb1c8;
+			--text: #edf5ff;
+			--cyan: #54d6ff;
+			--gold: #ffbf69;
+		}
+		* { box-sizing: border-box; }
+		body {
+			margin: 0;
+			min-height: 100vh;
+			padding: 28px 18px;
+			color: var(--text);
+			background: radial-gradient(ellipse at 50% 0%, #142944 0, var(--bg) 62%);
+			font: 16px/1.5 system-ui, -apple-system, Segoe UI, sans-serif;
+		}
+		main { width: min(1050px, 100%); margin: auto; }
+		header { text-align: center; margin-bottom: 22px; }
+		h1 { margin: 0 0 5px; font-size: clamp(1.7rem, 4vw, 2.5rem); }
+		header p { margin: 0; color: var(--muted); }
+		.panel {
+			padding: clamp(16px, 3vw, 26px);
+			border: 1px solid #263a53;
+			border-radius: 16px;
+			background: color-mix(in srgb, var(--panel) 94%, transparent);
+			box-shadow: 0 18px 50px #0005;
+		}
+		.controls { display: flex; flex-wrap: wrap; align-items: center; gap: 16px 24px; }
+		.temperature { flex: 1 1 270px; }
+		.temp-heading { display: flex; align-items: baseline; justify-content: space-between; gap: 12px; margin-bottom: 8px; }
+		.temp-value { color: var(--gold); font-size: 1.25rem; font-weight: 700; font-variant-numeric: tabular-nums; }
+		input[type="range"] { width: 100%; accent-color: var(--gold); cursor: pointer; }
+		button {
+			border: 1px solid #41617e; border-radius: 9px; padding: 10px 16px;
+			color: var(--text); background: #19304a; font: inherit; font-weight: 650; cursor: pointer;
+		}
+		button:hover { background: #244463; }
+		button:focus-visible, input:focus-visible { outline: 2px solid var(--cyan); outline-offset: 3px; }
+		.readout { min-width: 180px; color: var(--muted); font-size: .92rem; }
+		.readout strong { color: var(--text); }
+		.chart-wrap { margin-top: 20px; }
+		canvas { display: block; width: 100%; height: 390px; }
+		.legend { display: flex; justify-content: center; flex-wrap: wrap; gap: 18px; margin-top: 8px; color: var(--muted); font-size: .9rem; }
+		.key { display: inline-flex; align-items: center; gap: 8px; }
+		.swatch { display: inline-block; width: 24px; border-top: 3px solid var(--cyan); }
+		.swatch.rj { border-top: 2px dashed var(--gold); }
+		.equation { margin: 22px 0 0; padding: 14px; border-radius: 10px; background: #091625; text-align: center; }
+		.formula { display: block; margin: 3px 0; color: #d7eaff; font: 1.05rem Georgia, serif; }
+		.note { margin: 10px 0 0; color: var(--muted); text-align: center; font-size: .85rem; }
+		@media (max-width: 600px) {
+			body { padding: 20px 12px; }
+			canvas { height: 310px; }
+			.readout { flex: 1 1 100%; }
+		}
+	</style>
+</head>
+<body>
+	<main>
+		<header>
+			<h1>Planck's Law</h1>
+			<p>Explore how temperature shapes the spectrum of blackbody radiation.</p>
+		</header>
+
+		<section class="panel" aria-label="Blackbody radiation simulation">
+			<div class="controls">
+				<div class="temperature">
+					<div class="temp-heading">
+						<label for="temperature">Blackbody temperature</label>
+						<output class="temp-value" id="tempValue" for="temperature">5800 K</output>
+					</div>
+					<input id="temperature" type="range" min="1000" max="10000" step="100" value="5800">
+				</div>
+				<button id="animateButton" type="button" aria-pressed="false">▶ Animate temperature</button>
+				<div class="readout" aria-live="polite">
+					Peak wavelength: <strong id="peakValue">—</strong><br>
+					Wien's law: <strong>λ<sub>max</sub>T ≈ 2.898 × 10<sup>−3</sup> m·K</strong>
+				</div>
+			</div>
+
+			<div class="chart-wrap">
+				<canvas id="spectrum" aria-label="Graph of spectral radiance versus wavelength"></canvas>
+				<div class="legend">
+					<span class="key"><i class="swatch"></i>Planck spectrum</span>
+					<span class="key"><i class="swatch rj"></i>Rayleigh–Jeans approximation</span>
+				</div>
+			</div>
+
+			<div class="equation">
+				<span class="formula">B<sub>λ</sub>(T) = (2hc² / λ⁵) / [exp(hc / λk<sub>B</sub>T) − 1]</span>
+				<small>Spectral radiance per unit wavelength · wavelength shown in micrometres</small>
+			</div>
+			<p class="note">The dashed classical approximation diverges at short wavelengths—the ultraviolet catastrophe.</p>
+		</section>
+	</main>
+
+	<script>
+		(() => {
+			const h = 6.62607015e-34;
+			const c = 299792458;
+			const kB = 1.380649e-23;
+			const bWien = 2.897771955e-3;
+			const lambdaMin = 0.1e-6;
+			const lambdaMax = 3.0e-6;
+			const canvas = document.getElementById('spectrum');
+			const ctx = canvas.getContext('2d');
+			const slider = document.getElementById('temperature');
+			const tempValue = document.getElementById('tempValue');
+			const peakValue = document.getElementById('peakValue');
+			const button = document.getElementById('animateButton');
+			let animating = false;
+			let lastTime = 0;
+			let direction = 1;
+
+			function planck(lambda, temperature) {
+				const x = h * c / (lambda * kB * temperature);
+				if (x > 700) return 0;
+				return (2 * h * c * c) / (Math.pow(lambda, 5) * Math.expm1(x));
+			}
+
+			function rayleighJeans(lambda, temperature) {
+				return (2 * c * kB * temperature) / Math.pow(lambda, 4);
+			}
+
+			function draw() {
+				const rect = canvas.getBoundingClientRect();
+				if (!rect.width || !rect.height) return;
+				const dpr = Math.min(window.devicePixelRatio || 1, 2);
+				canvas.width = Math.round(rect.width * dpr);
+				canvas.height = Math.round(rect.height * dpr);
+				ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
+
+				const width = rect.width;
+				const height = rect.height;
+				const margin = { left: 70, right: 18, top: 18, bottom: 48 };
+				const plotW = width - margin.left - margin.right;
+				const plotH = height - margin.top - margin.bottom;
+				const T = Number(slider.value);
+				tempValue.value = `${T.toLocaleString()} K`;
+				tempValue.textContent = `${T.toLocaleString()} K`;
+				peakValue.textContent = `${(bWien / T * 1e6).toFixed(2)} µm`;
+
+				const samples = 240;
+				const planckData = [];
+				const rjData = [];
+				let maxValue = 0;
+				for (let i = 0; i <= samples; i++) {
+					const lambda = lambdaMin + (lambdaMax - lambdaMin) * i / samples;
+					const p = planck(lambda, T) / 1e6;
+					const rj = rayleighJeans(lambda, T) / 1e6;
+					planckData.push(p);
+					rjData.push(rj);
+					maxValue = Math.max(maxValue, p);
+				}
+				const yMax = maxValue * 1.12;
+				const xAt = i => margin.left + (i / samples) * plotW;
+				const yAt = value => margin.top + plotH * (1 - Math.min(value, yMax) / yMax);
+
+				ctx.clearRect(0, 0, width, height);
+				ctx.font = '12px system-ui, sans-serif';
+				ctx.lineWidth = 1;
+				for (let i = 0; i <= 4; i++) {
+					const y = margin.top + plotH * i / 4;
+					ctx.strokeStyle = '#294057';
+					ctx.beginPath(); ctx.moveTo(margin.left, y); ctx.lineTo(width - margin.right, y); ctx.stroke();
+					const label = (yMax * (1 - i / 4) / 1e6).toPrecision(2);
+					ctx.fillStyle = '#9fb1c8';
+					ctx.textAlign = 'right'; ctx.textBaseline = 'middle';
+					ctx.fillText(label, margin.left - 9, y);
+				}
+				for (let i = 0; i <= 6; i++) {
+					const x = margin.left + plotW * i / 6;
+					ctx.strokeStyle = '#294057';
+					ctx.beginPath(); ctx.moveTo(x, margin.top); ctx.lineTo(x, margin.top + plotH); ctx.stroke();
+					ctx.fillStyle = '#9fb1c8'; ctx.textAlign = 'center'; ctx.textBaseline = 'top';
+					ctx.fillText((lambdaMin * 1e6 + (lambdaMax - lambdaMin) * 1e6 * i / 6).toFixed(1), x, margin.top + plotH + 9);
+				}
+				ctx.strokeStyle = '#8195aa'; ctx.lineWidth = 1.2;
+				ctx.beginPath(); ctx.moveTo(margin.left, margin.top); ctx.lineTo(margin.left, margin.top + plotH); ctx.lineTo(width - margin.right, margin.top + plotH); ctx.stroke();
+
+				function plot(data, color, dashed, clip) {
+					ctx.save();
+					if (clip) {
+						ctx.beginPath(); ctx.rect(margin.left, margin.top, plotW, plotH); ctx.clip();
+					}
+					ctx.beginPath();
+					data.forEach((value, i) => {
+						const x = xAt(i), y = yAt(value);
+						if (i === 0) ctx.moveTo(x, y); else ctx.lineTo(x, y);
+					});
+					ctx.strokeStyle = color; ctx.lineWidth = dashed ? 2 : 3;
+					ctx.setLineDash(dashed ? [7, 5] : []); ctx.stroke();
+					ctx.restore();
+				}
+				plot(rjData, '#ffbf69', true, true);
+				plot(planckData, '#54d6ff', false, false);
+
+				ctx.fillStyle = '#c9d7e8'; ctx.textAlign = 'center'; ctx.textBaseline = 'alphabetic';
+				ctx.fillText('Wavelength (µm)', margin.left + plotW / 2, height - 5);
+				ctx.save(); ctx.translate(17, margin.top + plotH / 2); ctx.rotate(-Math.PI / 2);
+				ctx.fillText('Spectral radiance (MW·sr⁻¹·m⁻²·µm⁻¹)', 0, 0); ctx.restore();
+			}
+
+			function animate(time) {
+				if (!animating) return;
+				if (time - lastTime > 35) {
+					let value = Number(slider.value) + direction * 100;
+					if (value >= Number(slider.max)) { value = Number(slider.max); direction = -1; }
+					if (value <= Number(slider.min)) { value = Number(slider.min); direction = 1; }
+					slider.value = value;
+					draw();
+					lastTime = time;
+				}
+				requestAnimationFrame(animate);
+			}
+
+			slider.addEventListener('input', draw);
+			window.addEventListener('resize', draw);
+			button.addEventListener('click', () => {
+				animating = !animating;
+				button.textContent = animating ? '❚❚ Pause animation' : '▶ Animate temperature';
+				button.setAttribute('aria-pressed', String(animating));
+				if (animating) { lastTime = 0; requestAnimationFrame(animate); }
+			});
+			draw();
+		})();
+	</script>
+</body>
+</html>

@@ -1,0 +1,310 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+	<meta charset="UTF-8" />
+	<meta name="viewport" content="width=device-width, initial-scale=1.0" />
+	<meta name="theme-color" content="#07111e" />
+	<title>Reactor Core — Chain Reaction Visualizer</title>
+	<style>
+		:root {
+			color-scheme: dark;
+			--bg: #07111e;
+			--panel: #0d1b2b;
+			--line: #20344a;
+			--muted: #91a6ba;
+			--text: #e8f1fa;
+			--cyan: #51d8e8;
+			--amber: #ffb454;
+			--green: #64e6a5;
+		}
+		* { box-sizing: border-box; }
+		body {
+			margin: 0;
+			min-height: 100vh;
+			padding: 28px;
+			display: grid;
+			place-items: center;
+			background: radial-gradient(ellipse at 50% 0%, #142941 0, var(--bg) 62%);
+			color: var(--text);
+			font: 15px/1.5 system-ui, -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif;
+		}
+		.app { width: min(1120px, 100%); }
+		header { display: flex; justify-content: space-between; align-items: end; gap: 20px; margin-bottom: 20px; }
+		.eyebrow { color: var(--cyan); text-transform: uppercase; letter-spacing: .16em; font-size: 11px; font-weight: 750; }
+		h1 { margin: 5px 0 0; font-size: clamp(26px, 4vw, 38px); letter-spacing: -.04em; }
+		.subtitle { margin: 7px 0 0; max-width: 650px; color: var(--muted); }
+		.status { display: flex; align-items: center; gap: 8px; color: var(--green); white-space: nowrap; font-size: 13px; }
+		.status-dot { width: 8px; height: 8px; background: currentColor; border-radius: 50%; box-shadow: 0 0 12px currentColor; }
+		.layout { display: grid; grid-template-columns: minmax(0, 1fr) 280px; gap: 16px; }
+		.card { border: 1px solid var(--line); border-radius: 16px; background: linear-gradient(145deg, rgba(15,31,48,.96), rgba(9,22,36,.96)); box-shadow: 0 18px 55px #0003; overflow: hidden; }
+		.canvas-wrap { position: relative; min-height: 450px; }
+		canvas { display: block; width: 100%; height: 450px; }
+		.canvas-label { position: absolute; top: 16px; left: 18px; color: #a9bfd2; font-size: 11px; letter-spacing: .12em; text-transform: uppercase; pointer-events: none; }
+		.legend { position: absolute; left: 18px; bottom: 14px; display: flex; gap: 16px; color: var(--muted); font-size: 11px; pointer-events: none; }
+		.legend span { display: flex; align-items: center; gap: 6px; }
+		.key { width: 8px; height: 8px; border-radius: 50%; background: var(--amber); }
+		.key.neutron { background: var(--cyan); }
+		.key.rod { width: 4px; height: 12px; border-radius: 2px; background: #d7e5ef; }
+		.side { padding: 20px; }
+		h2 { margin: 0 0 16px; font-size: 15px; }
+		.metric { padding: 13px 0; border-top: 1px solid #1c3045; }
+		.metric-head { display: flex; justify-content: space-between; align-items: baseline; gap: 10px; color: var(--muted); font-size: 12px; }
+		.metric strong { display: block; margin-top: 3px; font-size: 23px; letter-spacing: -.03em; color: var(--text); }
+		.unit { font-size: 11px; color: var(--muted); }
+		.controls { display: flex; gap: 9px; margin-top: 18px; }
+		button { border: 1px solid #2b435a; border-radius: 9px; padding: 9px 13px; color: var(--text); background: #13273a; font: inherit; font-size: 13px; cursor: pointer; transition: background .2s, border-color .2s; }
+		button:hover { background: #1a354c; border-color: #42637f; }
+		button.primary { flex: 1; background: #126177; border-color: #1a8198; }
+		button.primary:hover { background: #16778e; }
+		.slider-block { margin-top: 22px; }
+		.slider-title { display: flex; justify-content: space-between; margin-bottom: 8px; color: var(--muted); font-size: 12px; }
+		input[type="range"] { width: 100%; accent-color: var(--cyan); cursor: pointer; }
+		.hint { margin: 7px 0 0; color: #738ba1; font-size: 11px; }
+		.note { padding: 16px 19px; border-top: 1px solid var(--line); color: #9cb1c4; font-size: 12px; }
+		.note b { color: #dce8f2; }
+		@media (max-width: 760px) {
+			body { padding: 18px 12px; }
+			header { align-items: start; flex-direction: column; }
+			.layout { grid-template-columns: 1fr; }
+			.canvas-wrap { min-height: 360px; }
+			canvas { height: 360px; }
+			.side { display: grid; grid-template-columns: 1fr 1fr; gap: 0 18px; }
+			.side h2, .controls, .slider-block { grid-column: 1 / -1; }
+			.metric { padding: 10px 0; }
+		}
+	</style>
+</head>
+<body>
+	<main class="app">
+		<header>
+			<div>
+				<div class="eyebrow">Interactive physics · conceptual model</div>
+				<h1>Reactor Core</h1>
+				<p class="subtitle">Watch a simplified, controlled fission chain reaction unfold inside a reactor core.</p>
+			</div>
+			<div class="status"><span class="status-dot" id="statusDot"></span><span id="statusText">Running</span></div>
+		</header>
+
+		<section class="layout" aria-label="Reactor simulation">
+			<div class="card">
+				<div class="canvas-wrap">
+					<canvas id="core" aria-label="Animated conceptual reactor core showing fuel, neutrons, and control rods"></canvas>
+					<div class="canvas-label">Core cross-section</div>
+					<div class="legend">
+						<span><i class="key"></i> Fuel</span>
+						<span><i class="key neutron"></i> Neutrons</span>
+						<span><i class="key rod"></i> Control rods</span>
+					</div>
+				</div>
+				<div class="note"><b>How to read this:</b> In this illustrative model, moving control rods farther into the core absorbs more neutrons and slows the chain reaction. It is not an engineering or reactor-operation simulator.</div>
+			</div>
+
+			<aside class="card side">
+				<h2>Core indicators</h2>
+				<div class="metric">
+					<div class="metric-head"><span>Relative activity</span><span class="unit">illustrative</span></div>
+					<strong id="activity">0%</strong>
+				</div>
+				<div class="metric">
+					<div class="metric-head"><span>Fission events</span><span class="unit">this session</span></div>
+					<strong id="events">0</strong>
+				</div>
+				<div class="metric">
+					<div class="metric-head"><span>Neutrons in core</span><span class="unit">particles</span></div>
+					<strong id="neutronCount">0</strong>
+				</div>
+				<div class="controls">
+					<button class="primary" id="toggleBtn" type="button">Pause</button>
+					<button id="resetBtn" type="button">Reset</button>
+				</div>
+				<div class="slider-block">
+					<div class="slider-title"><label for="rods">Control rod insertion</label><span id="rodValue">25%</span></div>
+					<input id="rods" type="range" min="0" max="100" value="25" aria-describedby="rodHint" />
+					<p class="hint" id="rodHint">Higher insertion absorbs more neutrons.</p>
+				</div>
+			</aside>
+		</section>
+	</main>
+
+	<script>
+		(() => {
+			const canvas = document.getElementById('core');
+			const ctx = canvas.getContext('2d');
+			const slider = document.getElementById('rods');
+			const activityEl = document.getElementById('activity');
+			const eventsEl = document.getElementById('events');
+			const countEl = document.getElementById('neutronCount');
+			const toggleBtn = document.getElementById('toggleBtn');
+			const statusText = document.getElementById('statusText');
+			const statusDot = document.getElementById('statusDot');
+			const rodValue = document.getElementById('rodValue');
+			const TAU = Math.PI * 2;
+			let width = 0, height = 0, dpr = 1, running = true, lastTime = 0;
+			let particles = [], flashes = [], eventCount = 0, spawnClock = 0;
+			let fuel = [], rodX = [], activity = 0;
+
+			function resize() {
+				const rect = canvas.getBoundingClientRect();
+				dpr = Math.min(window.devicePixelRatio || 1, 2);
+				width = rect.width; height = rect.height;
+				canvas.width = Math.round(width * dpr); canvas.height = Math.round(height * dpr);
+				ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
+				makeCore();
+			}
+
+			function makeCore() {
+				fuel = []; rodX = [];
+				const cols = Math.max(7, Math.floor(width / 48));
+				const rows = Math.max(5, Math.floor((height - 90) / 48));
+				const left = width * .17, top = 64;
+				const stepX = width * .66 / Math.max(cols - 1, 1);
+				const stepY = Math.min(42, (height - 110) / Math.max(rows - 1, 1));
+				for (let r = 0; r < rows; r++) for (let c = 0; c < cols; c++) {
+					fuel.push({ x: left + c * stepX, y: top + r * stepY, r: 8, glow: 0 });
+				}
+				const rodCount = Math.max(3, Math.floor(cols / 3));
+				for (let i = 0; i < rodCount; i++) rodX.push(left + (i + .5) * (width * .66 / rodCount));
+			}
+
+			function emit(x, y, angle, speed = 80) {
+				if (particles.length >= 180) return;
+				particles.push({ x, y, vx: Math.cos(angle) * speed, vy: Math.sin(angle) * speed, life: 3.2, age: 0 });
+			}
+
+			function reset() {
+				particles = []; flashes = []; eventCount = 0; spawnClock = 0; activity = 0;
+				const center = fuel[Math.floor(fuel.length / 2)];
+				if (center) emit(center.x, center.y, Math.random() * TAU, 78);
+				updateReadouts();
+			}
+
+			function updateReadouts() {
+				activityEl.textContent = `${Math.round(activity)}%`;
+				eventsEl.textContent = eventCount.toLocaleString();
+				countEl.textContent = particles.length.toString();
+			}
+
+			function drawCore(now) {
+				ctx.clearRect(0, 0, width, height);
+				const inset = Math.max(24, width * .055);
+				const coreTop = 48, coreH = height - 90;
+				ctx.fillStyle = '#091522';
+				ctx.strokeStyle = '#28415a';
+				ctx.lineWidth = 1;
+				roundRect(ctx, inset, coreTop, width - inset * 2, coreH, 14);
+				ctx.fill(); ctx.stroke();
+
+				// Core fuel elements
+				for (const cell of fuel) {
+					if (cell.glow > 0) cell.glow = Math.max(0, cell.glow - .035);
+					const glow = cell.glow;
+					if (glow > 0) {
+						const halo = ctx.createRadialGradient(cell.x, cell.y, 2, cell.x, cell.y, 24);
+						halo.addColorStop(0, `rgba(255,174,79,${glow * .36})`);
+						halo.addColorStop(1, 'rgba(255,174,79,0)');
+						ctx.fillStyle = halo; ctx.beginPath(); ctx.arc(cell.x, cell.y, 24, 0, TAU); ctx.fill();
+					}
+					ctx.fillStyle = glow > .1 ? '#ffc06a' : '#9d592f';
+					ctx.beginPath(); ctx.arc(cell.x, cell.y, cell.r, 0, TAU); ctx.fill();
+					ctx.strokeStyle = glow > .1 ? '#ffe0a6' : '#db8e50'; ctx.lineWidth = 1;
+					ctx.beginPath(); ctx.arc(cell.x, cell.y, cell.r, 0, TAU); ctx.stroke();
+					ctx.fillStyle = '#ffe0ad'; ctx.globalAlpha = .7; ctx.beginPath(); ctx.arc(cell.x - 2, cell.y - 2, 2, 0, TAU); ctx.fill(); ctx.globalAlpha = 1;
+				}
+
+				// Control rods visually extend from the top; insertion changes their depth.
+				const insertion = Number(slider.value) / 100;
+				const rodDepth = 28 + insertion * (coreH - 34);
+				for (const x of rodX) {
+					ctx.fillStyle = '#9eb4c6'; ctx.strokeStyle = '#d1dfeb'; ctx.lineWidth = 1;
+					roundRect(ctx, x - 4, coreTop - 8, 8, rodDepth, 4); ctx.fill(); ctx.stroke();
+					ctx.fillStyle = '#d5e2eb'; ctx.beginPath(); ctx.arc(x, coreTop - 5, 5, 0, TAU); ctx.fill();
+				}
+
+				// Animated neutrons
+				for (const p of particles) {
+					const alpha = Math.max(0, 1 - p.age / p.life);
+					ctx.globalAlpha = alpha;
+					ctx.shadowColor = '#51d8e8'; ctx.shadowBlur = 12;
+					ctx.fillStyle = '#8ff4ff'; ctx.beginPath(); ctx.arc(p.x, p.y, 3.2, 0, TAU); ctx.fill();
+					ctx.shadowBlur = 0;
+					ctx.globalAlpha = alpha * .35; ctx.strokeStyle = '#51d8e8'; ctx.lineWidth = 1.3;
+					ctx.beginPath(); ctx.moveTo(p.x, p.y); ctx.lineTo(p.x - p.vx * .08, p.y - p.vy * .08); ctx.stroke();
+					ctx.globalAlpha = 1;
+				}
+
+				// Brief, subtle fission flashes
+				flashes = flashes.filter(f => now - f.time < 450);
+				for (const f of flashes) {
+					const t = (now - f.time) / 450;
+					ctx.globalAlpha = 1 - t;
+					ctx.strokeStyle = '#ffd18b'; ctx.lineWidth = 1.5;
+					ctx.beginPath(); ctx.arc(f.x, f.y, 5 + t * 22, 0, TAU); ctx.stroke();
+					ctx.globalAlpha = 1;
+				}
+			}
+
+			function roundRect(c, x, y, w, h, r) {
+				c.beginPath(); c.roundRect(x, y, w, h, r);
+			}
+
+			function step(dt, now) {
+				const insertion = Number(slider.value) / 100;
+				const absorption = .12 + insertion * .72;
+				let hits = 0;
+				for (let i = particles.length - 1; i >= 0; i--) {
+					const p = particles[i];
+					p.x += p.vx * dt; p.y += p.vy * dt; p.age += dt;
+					if (p.age > p.life || p.x < 22 || p.x > width - 22 || p.y < 34 || p.y > height - 26) {
+						particles.splice(i, 1); continue;
+					}
+					// Neutron capture is an intentionally probabilistic visual abstraction.
+					if (Math.random() < absorption * dt * .42) { particles.splice(i, 1); continue; }
+					if (Math.random() < dt * 1.05) {
+						let nearest = null, best = 19 * 19;
+						for (const cell of fuel) {
+							const dx = p.x - cell.x, dy = p.y - cell.y, d2 = dx * dx + dy * dy;
+							if (d2 < best) { best = d2; nearest = cell; }
+						}
+						if (nearest) {
+							nearest.glow = 1; flashes.push({ x: nearest.x, y: nearest.y, time: now });
+							eventCount++; hits++;
+							const spread = Math.max(1, Math.round(2.4 * (1 - insertion * .72)));
+							for (let n = 0; n < spread; n++) emit(nearest.x, nearest.y, Math.random() * TAU, 55 + Math.random() * 65);
+							particles.splice(i, 1);
+						}
+					}
+				}
+				spawnClock += dt;
+				if (particles.length < 2 && spawnClock > 2.2 && insertion < .8) {
+					const cell = fuel[Math.floor(Math.random() * fuel.length)];
+					if (cell) emit(cell.x, cell.y, Math.random() * TAU, 68);
+					spawnClock = 0;
+				}
+				const target = Math.min(100, particles.length / 1.25);
+				activity += (target - activity) * Math.min(1, dt * 2);
+				if (hits) updateReadouts();
+			}
+
+			function frame(now) {
+				const dt = Math.min((now - (lastTime || now)) / 1000, .04);
+				lastTime = now;
+				if (running) step(dt, now);
+				drawCore(now);
+				updateReadouts();
+				requestAnimationFrame(frame);
+			}
+
+			toggleBtn.addEventListener('click', () => {
+				running = !running;
+				toggleBtn.textContent = running ? 'Pause' : 'Resume';
+				statusText.textContent = running ? 'Running' : 'Paused';
+				statusDot.style.color = running ? 'var(--green)' : 'var(--amber)';
+			});
+			document.getElementById('resetBtn').addEventListener('click', reset);
+			slider.addEventListener('input', () => { rodValue.textContent = `${slider.value}%`; });
+			window.addEventListener('resize', resize);
+			resize(); reset(); requestAnimationFrame(frame);
+		})();
+	</script>
+</body>
+</html>

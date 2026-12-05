@@ -1,0 +1,80 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+	<meta charset="UTF-8">
+	<meta name="viewport" content="width=device-width, initial-scale=1">
+	<title>Torricelli’s Theorem — Interactive Simulation</title>
+	<style>
+		:root{color-scheme:dark;--bg:#081523;--panel:#102238;--line:#29415a;--text:#edf7ff;--muted:#9bb0c4;--cyan:#61deef;--green:#8aefc5}
+		*{box-sizing:border-box}body{margin:0;min-height:100vh;padding:28px 18px;background:radial-gradient(ellipse at 50% 0,#173654,var(--bg) 65%);color:var(--text);font:15px/1.5 system-ui,-apple-system,"Segoe UI",sans-serif}
+		main{width:min(1060px,100%);margin:auto}header{margin-bottom:20px}.tag{color:var(--cyan);font-size:11px;font-weight:800;letter-spacing:.18em;text-transform:uppercase}h1{margin:5px 0;font-size:clamp(28px,5vw,40px);letter-spacing:-.04em}.intro{margin:0;color:var(--muted)}
+		.layout{display:grid;grid-template-columns:minmax(0,1.55fr) minmax(280px,.85fr);gap:16px}.card{border:1px solid var(--line);border-radius:16px;background:rgba(13,30,49,.95);overflow:hidden;box-shadow:0 18px 45px #0003}.scene{position:relative;min-height:400px}canvas{display:block;width:100%;height:400px}.scene-label{position:absolute;top:15px;left:17px;color:#c3d5e5;font-size:11px;letter-spacing:.12em;text-transform:uppercase;pointer-events:none}
+		.controls{padding:20px}h2{font-size:15px;margin:0 0 16px}.control{margin:0 0 17px}.row{display:flex;justify-content:space-between;gap:12px;margin-bottom:7px;color:#d0deeb;font-size:13px}output{color:var(--cyan);font-weight:700;font-variant-numeric:tabular-nums}input[type=range]{width:100%;margin:0;accent-color:var(--cyan);cursor:pointer}
+		.buttons{display:flex;gap:9px;margin:20px 0 15px}button{min-height:39px;padding:0 14px;border:1px solid var(--line);border-radius:9px;color:var(--text);background:#19334e;font:inherit;font-size:13px;font-weight:700;cursor:pointer}button:hover{background:#234666}.primary{flex:1;background:linear-gradient(110deg,#5ad9e9,#8aefc5);border:0;color:#092031}.primary:hover{filter:brightness(1.08);background:linear-gradient(110deg,#5ad9e9,#8aefc5)}
+		.metrics{display:grid;grid-template-columns:1fr 1fr;gap:9px}.metric{padding:11px;border:1px solid var(--line);border-radius:10px;background:#081726}.metric small{display:block;color:var(--muted);font-size:11px}.metric strong{display:block;margin-top:3px;color:var(--green);font-size:19px;font-variant-numeric:tabular-nums}.formula{display:flex;align-items:center;justify-content:space-between;gap:10px;margin-top:11px;padding:11px 12px;border:1px solid #28708166;border-radius:10px;background:#39cce20c}.formula small{display:block;color:var(--muted);font-size:10px}.equation{font:20px Georgia,serif;white-space:nowrap}.note{margin:12px 1px 0;color:var(--muted);font-size:12px}.foot{margin-top:13px;color:#8095a9;font-size:11px;text-align:center}
+		@media(max-width:740px){body{padding:20px 13px}.layout{grid-template-columns:1fr}.scene,canvas{height:340px;min-height:340px}.controls{padding:17px}}
+	</style>
+</head>
+<body>
+<main>
+	<header><div class="tag">Fluid mechanics · Interactive lab</div><h1>Torricelli’s Theorem</h1><p class="intro">See how the liquid head determines the speed of water flowing from an outlet.</p></header>
+	<section class="layout" aria-label="Torricelli theorem simulation">
+		<div class="card scene"><div class="scene-label">Animated side view · schematic</div><canvas id="scene" aria-label="Tank of water draining through a small outlet"></canvas></div>
+		<section class="card controls" aria-labelledby="controls-title">
+			<h2 id="controls-title">Simulation controls</h2>
+			<div class="control"><div class="row"><label for="head">Water head above outlet, h</label><output id="headOut">2.0 m</output></div><input id="head" type="range" min="0.3" max="5" step="0.1" value="2"></div>
+			<div class="control"><div class="row"><label for="gravity">Gravity, g</label><output id="gravityOut">9.81 m/s²</output></div><input id="gravity" type="range" min="1" max="20" step="0.01" value="9.81"></div>
+			<div class="control"><div class="row"><label for="diameter">Outlet diameter</label><output id="diameterOut">10 mm</output></div><input id="diameter" type="range" min="4" max="24" step="1" value="10"></div>
+			<div class="buttons"><button class="primary" id="toggle" type="button">Ⅱ &nbsp; Pause</button><button id="reset" type="button">↺ &nbsp; Reset</button></div>
+			<div class="metrics" aria-live="polite"><div class="metric"><small>Exit speed · v</small><strong id="speed">6.26 m/s</strong></div><div class="metric"><small>Ideal flow rate · Q</small><strong id="flow">0.49 L/s</strong></div></div>
+			<div class="formula"><div><small>Torricelli’s law</small><small>Ideal, inviscid outflow</small></div><div class="equation">v = √(2gh)</div></div>
+			<p class="note">The jet exits horizontally and follows a projectile path. A greater head means a faster jet. The animation is schematic, not to scale.</p>
+		</section>
+	</section>
+	<p class="foot">Ideal model: atmospheric pressure at the free surface and outlet; friction and tank-level change are neglected.</p>
+</main>
+<script>
+(() => {
+	const canvas=document.getElementById('scene'),ctx=canvas.getContext('2d');
+	const head=document.getElementById('head'),gravity=document.getElementById('gravity'),diameter=document.getElementById('diameter');
+	const $=id=>document.getElementById(id);let W=0,H=0,dpr=1,running=true,last=0,clock=0,drops=[];
+	function update(){
+		const h=+head.value,g=+gravity.value,d=+diameter.value/1000,v=Math.sqrt(2*g*h),q=Math.PI*d*d/4*v*1000;
+		$('headOut').textContent=h.toFixed(1)+' m';$('gravityOut').textContent=g.toFixed(2)+' m/s²';$('diameterOut').textContent=(d*1000).toFixed(0)+' mm';
+		$('speed').textContent=v.toFixed(2)+' m/s';$('flow').textContent=q.toFixed(2)+' L/s';return{h,g,d,v};
+	}
+	function resize(){const r=canvas.getBoundingClientRect();dpr=Math.min(devicePixelRatio||1,2);W=r.width;H=r.height;canvas.width=Math.round(W*dpr);canvas.height=Math.round(H*dpr);ctx.setTransform(dpr,0,0,dpr,0,0)}
+	function frame(now){const dt=Math.min((now-(last||now))/1000,.04);last=now;if(running)clock+=dt;const{h,g,d,v}=update();ctx.clearRect(0,0,W,H);
+		const tx=W*.18,ty=H*.13,tw=Math.min(W*.37,230),th=H*.68,bottom=ty+th,holeX=tx+tw,outletY=bottom-5;
+		// Fine background grid
+		ctx.strokeStyle='rgba(155,190,220,.07)';ctx.lineWidth=1;for(let x=20;x<W;x+=38){ctx.beginPath();ctx.moveTo(x,ty);ctx.lineTo(x,bottom+24);ctx.stroke()}for(let y=ty;y<bottom+24;y+=38){ctx.beginPath();ctx.moveTo(15,y);ctx.lineTo(W-15,y);ctx.stroke()}
+		const waterH=Math.max(32,Math.min(th-22,h/5*(th-22))),waterY=bottom-waterH;
+		const grad=ctx.createLinearGradient(0,waterY,0,bottom);grad.addColorStop(0,'rgba(63,199,225,.56)');grad.addColorStop(1,'rgba(42,112,205,.8)');ctx.fillStyle=grad;ctx.fillRect(tx+4,waterY,tw-8,bottom-waterY-2);
+		ctx.fillStyle='rgba(160,247,255,.55)';ctx.fillRect(tx+4,waterY,tw-8,2);
+		for(let i=0;i<4;i++){ctx.beginPath();ctx.ellipse(tx+25+i*(tw-50)/3,waterY+8+Math.sin(clock*1.6+i)*1.3,2,1,0,0,Math.PI*2);ctx.fillStyle='#b9f9ff66';ctx.fill()}
+		// Open-top transparent tank
+		ctx.strokeStyle='rgba(190,221,246,.85)';ctx.lineWidth=3;ctx.lineCap='round';ctx.beginPath();ctx.moveTo(tx,ty);ctx.lineTo(tx,bottom);ctx.lineTo(holeX,bottom);ctx.moveTo(holeX,ty);ctx.lineTo(holeX,outletY-5);ctx.stroke();
+		ctx.lineWidth=2;ctx.strokeStyle='rgba(190,221,246,.6)';ctx.beginPath();ctx.moveTo(tx-2,ty);ctx.lineTo(tx+18,ty);ctx.moveTo(holeX-18,ty);ctx.lineTo(holeX+2,ty);ctx.stroke();
+		// Hole and head marker
+		const radius=3+d*120;ctx.fillStyle='#081523';ctx.beginPath();ctx.arc(holeX,outletY,radius,0,Math.PI*2);ctx.fill();
+		const mx=tx-21;ctx.strokeStyle='#a5bdd277';ctx.lineWidth=1;ctx.beginPath();ctx.moveTo(mx,waterY+3);ctx.lineTo(mx,outletY-3);ctx.moveTo(mx-4,waterY+3);ctx.lineTo(mx+4,waterY+3);ctx.moveTo(mx-4,outletY-3);ctx.lineTo(mx+4,outletY-3);ctx.stroke();
+		ctx.fillStyle='#d2e0ed';ctx.font='12px system-ui';ctx.textAlign='center';ctx.fillText('h',mx,(waterY+outletY)/2+4);
+		// Jet trajectory uses projectile shape; display is intentionally schematic.
+		const range=Math.max(35,Math.min(W-holeX-22,100+v*18)),flight=range/(v*22),fallScale=g*flight*flight*.5*13;
+		function jetPoint(u){return{x:holeX+2+u*range,y:outletY+fallScale*u*u}}
+		ctx.beginPath();for(let i=0;i<=40;i++){const p=jetPoint(i/40);i?ctx.lineTo(p.x,p.y):ctx.moveTo(p.x,p.y)}ctx.strokeStyle='rgba(61,205,245,.3)';ctx.lineWidth=Math.max(4,radius*1.5);ctx.lineCap='round';ctx.stroke();
+		ctx.beginPath();for(let i=0;i<=40;i++){const p=jetPoint(i/40);i?ctx.lineTo(p.x,p.y):ctx.moveTo(p.x,p.y)}ctx.strokeStyle='rgba(126,235,255,.9)';ctx.lineWidth=Math.max(1.5,radius*.55);ctx.stroke();
+		if(running&&Math.random()<.42)drops.push(Math.random()*.15);drops=drops.filter(p=>p<1);for(let i=0;i<drops.length;i++){if(running)drops[i]+=dt*(.52+v*.025);const p=jetPoint(drops[i]);ctx.beginPath();ctx.arc(p.x,p.y,1.7,0,Math.PI*2);ctx.fillStyle='#d4fbff';ctx.fill()}
+		// Velocity arrow
+		const ay=outletY-28,len=Math.min(60,22+v*4);ctx.strokeStyle=ctx.fillStyle='#ffce75';ctx.lineWidth=1.7;ctx.beginPath();ctx.moveTo(holeX+10,ay);ctx.lineTo(holeX+10+len,ay);ctx.stroke();ctx.beginPath();ctx.moveTo(holeX+10+len,ay);ctx.lineTo(holeX+len+3,ay-4);ctx.lineTo(holeX+len+3,ay+4);ctx.closePath();ctx.fill();ctx.font='12px system-ui';ctx.textAlign='left';ctx.fillText('v',holeX+12,ay-7);
+		const ground=Math.min(H-14,bottom+H*.2);ctx.strokeStyle='#91a9bf55';ctx.lineWidth=1;ctx.beginPath();ctx.moveTo(holeX-5,ground);ctx.lineTo(W-15,ground);ctx.stroke();ctx.fillStyle='#a2b5c7aa';ctx.font='10px system-ui';ctx.fillText('horizontal distance',holeX+7,ground-6);
+		requestAnimationFrame(frame);
+	}
+	[head,gravity,diameter].forEach(el=>el.addEventListener('input',update));
+	$('toggle').addEventListener('click',()=>{running=!running;$('toggle').innerHTML=running?'Ⅱ &nbsp; Pause':'▶ &nbsp; Resume'});
+	$('reset').addEventListener('click',()=>{head.value=2;gravity.value=9.81;diameter.value=10;drops=[];clock=0;update()});
+	addEventListener('resize',resize);resize();update();requestAnimationFrame(frame);
+})();
+</script>
+</body>
+</html>

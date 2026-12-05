@@ -1,0 +1,198 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+	<meta charset="UTF-8">
+	<meta name="viewport" content="width=device-width, initial-scale=1">
+	<title>Terminal Velocity Simulation</title>
+	<style>
+		:root { color-scheme: dark; --bg:#081321; --panel:#111f30; --line:#293d53; --text:#edf5ff; --muted:#a5b6c9; --cyan:#49d9e8; --amber:#ffb75e; }
+		* { box-sizing:border-box; }
+		body { margin:0; min-height:100vh; background:radial-gradient(ellipse at top,#172b43,var(--bg) 70%); color:var(--text); font:15px/1.5 system-ui,-apple-system,Segoe UI,sans-serif; }
+		main { width:min(1080px,94vw); margin:28px auto; }
+		header { margin-bottom:18px; }
+		h1 { margin:0 0 4px; font-size:clamp(1.7rem,4vw,2.4rem); letter-spacing:-.04em; }
+		header p { margin:0; color:var(--muted); }
+		.layout { display:grid; grid-template-columns:minmax(0,1.6fr) minmax(270px,.8fr); gap:16px; }
+		.panel { overflow:hidden; border:1px solid var(--line); border-radius:15px; background:var(--panel); box-shadow:0 16px 42px #0003; }
+		.visual { padding:14px; }
+		canvas { display:block; width:100%; border-radius:9px; }
+		#scene { height:380px; background:#0d2033; }
+		.graph-wrap { padding:12px 14px 14px; border-top:1px solid var(--line); }
+		.graph-wrap p { margin:0 0 8px; color:var(--muted); font-size:.84rem; }
+		#graph { height:150px; background:#0b1928; }
+		.legend { display:flex; gap:16px; margin-top:7px; color:var(--muted); font-size:.78rem; }
+		.key { display:inline-block; width:8px; height:8px; margin-right:5px; border-radius:50%; background:var(--cyan); }
+		.key.amber { background:var(--amber); }
+		aside { padding:18px; }
+		h2 { margin:0 0 15px; font-size:1.08rem; }
+		.control { margin:0 0 15px; }
+		.control-head { display:flex; justify-content:space-between; gap:8px; margin-bottom:5px; font-size:.88rem; }
+		output { color:var(--cyan); font-variant-numeric:tabular-nums; }
+		input[type=range] { width:100%; accent-color:var(--cyan); cursor:pointer; }
+		.stats { display:grid; grid-template-columns:1fr 1fr; gap:8px; margin:18px 0 14px; }
+		.stat { padding:10px; border:1px solid var(--line); border-radius:9px; background:#0b1827; }
+		.stat span { display:block; color:var(--muted); font-size:.74rem; }
+		.stat strong { font-size:1.08rem; font-variant-numeric:tabular-nums; }
+		.buttons { display:flex; gap:8px; }
+		button { flex:1; padding:9px; border:1px solid #3b657c; border-radius:8px; background:#17384b; color:var(--text); font:inherit; font-weight:650; cursor:pointer; }
+		button:hover { background:#204b61; }
+		button.secondary { border-color:var(--line); background:#172437; }
+		.formula { margin-top:14px; padding:11px; border-radius:9px; background:#0b1827; color:var(--muted); font-size:.81rem; }
+		.formula strong { color:var(--text); }
+		@media(max-width:740px) { main { margin:18px auto; } .layout { grid-template-columns:1fr; } #scene { height:330px; } }
+	</style>
+</head>
+<body>
+	<main>
+		<header>
+			<h1>Terminal Velocity</h1>
+			<p>Explore how air resistance changes the motion of a falling object.</p>
+		</header>
+		<div class="layout">
+			<section class="panel" aria-label="Terminal velocity animation and graph">
+				<div class="visual"><canvas id="scene" aria-label="Animated falling object"></canvas></div>
+				<div class="graph-wrap">
+					<p>Speed over time</p>
+					<canvas id="graph" aria-label="Graph of object speed and terminal velocity"></canvas>
+					<div class="legend"><span><i class="key"></i>Object speed</span><span><i class="key amber"></i>Terminal velocity</span></div>
+				</div>
+			</section>
+			<aside class="panel">
+				<h2>Simulation controls</h2>
+				<div class="control"><div class="control-head"><label for="mass">Mass</label><output id="massOut"></output></div><input id="mass" type="range" min="10" max="200" value="80" step="1"></div>
+				<div class="control"><div class="control-head"><label for="area">Cross-sectional area</label><output id="areaOut"></output></div><input id="area" type="range" min="0.1" max="2" value="0.7" step="0.05"></div>
+				<div class="control"><div class="control-head"><label for="cd">Drag coefficient</label><output id="cdOut"></output></div><input id="cd" type="range" min="0.2" max="1.5" value="1" step="0.05"></div>
+				<div class="control"><div class="control-head"><label for="gravity">Gravity</label><output id="gravityOut"></output></div><input id="gravity" type="range" min="1" max="20" value="9.81" step="0.1"></div>
+				<div class="stats">
+					<div class="stat"><span>Current speed</span><strong id="speed">0.00 m/s</strong></div>
+					<div class="stat"><span>Terminal speed</span><strong id="terminal">0.00 m/s</strong></div>
+					<div class="stat"><span>Elapsed time</span><strong id="time">0.00 s</strong></div>
+					<div class="stat"><span>Drag force</span><strong id="drag">0.0 N</strong></div>
+				</div>
+				<div class="buttons"><button id="toggle" type="button">Pause</button><button id="reset" class="secondary" type="button">Reset</button></div>
+				<div class="formula"><strong>Model</strong><br>Drag: F<sub>d</sub> = ½ρC<sub>d</sub>Av²<br>Terminal speed: v<sub>t</sub> = √(2mg / ρC<sub>d</sub>A)<br><small>Air density ρ = 1.225 kg/m³</small></div>
+			</aside>
+		</div>
+	</main>
+	<script>
+		(() => {
+			const rho = 1.225;
+			const scene = document.getElementById('scene');
+			const graph = document.getElementById('graph');
+			const ctx = scene.getContext('2d');
+			const gx = graph.getContext('2d');
+			const fields = ['mass', 'area', 'cd', 'gravity'];
+			const $ = id => document.getElementById(id);
+			let elapsed = 0, running = true, lastFrame = 0, history = [];
+
+			function values() {
+				return { m:+$('mass').value, A:+$('area').value, Cd:+$('cd').value, g:+$('gravity').value };
+			}
+			function terminalSpeed(p) { return Math.sqrt((2 * p.m * p.g) / (rho * p.Cd * p.A)); }
+			function speedAt(t, p) {
+				const vt = terminalSpeed(p);
+				return vt * Math.tanh(p.g * t / vt);
+			}
+			function updateLabels() {
+				$('massOut').value = `${$('mass').value} kg`;
+				$('areaOut').value = `${(+ $('area').value).toFixed(2)} m²`;
+				$('cdOut').value = (+ $('cd').value).toFixed(2);
+				$('gravityOut').value = `${(+ $('gravity').value).toFixed(1)} m/s²`;
+			}
+			function fitCanvas(canvas, context) {
+				const dpr = window.devicePixelRatio || 1;
+				const w = canvas.clientWidth, h = canvas.clientHeight;
+				if (canvas.width !== Math.round(w*dpr) || canvas.height !== Math.round(h*dpr)) {
+					canvas.width = Math.round(w*dpr); canvas.height = Math.round(h*dpr);
+				}
+				context.setTransform(dpr, 0, 0, dpr, 0, 0);
+				return { w, h };
+			}
+			function drawScene(p, v) {
+				const {w,h} = fitCanvas(scene,ctx);
+				const sky = ctx.createLinearGradient(0,0,0,h);
+				sky.addColorStop(0,'#102941'); sky.addColorStop(1,'#18364a');
+				ctx.fillStyle=sky; ctx.fillRect(0,0,w,h);
+				ctx.fillStyle='#92bfd0'; ctx.globalAlpha=.35;
+				for(let i=0;i<8;i++) { const x=(i*173+42)%w, y=(i*79+28)%Math.max(1,h-90); ctx.beginPath(); ctx.arc(x,y,1.5,0,Math.PI*2); ctx.fill(); }
+				ctx.globalAlpha=1;
+				const ground=h-27;
+				ctx.fillStyle='#294c46'; ctx.fillRect(0,ground,w,h-ground);
+				ctx.strokeStyle='#668d70'; ctx.lineWidth=2; ctx.beginPath(); ctx.moveTo(0,ground); ctx.lineTo(w,ground); ctx.stroke();
+				const x=w*.5, travel=Math.max(1,ground-92), y=49+Math.min(elapsed/12,1)*travel;
+				// Dotted height guide
+				ctx.setLineDash([3,6]); ctx.strokeStyle='#7894a8'; ctx.globalAlpha=.45; ctx.beginPath(); ctx.moveTo(x,25); ctx.lineTo(x,ground); ctx.stroke(); ctx.setLineDash([]); ctx.globalAlpha=1;
+				// Falling object
+				const r=19;
+				const ball=ctx.createRadialGradient(x-7,y-8,2,x,y,r);
+				ball.addColorStop(0,'#b8fbff'); ball.addColorStop(.38,'#4bd9e8'); ball.addColorStop(1,'#1685a2');
+				ctx.shadowColor='#36d8e8'; ctx.shadowBlur=18; ctx.fillStyle=ball;
+				ctx.beginPath(); ctx.arc(x,y,r,0,Math.PI*2); ctx.fill(); ctx.shadowBlur=0;
+				ctx.strokeStyle='#a9f6fc'; ctx.lineWidth=1.5; ctx.stroke();
+				// Force arrows: gravity downward, drag upward
+				const scale=27, down=Math.min(75,Math.max(26,p.m*p.g/100*scale));
+				const dragForce=.5*rho*p.Cd*p.A*v*v, up=Math.min(70,Math.max(8,dragForce/100*scale));
+				arrow(x+52,y-4,x+52,y+down,'#ffb75e');
+				arrow(x-52,y+5,x-52,y-up,'#49d9e8');
+				ctx.font='12px system-ui'; ctx.textAlign='left'; ctx.fillStyle='#ffd08f'; ctx.fillText('Weight',x+60,y+down/2+4);
+				ctx.textAlign='right'; ctx.fillStyle='#8deaf1'; ctx.fillText('Drag',x-60,y-up/2+4);
+				ctx.textAlign='left'; ctx.fillStyle='#d9e9f4'; ctx.font='13px system-ui'; ctx.fillText('Falling object',14,22);
+				ctx.fillStyle='#a5b6c9'; ctx.font='12px system-ui'; ctx.fillText('Air resistance increases with speed',14,h-9);
+			}
+			function arrow(x1,y1,x2,y2,color) {
+				const angle=Math.atan2(y2-y1,x2-x1), head=7;
+				ctx.strokeStyle=color; ctx.fillStyle=color; ctx.lineWidth=2;
+				ctx.beginPath(); ctx.moveTo(x1,y1); ctx.lineTo(x2,y2); ctx.stroke();
+				ctx.beginPath(); ctx.moveTo(x2,y2); ctx.lineTo(x2-head*Math.cos(angle-.48),y2-head*Math.sin(angle-.48)); ctx.lineTo(x2-head*Math.cos(angle+.48),y2-head*Math.sin(angle+.48)); ctx.closePath(); ctx.fill();
+			}
+			function drawGraph(p) {
+				const {w,h}=fitCanvas(graph,gx), left=38, right=12, top=13, bottom=25;
+				gx.clearRect(0,0,w,h);
+				const plotW=w-left-right, plotH=h-top-bottom, maxT=Math.max(8,Math.min(16,elapsed+2)), vt=terminalSpeed(p), maxV=Math.max(10,vt*1.12);
+				gx.font='10px system-ui'; gx.fillStyle='#9fb2c8'; gx.strokeStyle='#293d53'; gx.lineWidth=1;
+				for(let i=0;i<=4;i++) {
+					const yy=top+plotH*i/4, value=maxV*(1-i/4);
+					gx.beginPath(); gx.moveTo(left,yy); gx.lineTo(w-right,yy); gx.stroke();
+					gx.textAlign='right'; gx.fillText(value.toFixed(0),left-6,yy+3);
+				}
+				for(let i=0;i<=4;i++) {
+					const xx=left+plotW*i/4;
+					gx.beginPath(); gx.moveTo(xx,top); gx.lineTo(xx,top+plotH); gx.stroke();
+					gx.textAlign='center'; gx.fillText((maxT*i/4).toFixed(0),xx,h-7);
+				}
+				gx.textAlign='left'; gx.fillText('m/s',4,10); gx.textAlign='right'; gx.fillText('seconds',w-3,h-7);
+				const ty=top+plotH*(1-Math.min(vt,maxV)/maxV);
+				gx.setLineDash([5,4]); gx.strokeStyle='#ffb75e'; gx.lineWidth=1.5; gx.beginPath(); gx.moveTo(left,ty); gx.lineTo(w-right,ty); gx.stroke(); gx.setLineDash([]);
+				gx.strokeStyle='#49d9e8'; gx.lineWidth=2.5; gx.beginPath();
+				const end=Math.min(elapsed,maxT), steps=100;
+				for(let i=0;i<=steps;i++) {
+					const t=end*i/steps, x=left+plotW*t/maxT, y=top+plotH*(1-speedAt(t,p)/maxV);
+					if(i===0) gx.moveTo(x,y); else gx.lineTo(x,y);
+				}
+				gx.stroke();
+				if(elapsed>0 && elapsed<maxT) { const x=left+plotW*elapsed/maxT, y=top+plotH*(1-speedAt(elapsed,p)/maxV); gx.fillStyle='#b9fbff'; gx.beginPath(); gx.arc(x,y,3.5,0,Math.PI*2); gx.fill(); }
+			}
+			function render() {
+				const p=values(), vt=terminalSpeed(p), v=speedAt(elapsed,p), dragForce=.5*rho*p.Cd*p.A*v*v;
+				$('speed').textContent=`${v.toFixed(2)} m/s`;
+				$('terminal').textContent=`${vt.toFixed(2)} m/s`;
+				$('time').textContent=`${elapsed.toFixed(2)} s`;
+				$('drag').textContent=`${dragForce.toFixed(1)} N`;
+				drawScene(p,v); drawGraph(p);
+			}
+			function frame(now) {
+				const dt=lastFrame ? Math.min((now-lastFrame)/1000,.05) : 0;
+				lastFrame=now;
+				if(running) { elapsed+=dt; if(elapsed>16) elapsed=0; }
+				render(); requestAnimationFrame(frame);
+			}
+			function reset() { elapsed=0; lastFrame=0; render(); }
+			fields.forEach(id => $(id).addEventListener('input', () => { updateLabels(); reset(); }));
+			$('toggle').addEventListener('click', () => { running=!running; $('toggle').textContent=running?'Pause':'Resume'; lastFrame=0; });
+			$('reset').addEventListener('click', reset);
+			window.addEventListener('resize',render);
+			updateLabels(); render(); requestAnimationFrame(frame);
+		})();
+	</script>
+</body>
+</html>

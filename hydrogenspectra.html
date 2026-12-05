@@ -1,0 +1,180 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+	<meta charset="UTF-8">
+	<meta name="viewport" content="width=device-width, initial-scale=1.0">
+	<title>Hydrogen Spectrum Simulator</title>
+	<style>
+		:root { color-scheme: dark; --bg:#08111f; --panel:#111f34; --text:#edf5ff; --muted:#a2b3cc; --cyan:#70e5ff; }
+		* { box-sizing:border-box; }
+		body { margin:0; min-height:100vh; padding:32px 16px; color:var(--text); font:16px/1.5 system-ui,sans-serif; background:radial-gradient(ellipse at 70% 0,#173154,var(--bg) 60%); }
+		main { width:min(1050px,100%); margin:auto; }
+		header { margin-bottom:22px; }
+		.eyebrow { color:var(--cyan); text-transform:uppercase; letter-spacing:.15em; font-size:.75rem; font-weight:700; }
+		h1 { margin:5px 0; font-size:clamp(2rem,5vw,3rem); }
+		header p { color:var(--muted); margin:0; }
+		.layout { display:grid; grid-template-columns:minmax(260px,.75fr) minmax(0,1.5fr); gap:18px; }
+		.card { padding:21px; border:1px solid #ffffff20; border-radius:16px; background:#111f34e8; box-shadow:0 15px 50px #0003; }
+		h2 { margin:0 0 16px; font-size:1.05rem; }
+		label { display:block; margin-bottom:6px; color:#d5e1f3; font-size:.9rem; }
+		.field { margin-bottom:15px; }
+		input,select,button { width:100%; padding:11px 12px; color:var(--text); background:#091426; border:1px solid #354b68; border-radius:9px; font:inherit; }
+		input:focus,select:focus { outline:2px solid var(--cyan); outline-offset:1px; }
+		.hint { margin:4px 0 0; color:var(--muted); font-size:.78rem; }
+		.actions { display:flex; gap:9px; margin-top:19px; }
+		button { cursor:pointer; font-weight:700; background:var(--cyan); color:#06131d; border:0; }
+		button.secondary { background:#2a3c56; color:var(--text); }
+		button:hover { filter:brightness(1.1); }
+		.result { margin-top:18px; padding:13px; background:#091426; border:1px solid #ffffff20; border-radius:10px; }
+		.result strong { display:block; color:var(--cyan); font-size:1.4rem; }
+		.result span { color:var(--muted); font-size:.85rem; }
+		.status { min-height:1.3em; margin:9px 0 0; color:#ff9bc3; font-size:.83rem; }
+		.visual { display:grid; gap:16px; }
+		.stage { position:relative; min-height:245px; overflow:hidden; border:1px solid #ffffff20; border-radius:12px; background:radial-gradient(ellipse at 20% 50%,#183452,#091426 65%); }
+		.stage-title { position:absolute; top:12px; right:14px; color:var(--muted); font-size:.78rem; }
+		.nucleus { position:absolute; z-index:2; left:19%; top:50%; width:25px; height:25px; border-radius:50%; transform:translate(-50%,-50%); background:#ff7f9e; box-shadow:0 0 8px 3px #ff7f9e,0 0 22px 10px #ff7f9e66; }
+		.orbit { position:absolute; left:19%; top:50%; width:135px; height:135px; transform:translate(-50%,-50%); border:1px solid #76dcff44; border-radius:50%; }
+		.electron { position:absolute; z-index:3; left:19%; top:50%; width:12px; height:12px; transform:translate(-50%,-50%); border-radius:50%; background:#d8fbff; box-shadow:0 0 13px 4px #66dfff; }
+		.electron.go { animation:electron 1.4s ease-in-out forwards; }
+		@keyframes electron { 0%{left:19%;top:50%} 50%{left:32%;top:30%} 100%{left:19%;top:50%} }
+		.photon { position:absolute; z-index:1; top:50%; left:23%; width:0; height:3px; border-radius:50%; background:var(--photon,#70e5ff); box-shadow:0 0 13px 4px var(--photon,#70e5ff); opacity:0; }
+		.photon.go { animation:photon 1.2s ease-out .45s forwards; }
+		@keyframes photon { 0%{left:23%;width:0;opacity:0} 20%{opacity:1} 100%{left:92%;width:50%;opacity:0} }
+		.levels { position:absolute; left:43%; right:8%; top:37px; bottom:25px; display:flex; flex-direction:column; justify-content:space-between; }
+		.level { border-top:1px solid #9db1cd55; color:#bdcbe0; font-size:.75rem; }
+		.level span { display:block; text-align:right; transform:translateY(-21px); }
+		.level.active { border-color:#ff8cca; box-shadow:0 -1px 5px #ff8cca; }
+		.spectrum-box { padding:15px; border:1px solid #ffffff20; border-radius:12px; background:#091426; }
+		.spectrum-heading { display:flex; justify-content:space-between; gap:8px; margin-bottom:11px; font-size:.88rem; }
+		.spectrum-heading span { color:var(--muted); }
+		.spectrum { height:72px; position:relative; overflow:hidden; border-radius:6px; border:1px solid #ffffff24; background:linear-gradient(90deg,#27113b,#141329 25%,#101a2b 55%,#20202b); }
+		.emission-line { position:absolute; top:0; bottom:0; left:74.7%; width:3px; background:var(--color,#ff3b4e); box-shadow:0 0 13px 4px var(--color,#ff3b4e); transform:translateX(-50%); transition:left .35s; }
+		.axis { display:flex; justify-content:space-between; color:var(--muted); font-size:.72rem; margin-top:6px; }
+		.formula { color:var(--muted); font-size:.8rem; margin:12px 0 0; }
+		.formula code { color:#d5e1f3; }
+		@media(max-width:740px) { .layout{grid-template-columns:1fr} body{padding-top:22px} }
+	</style>
+</head>
+<body>
+	<main>
+		<header>
+			<div class="eyebrow">Interactive atomic physics</div>
+			<h1>Hydrogen spectrum</h1>
+			<p>Set an electron transition, calculate its emitted photon's wavelength, and watch the spectrum line appear.</p>
+		</header>
+		<div class="layout">
+			<section class="card" aria-labelledby="controls-title">
+				<h2 id="controls-title">Transition controls</h2>
+				<div class="field">
+					<label for="initial">Initial energy level (n<sub>i</sub>)</label>
+					<input id="initial" type="number" min="2" max="12" step="1" value="3">
+					<p class="hint">Whole number from 2 to 12</p>
+				</div>
+				<div class="field">
+					<label for="final">Final energy level (n<sub>f</sub>)</label>
+					<select id="final">
+						<option value="1">1 · Lyman series</option>
+						<option value="2" selected>2 · Balmer series</option>
+						<option value="3">3 · Paschen series</option>
+						<option value="4">4 · Brackett series</option>
+						<option value="5">5 · Pfund series</option>
+					</select>
+				</div>
+				<div class="field">
+					<label for="examples">Quick examples</label>
+					<select id="examples">
+						<option value="">Choose a transition…</option>
+						<option value="3,2">H-alpha · 3 → 2</option>
+						<option value="4,2">H-beta · 4 → 2</option>
+						<option value="5,2">H-gamma · 5 → 2</option>
+						<option value="2,1">Lyman-alpha · 2 → 1</option>
+					</select>
+				</div>
+				<div class="actions">
+					<button id="emit" type="button">Emit photon</button>
+					<button id="reset" class="secondary" type="button">Reset</button>
+				</div>
+				<div class="result" aria-live="polite"><span>Calculated wavelength</span><strong id="wavelength">656.3 nm</strong><span id="series">Balmer series · red visible light</span></div>
+				<p id="status" class="status" role="status"></p>
+			</section>
+			<section class="card visual" aria-label="Atom animation and emission spectrum">
+				<div class="stage" id="stage">
+					<span class="stage-title">Energy levels · illustrative, not to scale</span>
+					<div class="nucleus" aria-hidden="true"></div><div class="orbit" aria-hidden="true"></div>
+					<div class="electron" id="electron" aria-hidden="true"></div><div class="photon" id="photon" aria-hidden="true"></div>
+					<div class="levels" aria-hidden="true">
+						<div class="level" data-level="5"><span>n = 5</span></div>
+						<div class="level" data-level="4"><span>n = 4</span></div>
+						<div class="level" data-level="3"><span>n = 3</span></div>
+						<div class="level" data-level="2"><span>n = 2</span></div>
+						<div class="level" data-level="1"><span>n = 1</span></div>
+					</div>
+				</div>
+				<div class="spectrum-box">
+					<div class="spectrum-heading"><strong>Emission spectrum</strong><span>Visible scale: 380–750 nm</span></div>
+					<div class="spectrum" aria-label="Wavelength marker from 380 to 750 nanometers"><div class="emission-line" id="line"></div></div>
+					<div class="axis"><span>380 nm · violet</span><span>565 nm</span><span>750 nm · red</span></div>
+					<p class="formula">Rydberg equation: <code>1/λ = R<sub>H</sub>(1/n<sub>f</sub>² − 1/n<sub>i</sub>²)</code>, R<sub>H</sub> = 1.097373 × 10⁷ m⁻¹.</p>
+				</div>
+			</section>
+		</div>
+	</main>
+	<script>
+		(() => {
+			const R = 1.0973731568508e7;
+			const initial = document.getElementById('initial');
+			const finalLevel = document.getElementById('final');
+			const wavelengthText = document.getElementById('wavelength');
+			const seriesText = document.getElementById('series');
+			const status = document.getElementById('status');
+			const line = document.getElementById('line');
+			const seriesNames = {1:'Lyman',2:'Balmer',3:'Paschen',4:'Brackett',5:'Pfund'};
+
+			function update() {
+				const ni = Number(initial.value), nf = Number(finalLevel.value);
+				if (!Number.isInteger(ni) || ni < 2 || ni > 12) {
+					status.textContent = 'Enter an initial level from 2 to 12.';
+					return null;
+				}
+				if (!Number.isInteger(nf) || ni <= nf) {
+					status.textContent = 'Initial level must be higher than final level.';
+					return null;
+				}
+				const nm = 1e9 / (R * (1 / (nf * nf) - 1 / (ni * ni)));
+				const color = nm < 380 ? '#a78bfa' : nm < 440 ? '#8b5cf6' : nm < 490 ? '#3b82f6' : nm < 510 ? '#06b6d4' : nm < 560 ? '#22c55e' : nm < 590 ? '#eab308' : nm < 630 ? '#f97316' : '#ff3b4e';
+				const region = nm < 380 ? 'ultraviolet' : nm > 750 ? 'infrared' : nm < 450 ? 'violet' : nm < 495 ? 'blue' : nm < 570 ? 'green' : nm < 590 ? 'yellow' : nm < 620 ? 'orange' : 'red visible light';
+				wavelengthText.textContent = `${nm.toFixed(1)} nm`;
+				seriesText.textContent = `${seriesNames[nf] || `n = ${nf}`} series · ${region}`;
+				line.style.left = `${Math.max(1, Math.min(99, (nm - 380) / 370 * 100))}%`;
+				line.style.setProperty('--color', color);
+				document.getElementById('stage').style.setProperty('--photon', color);
+				document.querySelectorAll('.level').forEach(el => el.classList.toggle('active', Number(el.dataset.level) === ni || Number(el.dataset.level) === nf));
+				status.textContent = '';
+				return true;
+			}
+
+			document.getElementById('emit').addEventListener('click', () => {
+				if (!update()) return;
+				const electron = document.getElementById('electron'), photon = document.getElementById('photon');
+				electron.classList.remove('go'); photon.classList.remove('go');
+				void electron.offsetWidth;
+				electron.classList.add('go'); photon.classList.add('go');
+			});
+			initial.addEventListener('input', update);
+			finalLevel.addEventListener('change', update);
+			document.getElementById('examples').addEventListener('change', event => {
+				if (!event.target.value) return;
+				const [ni,nf] = event.target.value.split(',');
+				initial.value = ni; finalLevel.value = nf; update();
+			});
+			document.getElementById('reset').addEventListener('click', () => {
+				initial.value = 3; finalLevel.value = 2; document.getElementById('examples').value = '';
+				document.getElementById('electron').classList.remove('go');
+				document.getElementById('photon').classList.remove('go');
+				update();
+			});
+			update();
+		})();
+	</script>
+</body>
+</html>

@@ -1,0 +1,255 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+	<meta charset="UTF-8">
+	<meta name="viewport" content="width=device-width, initial-scale=1.0">
+	<title>Viscosity · Fluid Lab</title>
+	<style>
+		:root {
+			color-scheme: dark;
+			--bg: #08111e;
+			--panel: #101d2d;
+			--line: #23364b;
+			--text: #edf5ff;
+			--muted: #9aadc2;
+			--cyan: #45d9e8;
+			--blue: #4a91ff;
+			--orange: #ffb25f;
+		}
+		* { box-sizing: border-box; }
+		body {
+			margin: 0;
+			min-height: 100vh;
+			padding: 28px 18px 36px;
+			background: radial-gradient(ellipse at 50% -20%, #193151 0, var(--bg) 60%);
+			color: var(--text);
+			font: 15px/1.5 system-ui, -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif;
+		}
+		.app { width: min(1050px, 100%); margin: 0 auto; }
+		header { margin: 0 0 20px; }
+		.eyebrow { color: var(--cyan); font-size: 11px; font-weight: 800; letter-spacing: .18em; text-transform: uppercase; }
+		h1 { margin: 5px 0 4px; font-size: clamp(27px, 4vw, 38px); line-height: 1.15; letter-spacing: -.04em; }
+		header p { margin: 8px 0 0; color: var(--muted); max-width: 700px; }
+		.layout { display: grid; grid-template-columns: minmax(0, 1.7fr) minmax(270px, .9fr); gap: 16px; }
+		.card { border: 1px solid var(--line); border-radius: 16px; background: rgba(16, 29, 45, .94); box-shadow: 0 16px 45px #0003; overflow: hidden; }
+		.scene-card { padding: 15px; }
+		.scene-top { display: flex; justify-content: space-between; align-items: center; gap: 10px; padding: 0 3px 12px; }
+		.scene-top strong { font-size: 14px; }
+		.badge { color: #b7c8da; font-size: 11px; border: 1px solid #2c4259; border-radius: 99px; padding: 4px 9px; white-space: nowrap; }
+		canvas { display: block; width: 100%; aspect-ratio: 1.65; min-height: 270px; border: 1px solid #263c54; border-radius: 11px; background: #0a1625; }
+		.scene-footer { display: flex; align-items: center; justify-content: space-between; gap: 12px; padding: 12px 3px 1px; color: var(--muted); font-size: 12px; }
+		.legend { display: flex; flex-wrap: wrap; gap: 13px; }
+		.legend span { display: inline-flex; align-items: center; gap: 6px; }
+		.dot { width: 8px; height: 8px; border-radius: 50%; display: inline-block; }
+		.dot.cyan { background: var(--cyan); } .dot.orange { background: var(--orange); }
+		button { font: inherit; }
+		.play-button { border: 1px solid #31516b; border-radius: 8px; color: var(--text); background: #172a3e; padding: 7px 12px; cursor: pointer; }
+		.play-button:hover { background: #203a54; }
+		.controls { padding: 18px; }
+		.controls h2 { margin: 0 0 15px; font-size: 16px; }
+		.control { margin: 0 0 19px; }
+		.label-row { display: flex; justify-content: space-between; align-items: baseline; gap: 8px; margin-bottom: 8px; }
+		label { font-size: 13px; font-weight: 650; }
+		output { color: var(--cyan); font-variant-numeric: tabular-nums; font-size: 13px; }
+		input[type="range"] { width: 100%; accent-color: var(--cyan); cursor: pointer; }
+		.scale { display: flex; justify-content: space-between; color: #7f93a9; font-size: 10px; margin-top: 2px; }
+		.readout { border-top: 1px solid var(--line); padding-top: 15px; }
+		.readout-title { color: var(--muted); font-size: 11px; letter-spacing: .1em; text-transform: uppercase; font-weight: 700; }
+		.metric { display: flex; justify-content: space-between; gap: 10px; margin-top: 10px; font-size: 13px; }
+		.metric span { color: var(--muted); }
+		.metric strong { text-align: right; font-variant-numeric: tabular-nums; }
+		.formula { margin-top: 14px; border-radius: 9px; padding: 11px 12px; background: #0a1625; color: #c9d8e8; font: 13px/1.6 ui-monospace, SFMono-Regular, Consolas, monospace; }
+		.note { margin: 15px 2px 0; color: #94a8bc; font-size: 12px; }
+		@media (max-width: 760px) {
+			body { padding: 20px 13px; }
+			.layout { grid-template-columns: 1fr; }
+			canvas { min-height: 230px; }
+			.scene-footer { align-items: flex-start; }
+		}
+		@media (max-width: 440px) {
+			.scene-card { padding: 10px; }
+			.scene-footer { flex-direction: column; }
+			canvas { min-height: 205px; }
+		}
+	</style>
+</head>
+<body>
+	<main class="app">
+		<header>
+			<div class="eyebrow">Interactive physics · Fluids</div>
+			<h1>Viscosity in motion</h1>
+			<p>Explore how a fluid resists shearing as one plate slides over another. Adjust the fluid and plate speed to see the velocity profile and required force change.</p>
+		</header>
+
+		<section class="layout" aria-label="Viscosity simulation">
+			<div class="card scene-card">
+				<div class="scene-top"><strong>Couette flow between parallel plates</strong><span class="badge">Laminar flow model</span></div>
+				<canvas id="simulation" aria-label="Animated fluid layers between a moving upper plate and a stationary lower plate"></canvas>
+				<div class="scene-footer">
+					<div class="legend"><span><i class="dot cyan"></i>Fluid tracers</span><span><i class="dot orange"></i>Velocity increases upward</span></div>
+					<button class="play-button" id="playButton" type="button">❚❚ Pause</button>
+				</div>
+			</div>
+
+			<aside class="card controls">
+				<h2>Simulation controls</h2>
+				<div class="control">
+					<div class="label-row"><label for="viscosity">Dynamic viscosity, μ</label><output id="viscosityValue">1.00 Pa·s</output></div>
+					<input id="viscosity" type="range" min="0.10" max="5" step="0.05" value="1">
+					<div class="scale"><span>Low resistance</span><span>High resistance</span></div>
+				</div>
+				<div class="control">
+					<div class="label-row"><label for="speed">Top plate speed, U</label><output id="speedValue">1.00 m/s</output></div>
+					<input id="speed" type="range" min="0.20" max="2.50" step="0.05" value="1">
+					<div class="scale"><span>0.20 m/s</span><span>2.50 m/s</span></div>
+				</div>
+				<div class="control">
+					<div class="label-row"><label for="gap">Plate separation, h</label><output id="gapValue">0.50 m</output></div>
+					<input id="gap" type="range" min="0.25" max="1.25" step="0.05" value="0.5">
+					<div class="scale"><span>0.25 m</span><span>1.25 m</span></div>
+				</div>
+				<div class="readout" aria-live="polite">
+					<div class="readout-title">Calculated values</div>
+					<div class="metric"><span>Shear rate, U / h</span><strong id="shearRate">2.00 s⁻¹</strong></div>
+					<div class="metric"><span>Shear stress, τ</span><strong id="shearStress">2.00 Pa</strong></div>
+					<div class="metric"><span>Force on 1 m² plate</span><strong id="force">2.00 N</strong></div>
+					<div class="formula">τ = μ × (U / h)<br>F = τ × A &nbsp; (A = 1 m²)</div>
+				</div>
+				<p class="note">The idealized fluid has a linear velocity profile: zero at the fixed plate and maximum at the moving plate. For a fixed plate speed, viscosity changes the force needed—not the profile.</p>
+			</aside>
+		</section>
+	</main>
+
+	<script>
+		(() => {
+			const canvas = document.getElementById('simulation');
+			const ctx = canvas.getContext('2d');
+			const viscosity = document.getElementById('viscosity');
+			const speed = document.getElementById('speed');
+			const gap = document.getElementById('gap');
+			const playButton = document.getElementById('playButton');
+			const state = { time: 0, playing: true, particles: [] };
+
+			function values() {
+				return { mu: Number(viscosity.value), u: Number(speed.value), h: Number(gap.value) };
+			}
+
+			function updateReadouts() {
+				const { mu, u, h } = values();
+				const rate = u / h;
+				const stress = mu * rate;
+				document.getElementById('viscosityValue').textContent = `${mu.toFixed(2)} Pa·s`;
+				document.getElementById('speedValue').textContent = `${u.toFixed(2)} m/s`;
+				document.getElementById('gapValue').textContent = `${h.toFixed(2)} m`;
+				document.getElementById('shearRate').textContent = `${rate.toFixed(2)} s⁻¹`;
+				document.getElementById('shearStress').textContent = `${stress.toFixed(2)} Pa`;
+				document.getElementById('force').textContent = `${stress.toFixed(2)} N`;
+			}
+
+			function resizeCanvas() {
+				const rect = canvas.getBoundingClientRect();
+				const dpr = Math.min(window.devicePixelRatio || 1, 2);
+				canvas.width = Math.round(rect.width * dpr);
+				canvas.height = Math.round(rect.height * dpr);
+				ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
+				state.particles = [];
+				const w = rect.width;
+				for (let i = 0; i < 82; i++) {
+					state.particles.push({ x: Math.random() * w, y: Math.random(), r: 1.4 + Math.random() * 1.4, phase: Math.random() * Math.PI * 2 });
+				}
+			}
+
+			function drawArrow(x1, y1, x2, y2, color, width = 2) {
+				const angle = Math.atan2(y2 - y1, x2 - x1);
+				ctx.strokeStyle = color;
+				ctx.fillStyle = color;
+				ctx.lineWidth = width;
+				ctx.beginPath(); ctx.moveTo(x1, y1); ctx.lineTo(x2, y2); ctx.stroke();
+				ctx.beginPath(); ctx.moveTo(x2, y2);
+				ctx.lineTo(x2 - 8 * Math.cos(angle - .45), y2 - 8 * Math.sin(angle - .45));
+				ctx.lineTo(x2 - 8 * Math.cos(angle + .45), y2 - 8 * Math.sin(angle + .45));
+				ctx.closePath(); ctx.fill();
+			}
+
+			function frame() {
+				const w = canvas.clientWidth;
+				const h = canvas.clientHeight;
+				if (!w || !h) return;
+				const { u } = values();
+				const left = 44, right = w - 24, top = 43, bottom = h - 43;
+				const fluidHeight = bottom - top;
+				ctx.clearRect(0, 0, w, h);
+
+				const gradient = ctx.createLinearGradient(0, top, 0, bottom);
+				gradient.addColorStop(0, 'rgba(57, 150, 210, .23)');
+				gradient.addColorStop(1, 'rgba(32, 99, 153, .10)');
+				ctx.fillStyle = gradient;
+				ctx.fillRect(left, top, right - left, fluidHeight);
+
+				// Subtle horizontal fluid layers.
+				for (let i = 1; i < 7; i++) {
+					const y = top + fluidHeight * i / 7;
+					ctx.strokeStyle = 'rgba(111, 190, 225, .12)';
+					ctx.lineWidth = 1;
+					ctx.beginPath(); ctx.moveTo(left, y); ctx.lineTo(right, y); ctx.stroke();
+				}
+
+				// Fixed lower plate and moving upper plate.
+				ctx.fillStyle = '#7890a6';
+				ctx.fillRect(left, top - 8, right - left, 9);
+				ctx.fillRect(left, bottom, right - left, 9);
+				for (let x = left + 10; x < right; x += 17) {
+					ctx.strokeStyle = 'rgba(8, 17, 30, .65)';
+					ctx.beginPath(); ctx.moveTo(x, top - 7); ctx.lineTo(x + 6, top); ctx.stroke();
+					ctx.beginPath(); ctx.moveTo(x, bottom + 1); ctx.lineTo(x + 6, bottom + 8); ctx.stroke();
+				}
+
+				// Velocity profile and representative arrows.
+				const profileX = left + 30;
+				ctx.setLineDash([4, 4]); ctx.strokeStyle = 'rgba(255, 178, 95, .75)'; ctx.lineWidth = 2;
+				ctx.beginPath(); ctx.moveTo(profileX, bottom); ctx.lineTo(profileX, top); ctx.stroke(); ctx.setLineDash([]);
+				for (let i = 1; i <= 4; i++) {
+					const fraction = i / 5;
+					const y = bottom - fraction * fluidHeight;
+					const len = 12 + fraction * Math.min(65, (right - left) * .17);
+					drawArrow(profileX + 10, y, profileX + 10 + len, y, `rgba(255, 178, 95, ${.35 + fraction * .55})`, 1.5);
+				}
+				ctx.fillStyle = '#c9d8e8'; ctx.font = '11px system-ui';
+				ctx.fillText('velocity profile', profileX + 3, bottom + 27);
+				drawArrow(w - 118, 20, w - 58, 20, '#ffb25f', 2.5);
+				ctx.fillStyle = '#e9c398'; ctx.fillText(`U = ${u.toFixed(2)} m/s`, w - 117, 13);
+				ctx.fillStyle = '#9aadc2'; ctx.fillText('MOVING PLATE', left, top - 15);
+				ctx.fillText('FIXED PLATE', left, bottom + 28);
+
+				// Tracers travel faster closer to the moving plate, illustrating the linear profile.
+				for (const p of state.particles) {
+					const fraction = 1 - p.y;
+					const particleSpeed = .14 + fraction * .55;
+					if (state.playing) p.x += particleSpeed * (u / 1.4) * 1.7;
+					if (p.x > right) p.x = left + (p.x - right);
+					const y = top + p.y * fluidHeight;
+					const pulse = .65 + .35 * Math.sin(state.time * 2 + p.phase);
+					ctx.beginPath();
+					ctx.fillStyle = `rgba(69, 217, 232, ${pulse})`;
+					ctx.arc(p.x, y, p.r, 0, Math.PI * 2);
+					ctx.fill();
+				}
+
+				if (state.playing) state.time += 1 / 60;
+				requestAnimationFrame(frame);
+			}
+
+			[viscosity, speed, gap].forEach(input => input.addEventListener('input', updateReadouts));
+			playButton.addEventListener('click', () => {
+				state.playing = !state.playing;
+				playButton.textContent = state.playing ? '❚❚ Pause' : '▶ Resume';
+			});
+			if ('ResizeObserver' in window) new ResizeObserver(resizeCanvas).observe(canvas);
+			else window.addEventListener('resize', resizeCanvas);
+			resizeCanvas();
+			updateReadouts();
+			requestAnimationFrame(frame);
+		})();
+	</script>
+</body>
+</html>

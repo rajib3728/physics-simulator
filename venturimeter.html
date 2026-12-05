@@ -1,0 +1,104 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+	<meta charset="UTF-8">
+	<meta name="viewport" content="width=device-width, initial-scale=1.0">
+	<meta name="theme-color" content="#071526">
+	<title>Venturimeter Flow Lab</title>
+	<style>
+		:root{color-scheme:dark;--bg:#071526;--panel:#102238;--line:#223a52;--muted:#9bb0c5;--cyan:#38d9e8;--blue:#48a9ff;--orange:#ffb45c;--white:#edf7ff}
+		*{box-sizing:border-box}body{margin:0;min-height:100vh;background:radial-gradient(ellipse at 50% -20%,#183957 0,transparent 58%),var(--bg);color:var(--white);font:15px/1.5 system-ui,-apple-system,Segoe UI,sans-serif;padding:30px 18px 40px}
+		.wrap{max-width:1120px;margin:auto}.eyebrow{color:var(--cyan);font-size:.76rem;letter-spacing:.16em;text-transform:uppercase;font-weight:700}h1{font-size:clamp(2rem,4vw,3rem);line-height:1.1;margin:8px 0}.intro{color:var(--muted);max-width:680px;margin:10px 0 25px}.layout{display:grid;grid-template-columns:minmax(0,1.7fr) minmax(270px,.8fr);gap:18px}.card{background:linear-gradient(145deg,rgba(18,39,61,.96),rgba(12,29,47,.96));border:1px solid var(--line);border-radius:16px;box-shadow:0 16px 40px #0002}.diagram-card{padding:18px 18px 14px;min-width:0}.card-head{display:flex;justify-content:space-between;align-items:center;gap:12px;margin-bottom:8px}.card-head h2,.controls h2{font-size:1rem;margin:0}.live{font-size:.75rem;color:#a8c1d5;display:flex;align-items:center;gap:7px}.dot{width:8px;height:8px;border-radius:50%;background:#48e39b;box-shadow:0 0 10px #48e39b}.diagram{width:100%;height:auto;display:block;overflow:visible}.pipe{fill:url(#water);stroke:#7bd7ff;stroke-width:2}.wall{stroke:#d9eaf4;stroke-width:4;stroke-linecap:round}.streamline{fill:none;stroke:#77efff;stroke-width:1.4;stroke-dasharray:6 8;opacity:.46}.particle{fill:#fff;filter:url(#glow)}.tap{stroke:#b9d5e6;stroke-width:2;fill:none}.pressure-tube{fill:none;stroke:#b8d5e8;stroke-width:2}.man-fluid{fill:#ffb45c;opacity:.82}.svg-label{fill:#dcebf5;font:13px system-ui,sans-serif}.svg-small{fill:#9db6ca;font:11px system-ui,sans-serif}.svg-accent{fill:#ffcb83;font:12px system-ui,sans-serif;font-weight:700}.legend{display:flex;justify-content:center;gap:22px;flex-wrap:wrap;color:var(--muted);font-size:.78rem;margin:0 0 4px}.key{display:inline-flex;align-items:center;gap:7px}.swatch{width:18px;height:3px;background:var(--cyan);border-radius:5px}.swatch.orange{background:var(--orange)}
+		.controls{padding:20px}.controls h2{margin-bottom:18px}.control{margin:0 0 18px}.label-row{display:flex;justify-content:space-between;gap:8px;align-items:center;margin-bottom:8px}.label-row label{font-size:.87rem;color:#d9e8f4}.value{font-variant-numeric:tabular-nums;color:var(--cyan);font-weight:700}.unit{color:var(--muted);font-weight:400;font-size:.78rem}input[type=range]{width:100%;height:5px;margin:4px 0;accent-color:var(--cyan);cursor:pointer}input:focus-visible,button:focus-visible{outline:2px solid #fff;outline-offset:3px}.range-limits{display:flex;justify-content:space-between;color:#8098ad;font-size:.7rem}.divider{height:1px;background:var(--line);margin:18px 0}.readings{display:grid;grid-template-columns:1fr 1fr;gap:10px}.reading{padding:11px;background:#0a1a2b;border:1px solid #1b344c;border-radius:10px}.reading span{display:block;color:var(--muted);font-size:.73rem}.reading strong{display:block;margin-top:3px;font-size:1.08rem;font-variant-numeric:tabular-nums}.reading strong.cyan{color:var(--cyan)}.reading strong.orange{color:var(--orange)}.buttons{display:flex;gap:9px;margin-top:16px}button{background:#17334d;border:1px solid #31516b;color:var(--white);padding:9px 13px;border-radius:8px;font:inherit;font-size:.82rem;cursor:pointer}button:hover{background:#204562}.primary{background:#0d6678;border-color:#1a95a8}.primary:hover{background:#117d90}.note{font-size:.76rem;color:var(--muted);margin:16px 0 0}.equation{display:grid;grid-template-columns:1fr 1fr;gap:12px;margin-top:18px}.eq-card{padding:14px 17px}.eq-card h3{margin:0 0 4px;font-size:.8rem;color:var(--muted);font-weight:500}.formula{font-size:1.05rem;color:#e8f7ff;letter-spacing:.02em}.formula em{font-style:normal;color:var(--cyan)}.footer{text-align:center;color:#71899e;font-size:.72rem;margin-top:17px}
+		@media(max-width:760px){body{padding:22px 13px}.layout{grid-template-columns:1fr}.diagram-card{padding:14px 10px}.controls{padding:17px}.equation{grid-template-columns:1fr 1fr}}@media(max-width:420px){.equation{grid-template-columns:1fr}.card-head{align-items:flex-start;flex-direction:column}.diagram{margin-top:5px}}
+	</style>
+</head>
+<body>
+	<main class="wrap">
+		<div class="eyebrow">Interactive physics simulation</div>
+		<h1>Venturimeter Flow Lab</h1>
+		<p class="intro">Explore how a changing pipe area affects fluid speed and pressure. Adjust the flow and diameters to see continuity and Bernoulli’s principle in action.</p>
+		<div class="layout">
+			<section class="card diagram-card" aria-label="Animated venturimeter diagram">
+				<div class="card-head"><h2>Flow through a converging pipe</h2><span class="live"><i class="dot"></i> <span id="status">Flowing</span></span></div>
+				<svg class="diagram" viewBox="0 0 760 390" role="img" aria-labelledby="diagramTitle diagramDesc">
+					<title id="diagramTitle">Venturimeter with animated fluid and pressure tubes</title><desc id="diagramDesc">Fluid accelerates through the narrow throat while its pressure decreases. Two vertical tubes show the pressure difference.</desc>
+					<defs>
+						<linearGradient id="water" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#1aaac4" stop-opacity=".36"/><stop offset=".5" stop-color="#107f9e" stop-opacity=".52"/><stop offset="1" stop-color="#1aaac4" stop-opacity=".36"/></linearGradient>
+						<filter id="glow"><feGaussianBlur stdDeviation="2" result="blur"/><feMerge><feMergeNode in="blur"/><feMergeNode in="SourceGraphic"/></feMerge></filter>
+						<clipPath id="inside"><path id="pipeClip" d="M65 130 L250 130 Q330 130 375 177 L385 177 Q430 130 510 130 L695 130 L695 260 L510 260 Q430 260 385 213 L375 213 Q330 260 250 260 L65 260 Z"/></clipPath>
+					</defs>
+					<path class="pipe" d="M65 130 L250 130 Q330 130 375 177 L385 177 Q430 130 510 130 L695 130 L695 260 L510 260 Q430 260 385 213 L375 213 Q330 260 250 260 L65 260 Z"/>
+					<path class="wall" d="M65 130 L250 130 Q330 130 375 177 M385 177 Q430 130 510 130 L695 130 M65 260 L250 260 Q330 260 375 213 M385 213 Q430 260 510 260 L695 260"/>
+					<g clip-path="url(#inside)"><path class="streamline" d="M50 155 H248 Q327 155 375 184 H385 Q433 155 512 155 H710"/><path class="streamline" d="M50 175 H250 Q330 175 375 190 H385 Q430 175 510 175 H710"/><path class="streamline" d="M50 215 H250 Q330 215 375 200 H385 Q430 215 510 215 H710"/><path class="streamline" d="M50 235 H248 Q327 235 375 206 H385 Q433 235 512 235 H710"/><g id="particles"></g></g>
+					<path class="tap" d="M180 130 V95 M180 95 H238 M580 130 V95 M580 95 H638"/>
+					<path class="pressure-tube" d="M238 95 V310 Q238 320 248 320 H270 M638 95 V310 Q638 320 628 320 H606"/>
+					<path id="fluidLeft" class="man-fluid" d="M240 198 V310 Q240 318 249 318 H269 V198 Z"/>
+					<path id="fluidRight" class="man-fluid" d="M608 225 V310 Q608 318 617 318 H636 V225 Z"/>
+					<text x="180" y="78" text-anchor="middle" class="svg-label">Inlet (1)</text><text x="580" y="78" text-anchor="middle" class="svg-label">Throat (2)</text>
+					<text id="p1Label" x="188" y="184" class="svg-accent">P₁</text><text id="p2Label" x="590" y="211" class="svg-accent">P₂</text>
+					<text x="370" y="299" text-anchor="middle" class="svg-small">Differential pressure head</text>
+					<line x1="65" y1="277" x2="695" y2="277" stroke="#527088" stroke-width="1" stroke-dasharray="3 5"/>
+					<text x="65" y="296" class="svg-small">Flow direction</text><path d="M139 292 H200 M200 292 L192 287 M200 292 L192 297" stroke="#9bb8cc" fill="none" stroke-width="1.5"/>
+				</svg>
+				<div class="legend"><span class="key"><i class="swatch"></i>Flowing fluid</span><span class="key"><i class="swatch orange"></i>Pressure head</span></div>
+			</section>
+			<aside class="card controls" aria-label="Simulation controls">
+				<h2>Simulation controls</h2>
+				<div class="control"><div class="label-row"><label for="flow">Volume flow rate</label><span class="value"><span id="flowOut">2.0</span> <span class="unit">L/s</span></span></div><input id="flow" type="range" min="0.5" max="5" step="0.1" value="2" aria-label="Volume flow rate in liters per second"><div class="range-limits"><span>0.5 L/s</span><span>5.0 L/s</span></div></div>
+				<div class="control"><div class="label-row"><label for="inlet">Inlet diameter</label><span class="value"><span id="inletOut">100</span> <span class="unit">mm</span></span></div><input id="inlet" type="range" min="80" max="140" step="5" value="100" aria-label="Inlet diameter in millimeters"><div class="range-limits"><span>80 mm</span><span>140 mm</span></div></div>
+				<div class="control"><div class="label-row"><label for="throat">Throat diameter</label><span class="value"><span id="throatOut">50</span> <span class="unit">mm</span></span></div><input id="throat" type="range" min="30" max="90" step="5" value="50" aria-label="Throat diameter in millimeters"><div class="range-limits"><span>30 mm</span><span>90 mm</span></div></div>
+				<div class="divider"></div>
+				<div class="readings" aria-live="polite">
+					<div class="reading"><span>Inlet velocity, v₁</span><strong class="cyan"><span id="v1">0.25</span> m/s</strong></div>
+					<div class="reading"><span>Throat velocity, v₂</span><strong class="cyan"><span id="v2">1.02</span> m/s</strong></div>
+					<div class="reading"><span>Pressure difference, ΔP</span><strong class="orange"><span id="dp">0.49</span> kPa</strong></div>
+					<div class="reading"><span>Head difference, Δh</span><strong class="orange"><span id="dh">5.0</span> cm</strong></div>
+				</div>
+				<div class="buttons"><button id="toggle" class="primary" type="button">Pause flow</button><button id="reset" type="button">Reset</button></div>
+				<p class="note">Assumes steady, incompressible water flow, equal elevation, and negligible losses (ρ = 1000 kg/m³).</p>
+			</aside>
+		</div>
+		<div class="equation">
+			<section class="card eq-card"><h3>Continuity equation</h3><div class="formula">A₁v₁ = A₂v₂ = <em>Q</em></div></section>
+			<section class="card eq-card"><h3>Bernoulli pressure difference</h3><div class="formula">P₁ − P₂ = ½ρ(<em>v₂² − v₁²</em>)</div></section>
+		</div>
+		<div class="footer">Ideal-fluid model for learning · Values update as you adjust the controls</div>
+	</main>
+	<script>
+		(()=>{
+			const $=id=>document.getElementById(id), flow=$('flow'), inlet=$('inlet'), throat=$('throat');
+			const particleGroup=$('particles'); let running=true, animId=0, last=0;
+			const particles=Array.from({length:34},(_,i)=>{const c=document.createElementNS('http://www.w3.org/2000/svg','circle');c.setAttribute('class','particle');c.setAttribute('r',i%3===0?'2.2':'1.5');particleGroup.appendChild(c);return {el:c,t:i/34,y:0.22+((i*37)%57)/100}});
+			function update(){
+				const q=Number(flow.value)/1000,d1=Number(inlet.value)/1000,d2=Number(throat.value)/1000;
+				const a1=Math.PI*d1*d1/4,a2=Math.PI*d2*d2/4,v1=q/a1,v2=q/a2,dp=.5*1000*(v2*v2-v1*v1),dh=dp/(1000*9.81)*100;
+				$('flowOut').textContent=Number(flow.value).toFixed(1);$('inletOut').textContent=inlet.value;$('throatOut').textContent=throat.value;
+				$('v1').textContent=v1.toFixed(2);$('v2').textContent=v2.toFixed(2);$('dp').textContent=Math.max(0,dp/1000).toFixed(2);$('dh').textContent=Math.max(0,dh).toFixed(1);
+				// The narrow tube has lower static pressure, so its manometer column is lower.
+				const levelDiff=Math.max(12,Math.min(112,dh*1.35)),base=202;
+				$('fluidLeft').setAttribute('d',`M240 ${base} V310 Q240 318 249 318 H269 V${base} Z`);
+				const right=base+levelDiff;$('fluidRight').setAttribute('d',`M608 ${right} V310 Q608 318 617 318 H636 V${right} Z`);
+				$('p1Label').setAttribute('y',base-10);$('p2Label').setAttribute('y',right-10);
+				const throatY1=130,throatY2=260,scale=Math.max(.56,Math.min(1.25,d2/.05));
+				// Keep the drawn throat proportional to its selected diameter.
+				const center=195,half=65*scale;
+				const path=`M65 130 L250 130 Q330 130 375 ${center-half} L385 ${center-half} Q430 130 510 130 L695 130 L695 260 L510 260 Q430 260 385 ${center+half} L375 ${center+half} Q330 260 250 260 L65 260 Z`;
+				$('pipeClip').setAttribute('d',path);document.querySelector('.pipe').setAttribute('d',path);
+				document.querySelectorAll('.wall').forEach(el=>el.setAttribute('d',`M65 130 L250 130 Q330 130 375 ${center-half} M385 ${center-half} Q430 130 510 130 L695 130 M65 260 L250 260 Q330 260 375 ${center+half} M385 ${center+half} Q430 260 510 260 L695 260`));
+				const speed=Math.max(.0006,Math.min(.004,q*0.0016));particles.forEach((p,i)=>{const x=65+p.t*630;let top,bottom;
+					if(x<250||x>510){top=130;bottom=260}else if(x<375){const f=(x-250)/125;top=130+f*(center-half-130);bottom=260+f*(center+half-260)}else if(x<=385){top=center-half;bottom=center+half}else if(x<510){const f=(x-385)/125;top=center-half+f*(130-(center-half));bottom=center+half+f*(260-(center+half))}else{top=130;bottom=260}
+					const spread=Math.max(2,bottom-top-14);p.el.setAttribute('cx',x);p.el.setAttribute('cy',top+7+p.y*spread);
+					if(running)p.t=(p.t+speed*(x>250&&x<510?Math.max(1,2*(.05/d2)**2):1))%1;
+				});
+				void throatY1;void throatY2;
+			}
+			function animate(now){if(now-last>32){update();last=now}animId=requestAnimationFrame(animate)}
+			[flow,inlet,throat].forEach(el=>el.addEventListener('input',update));
+			$('toggle').addEventListener('click',()=>{running=!running;$('toggle').textContent=running?'Pause flow':'Resume flow';$('status').textContent=running?'Flowing':'Paused';$('status').previousElementSibling.style.background=running?'#48e39b':'#ffb45c'});
+			$('reset').addEventListener('click',()=>{flow.value=2;inlet.value=100;throat.value=50;running=true;$('toggle').textContent='Pause flow';$('status').textContent='Flowing';$('status').previousElementSibling.style.background='#48e39b';particles.forEach((p,i)=>p.t=i/34);update()});
+			update();animId=requestAnimationFrame(animate);window.addEventListener('pagehide',()=>cancelAnimationFrame(animId));
+		})();
+	</script>
+</body>
+</html>

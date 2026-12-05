@@ -1,0 +1,160 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+	<meta charset="UTF-8">
+	<meta name="viewport" content="width=device-width, initial-scale=1.0">
+	<title>MOSFET Simulation</title>
+	<style>
+		:root { color-scheme: dark; --bg:#0b1220; --panel:#121d30; --line:#33465f; --cyan:#42d9ff; --gold:#ffc857; --green:#41e39a; --muted:#a9bad0; }
+		* { box-sizing:border-box }
+		body { margin:0; padding:24px; background:radial-gradient(ellipse at top,#172945,var(--bg) 62%); color:#edf5ff; font:15px/1.5 system-ui,-apple-system,Segoe UI,sans-serif }
+		main { max-width:1100px; margin:auto }
+		h1 { margin:0 0 5px; font-size:clamp(1.7rem,4vw,2.4rem) }
+		.intro { margin:0 0 20px; color:var(--muted) }
+		.layout { display:grid; grid-template-columns:minmax(0,1.7fr) minmax(270px,1fr); gap:18px }
+		.card { padding:18px; border:1px solid #263951; border-radius:16px; background:linear-gradient(145deg,#142239,#101a2b); box-shadow:0 16px 40px #0003 }
+		.card h2 { margin:0 0 12px; font-size:1.05rem }
+		.scene { overflow:hidden; border-radius:12px; background:#0b1524 }
+		svg { display:block; width:100%; height:auto; min-height:270px }
+		.controls { display:grid; gap:17px }
+		.control-head { display:flex; justify-content:space-between; gap:10px; align-items:center; margin-bottom:6px }
+		label { font-weight:650 }
+		output { color:var(--cyan); font-variant-numeric:tabular-nums; font-weight:700 }
+		input[type=range] { width:100%; accent-color:var(--cyan); cursor:pointer }
+		.hint { margin:3px 0 0; color:var(--muted); font-size:.84rem }
+		.readouts { display:grid; grid-template-columns:1fr 1fr; gap:10px; margin-top:17px }
+		.metric { padding:11px; border-radius:10px; background:#0b1626; border:1px solid #243750 }
+		.metric span { display:block; color:var(--muted); font-size:.78rem }
+		.metric strong { display:block; margin-top:3px; font-size:1.12rem; font-variant-numeric:tabular-nums }
+		.status { margin-top:14px; padding:11px 12px; border-radius:10px; background:#0b1626; color:var(--muted) }
+		.status strong { color:var(--green) }
+		.legend { display:flex; flex-wrap:wrap; gap:12px; margin-top:12px; color:var(--muted); font-size:.82rem }
+		.dot { display:inline-block; width:9px; height:9px; margin-right:5px; border-radius:50%; background:var(--cyan) }
+		.dot.gold { background:var(--gold) }
+		.dot.green { background:var(--green) }
+		.note { margin:15px 0 0; color:var(--muted); font-size:.82rem }
+		@media(max-width:760px) { body{padding:16px}.layout{grid-template-columns:1fr} }
+	</style>
+</head>
+<body>
+<main>
+	<h1>n-channel MOSFET simulation</h1>
+	<p class="intro">Adjust the gate and drain inputs to see how an enhancement-mode MOSFET conducts.</p>
+	<div class="layout">
+		<section class="card" aria-label="MOSFET device animation">
+			<h2>Device cross-section</h2>
+			<div class="scene">
+				<svg id="device" viewBox="0 0 700 390" role="img" aria-label="Animated n-channel MOSFET cross-section">
+					<defs>
+						<linearGradient id="sub" x2="0" y2="1"><stop stop-color="#354b68"/><stop offset="1" stop-color="#24364e"/></linearGradient>
+						<linearGradient id="gate" x2="0" y2="1"><stop stop-color="#c6d5e8"/><stop offset="1" stop-color="#8296b0"/></linearGradient>
+						<marker id="arrow" markerWidth="8" markerHeight="8" refX="6" refY="3" orient="auto"><path d="M0 0 L6 3 L0 6" fill="none" stroke="#41e39a" stroke-width="1.5"/></marker>
+					</defs>
+					<rect x="38" y="78" width="624" height="244" rx="8" fill="url(#sub)" stroke="#607590"/>
+					<text x="350" y="303" text-anchor="middle" fill="#c4d2e3" font-size="16">p-type substrate (body)</text>
+					<rect x="107" y="78" width="125" height="86" rx="4" fill="#7ac7ed" opacity=".8" stroke="#b9efff"/>
+					<rect x="468" y="78" width="125" height="86" rx="4" fill="#7ac7ed" opacity=".8" stroke="#b9efff"/>
+					<text x="169" y="125" text-anchor="middle" fill="#071829" font-weight="700">n+ SOURCE</text>
+					<text x="530" y="125" text-anchor="middle" fill="#071829" font-weight="700">n+ DRAIN</text>
+					<rect x="278" y="38" width="144" height="27" rx="4" fill="url(#gate)" stroke="#eef6ff"/>
+					<text x="350" y="57" text-anchor="middle" fill="#132238" font-size="14" font-weight="700">GATE</text>
+					<rect x="278" y="66" width="144" height="12" fill="#e6a84b" opacity=".9"/>
+					<text x="350" y="30" text-anchor="middle" fill="#a9bad0" font-size="12">insulated gate</text>
+					<path d="M166 78V20H115M530 78V20H585" fill="none" stroke="#a9bad0" stroke-width="3"/>
+					<path d="M350 38V12" fill="none" stroke="#a9bad0" stroke-width="3"/>
+					<text x="100" y="18" fill="#a9bad0" font-size="12">S</text><text x="590" y="18" fill="#a9bad0" font-size="12">D</text><text x="350" y="10" text-anchor="middle" fill="#a9bad0" font-size="12">G</text>
+					<rect id="channel" x="232" y="164" width="236" height="19" rx="8" fill="#42d9ff" opacity="0"/>
+					<text id="channelLabel" x="350" y="205" text-anchor="middle" fill="#42d9ff" font-size="13" opacity="0">induced n-channel</text>
+					<g id="flow" fill="#42d9ff"></g>
+					<path id="currentArrow" d="M255 230H445" fill="none" stroke="#41e39a" stroke-width="3" marker-end="url(#arrow)" opacity="0"/>
+					<text id="currentLabel" x="350" y="252" text-anchor="middle" fill="#41e39a" font-size="12" opacity="0">conventional current</text>
+					<text x="350" y="355" text-anchor="middle" fill="#8194ad" font-size="12">Electron motion: source → drain · Conventional current: drain → source</text>
+				</svg>
+			</div>
+			<div class="legend"><span><i class="dot"></i>Electrons</span><span><i class="dot gold"></i>Gate oxide</span><span><i class="dot green"></i>Conventional current</span></div>
+			<p class="note">Illustrative model only: channel strength and current are simplified, not a component-design calculation.</p>
+		</section>
+		<section class="card">
+			<h2>Input voltages</h2>
+			<div class="controls">
+				<div>
+					<div class="control-head"><label for="vg">Gate-source voltage, V<sub>GS</sub></label><output id="vgOut">0.0 V</output></div>
+					<input id="vg" type="range" min="0" max="5" step="0.1" value="0" aria-label="Gate-source voltage">
+					<p class="hint">Threshold voltage, V<sub>TH</sub> = 2.0 V</p>
+				</div>
+				<div>
+					<div class="control-head"><label for="vd">Drain-source voltage, V<sub>DS</sub></label><output id="vdOut">3.0 V</output></div>
+					<input id="vd" type="range" min="0" max="5" step="0.1" value="3" aria-label="Drain-source voltage">
+					<p class="hint">Positive drain voltage drives electron flow toward the drain.</p>
+				</div>
+			</div>
+			<div class="readouts">
+				<div class="metric"><span>Operating state</span><strong id="state">OFF</strong></div>
+				<div class="metric"><span>Relative drain current</span><strong id="current">0.00 mA</strong></div>
+			</div>
+			<div class="status" id="status" aria-live="polite">Below threshold: no induced channel.</div>
+		</section>
+	</div>
+</main>
+<script>
+	const vg = document.getElementById('vg');
+	const vd = document.getElementById('vd');
+	const flow = document.getElementById('flow');
+	const NS = 'http://www.w3.org/2000/svg';
+	const threshold = 2;
+	let animationFrame;
+
+	function update() {
+		const gate = Number(vg.value);
+		const drain = Number(vd.value);
+		const overdrive = Math.max(0, gate - threshold);
+		const normalized = Math.min(1, overdrive / (5 - threshold));
+		const current = drain === 0 ? 0 : 4 * normalized * Math.min(1, drain / 2.5);
+		const on = overdrive > 0 && drain > 0;
+		document.getElementById('vgOut').textContent = `${gate.toFixed(1)} V`;
+		document.getElementById('vdOut').textContent = `${drain.toFixed(1)} V`;
+		document.getElementById('state').textContent = !on ? 'OFF' : (drain < overdrive ? 'LINEAR' : 'SATURATION');
+		document.getElementById('current').textContent = `${current.toFixed(2)} mA`;
+		document.getElementById('status').innerHTML = !on
+			? 'Below threshold or no drain bias: <strong>no steady channel current.</strong>'
+			: 'Channel formed: <strong>electrons flow from source to drain.</strong>';
+		const channel = document.getElementById('channel');
+		const label = document.getElementById('channelLabel');
+		const opacity = on ? 0.35 + normalized * 0.65 : 0;
+		channel.setAttribute('opacity', opacity);
+		channel.setAttribute('height', 10 + normalized * 14);
+		label.setAttribute('opacity', on ? 1 : 0);
+		document.getElementById('currentArrow').setAttribute('opacity', on ? .9 : 0);
+		document.getElementById('currentLabel').setAttribute('opacity', on ? .9 : 0);
+		buildElectrons(on, current);
+	}
+
+	function buildElectrons(on, current) {
+		cancelAnimationFrame(animationFrame);
+		flow.replaceChildren();
+		if (!on) return;
+		const count = Math.max(3, Math.round(4 + current * 3));
+		for (let i = 0; i < count; i++) {
+			const circle = document.createElementNS(NS, 'circle');
+			circle.setAttribute('cy', String(171 + (i % 3 - 1) * 5));
+			circle.setAttribute('r', '4');
+			circle.setAttribute('opacity', '.95');
+			flow.appendChild(circle);
+		}
+		const particles = [...flow.children];
+		let start;
+		const speed = 35 + current * 28;
+		function animate(time) {
+			if (start === undefined) start = time;
+			const distance = ((time - start) / speed) % 1;
+			particles.forEach((particle, i) => particle.setAttribute('cx', String(235 + ((distance + i / count) % 1) * 230)));
+			animationFrame = requestAnimationFrame(animate);
+		}
+		animationFrame = requestAnimationFrame(animate);
+	}
+	vg.addEventListener('input', update);
+	vd.addEventListener('input', update);
+	update();
+</script>
+</body>
+</html>

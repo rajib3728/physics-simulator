@@ -1,0 +1,200 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+	<meta charset="UTF-8">
+	<meta name="viewport" content="width=device-width, initial-scale=1.0">
+	<title>Photoelectric Effect Simulation</title>
+	<style>
+		:root {
+			color-scheme: dark;
+			--bg: #0b1020;
+			--panel: #151d32;
+			--muted: #9ba9c4;
+			--text: #edf4ff;
+			--cyan: #45d8ff;
+			--gold: #ffc857;
+		}
+		* { box-sizing: border-box; }
+		body {
+			margin: 0;
+			min-height: 100vh;
+			padding: 28px 18px;
+			background: radial-gradient(ellipse at 50% 0%, #1a2a4b 0, var(--bg) 62%);
+			color: var(--text);
+			font: 15px/1.5 system-ui, -apple-system, Segoe UI, sans-serif;
+		}
+		main { width: min(1120px, 100%); margin: auto; }
+		header { margin: 0 0 22px; }
+		h1 { margin: 0; font-size: clamp(1.7rem, 4vw, 2.5rem); letter-spacing: -.04em; }
+		header p { margin: 5px 0 0; color: var(--muted); }
+		.layout { display: grid; grid-template-columns: minmax(0, 1.65fr) minmax(275px, .85fr); gap: 18px; }
+		.card { background: linear-gradient(145deg, #18233b, var(--panel)); border: 1px solid #293754; border-radius: 16px; box-shadow: 0 18px 45px #0003; }
+		.scene-card { padding: 14px; }
+		#scene { display: block; width: 100%; aspect-ratio: 1.65; min-height: 270px; border-radius: 11px; background: #080e1b; }
+		.legend { display: flex; flex-wrap: wrap; gap: 16px; padding: 12px 4px 1px; color: var(--muted); font-size: .82rem; }
+		.legend span { display: inline-flex; align-items: center; gap: 7px; }
+		.dot { width: 9px; height: 9px; border-radius: 50%; display: inline-block; }
+		.controls { padding: 20px; }
+		.controls h2 { margin: 0 0 16px; font-size: 1.08rem; }
+		.control { margin: 0 0 17px; }
+		.control label { display: flex; justify-content: space-between; gap: 12px; margin-bottom: 7px; font-weight: 600; }
+		output { color: var(--cyan); font-variant-numeric: tabular-nums; white-space: nowrap; }
+		input[type="range"] { width: 100%; accent-color: var(--cyan); cursor: pointer; }
+		.range-ends { display: flex; justify-content: space-between; color: #8290aa; font-size: .72rem; margin-top: -3px; }
+		.readouts { display: grid; grid-template-columns: 1fr 1fr; gap: 9px; margin-top: 20px; }
+		.metric { padding: 11px; background: #0d1527; border: 1px solid #26334b; border-radius: 10px; }
+		.metric small { display: block; color: var(--muted); font-size: .72rem; }
+		.metric strong { display: block; margin-top: 3px; font-size: 1.05rem; font-variant-numeric: tabular-nums; }
+		.status { margin-top: 12px; padding: 10px 12px; border-radius: 9px; color: #d7e9ff; background: #0d1527; font-size: .86rem; }
+		.formula { margin: 17px 0 0; padding-top: 13px; border-top: 1px solid #2a3650; color: var(--muted); font-size: .82rem; }
+		.formula strong { color: var(--text); }
+		@media (max-width: 760px) { .layout { grid-template-columns: 1fr; } #scene { aspect-ratio: 1.3; min-height: 235px; } }
+		@media (prefers-reduced-motion: reduce) { *, *::before, *::after { scroll-behavior: auto !important; } }
+	</style>
+</head>
+<body>
+	<main>
+		<header>
+			<h1>Photoelectric Effect</h1>
+			<p>Explore how light frequency and intensity affect electron emission from a metal surface.</p>
+		</header>
+		<section class="layout" aria-label="Photoelectric effect interactive simulation">
+			<div class="card scene-card">
+				<canvas id="scene" aria-label="Animated light shining on a metal plate and ejecting electrons"></canvas>
+				<div class="legend">
+					<span><i class="dot" style="background:#45d8ff"></i>Photons</span>
+					<span><i class="dot" style="background:#ffc857"></i>Emitted electrons</span>
+					<span><i class="dot" style="background:#7f91ae"></i>Metal surface</span>
+				</div>
+			</div>
+			<aside class="card controls">
+				<h2>Experiment controls</h2>
+				<div class="control">
+					<label for="frequency">Light frequency <output id="frequencyValue">7.0 × 10¹⁴ Hz</output></label>
+					<input id="frequency" type="range" min="3" max="10" step="0.1" value="7">
+					<div class="range-ends"><span>3.0 × 10¹⁴ Hz</span><span>10.0 × 10¹⁴ Hz</span></div>
+				</div>
+				<div class="control">
+					<label for="intensity">Light intensity <output id="intensityValue">60%</output></label>
+					<input id="intensity" type="range" min="0" max="100" value="60">
+					<div class="range-ends"><span>Low</span><span>High</span></div>
+				</div>
+				<div class="control">
+					<label for="workFunction">Metal work function <output id="workValue">2.3 eV</output></label>
+					<input id="workFunction" type="range" min="1.5" max="5.0" step="0.1" value="2.3">
+					<div class="range-ends"><span>1.5 eV</span><span>5.0 eV</span></div>
+				</div>
+				<div class="readouts">
+					<div class="metric"><small>Photon energy</small><strong id="photonEnergy">2.90 eV</strong></div>
+					<div class="metric"><small>Maximum KE</small><strong id="kineticEnergy">0.60 eV</strong></div>
+					<div class="metric"><small>Threshold frequency</small><strong id="threshold">5.6 × 10¹⁴ Hz</strong></div>
+					<div class="metric"><small>Electron rate</small><strong id="electronRate">60 / s</strong></div>
+				</div>
+				<div id="status" class="status" role="status">Electrons are emitted from the metal.</div>
+				<p class="formula"><strong>Einstein’s equation:</strong> K<sub>max</sub> = hf − φ. Light intensity changes the number of emitted electrons, while frequency changes their maximum kinetic energy. (h ≈ 4.136 × 10⁻¹⁵ eV·s)</p>
+			</aside>
+		</section>
+	</main>
+	<script>
+		(() => {
+			const canvas = document.getElementById('scene');
+			const ctx = canvas.getContext('2d');
+			const frequency = document.getElementById('frequency');
+			const intensity = document.getElementById('intensity');
+			const workFunction = document.getElementById('workFunction');
+			const particles = [];
+			const hEv = 4.135667696;
+			let width = 0, height = 0, lastTime = 0, photonClock = 0;
+
+			function settings() {
+				const f = Number(frequency.value); // frequency in units of 10^14 Hz
+				const lightIntensity = Number(intensity.value);
+				const phi = Number(workFunction.value);
+				const energy = hEv * f / 10;
+				const kinetic = Math.max(0, energy - phi);
+				const emits = energy >= phi;
+				document.getElementById('frequencyValue').textContent = `${f.toFixed(1)} × 10¹⁴ Hz`;
+				document.getElementById('intensityValue').textContent = `${lightIntensity}%`;
+				document.getElementById('workValue').textContent = `${phi.toFixed(1)} eV`;
+				document.getElementById('photonEnergy').textContent = `${energy.toFixed(2)} eV`;
+				document.getElementById('kineticEnergy').textContent = emits ? `${kinetic.toFixed(2)} eV` : '0.00 eV';
+				document.getElementById('threshold').textContent = `${(phi / hEv * 10).toFixed(1)} × 10¹⁴ Hz`;
+				document.getElementById('electronRate').textContent = emits ? `${Math.round(lightIntensity)} / s` : '0 / s';
+				document.getElementById('status').textContent = lightIntensity === 0
+					? 'No light is reaching the metal.'
+					: emits ? 'Electrons are emitted from the metal.' : 'Photon energy is below the threshold: no electrons are emitted.';
+			}
+
+			function resize() {
+				const rect = canvas.getBoundingClientRect();
+				const dpr = Math.min(window.devicePixelRatio || 1, 2);
+				width = rect.width; height = rect.height;
+				canvas.width = Math.round(width * dpr); canvas.height = Math.round(height * dpr);
+				ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
+			}
+
+			function draw(time) {
+				const dt = Math.min((time - (lastTime || time)) / 1000, 0.04);
+				lastTime = time;
+				const f = Number(frequency.value);
+				const level = Number(intensity.value);
+				const phi = Number(workFunction.value);
+				const energy = hEv * f / 10;
+				const emits = energy >= phi && level > 0;
+				ctx.clearRect(0, 0, width, height);
+
+				// Subtle background stars
+				for (let i = 0; i < 28; i++) {
+					const x = (i * 97 + 31) % width, y = (i * 53 + 17) % height;
+					ctx.fillStyle = 'rgba(170,195,235,.16)'; ctx.fillRect(x, y, 2, 2);
+				}
+
+				const plateX = width * .70, plateY = height * .25, plateH = height * .56;
+				// Metal plate
+				const metal = ctx.createLinearGradient(plateX, 0, width, 0);
+				metal.addColorStop(0, '#667994'); metal.addColorStop(.24, '#34445f'); metal.addColorStop(1, '#1d2b43');
+				ctx.fillStyle = metal; ctx.fillRect(plateX, plateY, width - plateX - 18, plateH);
+				ctx.fillStyle = '#91a5c1'; ctx.fillRect(plateX - 3, plateY, 5, plateH);
+				ctx.fillStyle = '#cbd8ea'; ctx.font = '12px system-ui'; ctx.fillText('METAL', plateX + 18, plateY + plateH - 12);
+
+				// Incident light beam and photons
+				const beamAlpha = .06 + level / 100 * .15;
+				ctx.fillStyle = `rgba(69,216,255,${beamAlpha})`;
+				ctx.beginPath(); ctx.moveTo(20, height * .5 - 16); ctx.lineTo(plateX, plateY + plateH * .5 - 34);
+				ctx.lineTo(plateX, plateY + plateH * .5 + 34); ctx.lineTo(20, height * .5 + 16); ctx.closePath(); ctx.fill();
+				const photonSpeed = 145 + f * 13;
+				photonClock += dt * (0.25 + level / 100 * 2.4);
+				if (level > 0 && photonClock > 1) {
+					photonClock = 0;
+					particles.push({ type: 'photon', x: 25, y: height * .5 + (Math.random() - .5) * 13, vx: photonSpeed, vy: 0, life: 4 });
+				}
+				if (emits && Math.random() < (level / 100) * dt * 13) {
+					particles.push({ type: 'electron', x: plateX - 6, y: plateY + plateH * (.2 + Math.random() * .6), vx: -(55 + energy * 16), vy: (Math.random() - .5) * 85, life: 2.2 });
+				}
+
+				for (let i = particles.length - 1; i >= 0; i--) {
+					const p = particles[i];
+					p.x += p.vx * dt; p.y += p.vy * dt; p.life -= dt;
+					if (p.type === 'photon' && p.x >= plateX) {
+						p.life = 0;
+						if (emits && Math.random() < .72) particles.push({ type: 'electron', x: plateX - 6, y: p.y, vx: -(55 + energy * 16), vy: (Math.random() - .5) * 90, life: 2.2 });
+					}
+					if (p.type === 'photon') {
+						ctx.shadowBlur = 12; ctx.shadowColor = '#45d8ff'; ctx.fillStyle = '#8bf0ff';
+						ctx.beginPath(); ctx.arc(p.x, p.y, 3.2, 0, Math.PI * 2); ctx.fill(); ctx.shadowBlur = 0;
+					} else {
+						ctx.shadowBlur = 10; ctx.shadowColor = '#ffc857'; ctx.fillStyle = '#ffe29a';
+						ctx.beginPath(); ctx.arc(p.x, p.y, 3.1, 0, Math.PI * 2); ctx.fill(); ctx.shadowBlur = 0;
+					}
+					if (p.life <= 0 || p.x < -10 || p.x > width + 10 || p.y < -10 || p.y > height + 10) particles.splice(i, 1);
+				}
+				requestAnimationFrame(draw);
+			}
+
+			[frequency, intensity, workFunction].forEach(input => input.addEventListener('input', settings));
+			new ResizeObserver(resize).observe(canvas);
+			settings(); resize(); requestAnimationFrame(draw);
+		})();
+	</script>
+</body>
+</html>
