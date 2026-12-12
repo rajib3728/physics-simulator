@@ -1,0 +1,188 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>Blackbody Radiation Simulator</title>
+  <style>
+    * { box-sizing: border-box; }
+    body {
+      margin: 0;
+      min-height: 100vh;
+      font-family: Arial, sans-serif;
+      color: #eaf2ff;
+      background: radial-gradient(circle at top, #17243b, #080b12 75%);
+    }
+    .app { max-width: 1100px; margin: auto; padding: 28px 20px; }
+    h1 { margin: 0 0 6px; text-align: center; color: #fff4d6; }
+    .subtitle { text-align: center; margin: 0 0 24px; color: #9fb1cb; }
+    .layout { display: grid; grid-template-columns: 300px 1fr; gap: 18px; }
+    .panel { background: rgba(13,20,34,.88); border: 1px solid #263650; border-radius: 14px; padding: 18px; }
+    .controls label { display: block; font-weight: bold; margin-bottom: 8px; }
+    input[type="range"] { width: 100%; accent-color: #ffad55; }
+    .temp-row { display: flex; align-items: center; gap: 10px; margin-bottom: 18px; }
+    .temp-value { min-width: 112px; padding: 9px; text-align: center; background: #080d16; border-radius: 8px; border: 1px solid #314763; }
+    input[type="number"] { width: 100%; padding: 11px; color: white; background: #080d16; border: 1px solid #314763; border-radius: 8px; }
+    .stats { margin-top: 18px; display: grid; gap: 8px; }
+    .stat { padding: 10px; border-radius: 8px; background: #111a29; }
+    .stat span { display: block; color: #91a3bc; font-size: 12px; }
+    .visual { display: grid; grid-template-columns: 240px 1fr; gap: 12px; }
+    .glow-box { height: 330px; display: grid; place-items: center; overflow: hidden; position: relative; }
+    .body {
+      width: 150px; height: 150px; border-radius: 50%;
+      background: radial-gradient(circle at 35% 32%, #fff 0 5%, var(--hot) 18%, var(--core) 58%, #4d240e 100%);
+      box-shadow: 0 0 25px var(--hot), 0 0 70px var(--glow), 0 0 130px var(--glow);
+      transition: background .2s, box-shadow .2s;
+      animation: pulse 2s ease-in-out infinite alternate;
+    }
+    @keyframes pulse { to { transform: scale(1.025); } }
+    canvas { width: 100%; height: 330px; display: block; }
+    .legend { display:flex; justify-content:center; gap:18px; font-size:12px; color:#9fb1cb; margin-top:8px; }
+    .dot { display:inline-block; width:9px; height:9px; border-radius:50%; margin-right:5px; }
+    @media (max-width: 850px) { .layout, .visual { grid-template-columns: 1fr; } .glow-box { height: 220px; } }
+  </style>
+</head>
+<body>
+  <main class="app">
+    <h1>Blackbody Radiation Simulator</h1>
+    <p class="subtitle">See how temperature changes an object's color and emitted spectrum</p>
+
+    <div class="layout">
+      <section class="panel controls">
+        <label for="tempRange">Temperature</label>
+        <div class="temp-row">
+          <input id="tempRange" type="range" min="300" max="10000" value="5800" step="100">
+          <output id="tempOut" class="temp-value">5800 K</output>
+        </div>
+        <input id="tempNumber" type="number" min="300" max="10000" value="5800" aria-label="Temperature in kelvin">
+
+        <div class="stats">
+          <div class="stat"><span>Peak wavelength</span><b id="peak">500 nm</b></div>
+          <div class="stat"><span>Visible color</span><b id="colorName">Yellow-white</b></div>
+          <div class="stat"><span>Relative intensity</span><b id="intensity">100%</b></div>
+          <div class="stat"><span>Surface power</span><b id="power">64.9 kW/m²</b></div>
+        </div>
+      </section>
+
+      <section class="panel">
+        <div class="visual">
+          <div class="glow-box">
+            <div id="blackbody" class="body"></div>
+          </div>
+          <div>
+            <canvas id="spectrum"></canvas>
+          </div>
+        </div>
+        <div class="legend">
+          <span><i class="dot" style="background:#ff9d47"></i>Planck spectrum</span>
+          <span><i class="dot" style="background:#79c7ff"></i>Visible range</span>
+        </div>
+      </section>
+    </div>
+  </main>
+
+  <script>
+    const range = document.getElementById('tempRange');
+    const number = document.getElementById('tempNumber');
+    const out = document.getElementById('tempOut');
+    const canvas = document.getElementById('spectrum');
+    const ctx = canvas.getContext('2d');
+    const body = document.getElementById('blackbody');
+
+    function planck(wavelengthNm, T) {
+      const l = wavelengthNm * 1e-9;
+      const h = 6.62607015e-34, c = 299792458, k = 1.380649e-23;
+      const x = (h*c)/(l*k*T);
+      return (2*h*c*c)/(l*l*l*l*l)/(Math.exp(x)-1);
+    }
+
+    function wavelengthToRgb(wavelength) {
+      let r=0,g=0,b=0;
+      if (wavelength >= 380 && wavelength < 440) { r=-(wavelength-440)/(440-380); b=1; }
+      else if (wavelength < 490) { g=(wavelength-440)/(490-440); b=1; }
+      else if (wavelength < 510) { g=1; b=-(wavelength-510)/(510-490); }
+      else if (wavelength < 580) { r=(wavelength-510)/(580-510); g=1; }
+      else if (wavelength < 645) { r=1; g=-(wavelength-645)/(645-580); }
+      else if (wavelength <= 780) r=1;
+      let s = wavelength < 420 ? 0.3 + 0.7*(wavelength-380)/(420-380) : wavelength > 700 ? 0.3 + 0.7*(780-wavelength)/(780-700) : 1;
+      return [255*Math.pow(r*s,.8),255*Math.pow(g*s,.8),255*Math.pow(b*s,.8)].map(v=>Math.round(v));
+    }
+
+    function colorForTemperature(T) {
+      if (T < 1500) return [255, 100, 20];
+      if (T < 3000) return [255, 155, 70];
+      if (T < 4000) return [255, 190, 110];
+      if (T < 5500) return [255, 220, 170];
+      if (T < 7000) return [255, 242, 220];
+      if (T < 8500) return [220, 235, 255];
+      return [175, 205, 255];
+    }
+
+    function colorName(T) {
+      if (T < 1500) return 'Deep red';
+      if (T < 3000) return 'Orange';
+      if (T < 4000) return 'Golden yellow';
+      if (T < 5500) return 'Warm yellow-white';
+      if (T < 7000) return 'Yellow-white';
+      if (T < 8500) return 'Pale blue-white';
+      return 'Blue-white';
+    }
+
+    function draw(T) {
+      const dpr = window.devicePixelRatio || 1;
+      const rect = canvas.getBoundingClientRect();
+      canvas.width = rect.width*dpr; canvas.height = rect.height*dpr;
+      ctx.setTransform(dpr,0,0,dpr,0,0);
+      const w=rect.width,h=rect.height,pad={l:48,r:16,t:16,b:38};
+      ctx.clearRect(0,0,w,h);
+
+      ctx.fillStyle='#0b1321'; ctx.fillRect(0,0,w,h);
+      ctx.fillStyle='#91a3bc'; ctx.font='12px Arial'; ctx.textAlign='center';
+      ctx.fillText('Wavelength (nm)',(w-pad.l-pad.r)/2+pad.l,h-8);
+      ctx.save(); ctx.translate(13,(h-pad.t-pad.b)/2+pad.t); ctx.rotate(-Math.PI/2); ctx.fillText('Spectral intensity',0,0); ctx.restore();
+
+      ctx.strokeStyle='#263650'; ctx.lineWidth=1;
+      for(let i=0;i<=5;i++){let x=pad.l+i*(w-pad.l-pad.r)/5;ctx.beginPath();ctx.moveTo(x,pad.t);ctx.lineTo(x,h-pad.b);ctx.stroke();ctx.fillText(String(100+i*180),x,h-pad.b+18);}
+      for(let i=0;i<=4;i++){let y=pad.t+i*(h-pad.t-pad.b)/4;ctx.beginPath();ctx.moveTo(pad.l,y);ctx.lineTo(w-pad.r,y);ctx.stroke();}
+
+      const visibleL=pad.l+(380/1000)*(w-pad.l-pad.r);
+      const visibleR=pad.l+(780/1000)*(w-pad.l-pad.r);
+      ctx.fillStyle='rgba(96,160,255,.10)'; ctx.fillRect(visibleL,pad.t,visibleR-visibleL,h-pad.t-pad.b);
+
+      const values=[];
+      for(let nm=100;nm<=1000;nm+=5) values.push([nm,planck(nm,T)]);
+      const peakVal=planck(2898/T*1e6,T); // not exactly direct; set scaling below
+      let max=0; values.forEach(v=>{if(v[1]>max)max=v[1];});
+      ctx.beginPath();
+      values.forEach((v,i)=>{const x=pad.l+(v[0]-100)/900*(w-pad.l-pad.r);const y=h-pad.b-(v[1]/max)*(h-pad.t-pad.b);i?ctx.lineTo(x,y):ctx.moveTo(x,y);});
+      ctx.lineTo(pad.l+(1000-100)/900*(w-pad.l-pad.r),h-pad.b);ctx.closePath();
+      ctx.fillStyle='rgba(255,157,71,.22)';ctx.fill();
+
+      ctx.beginPath(); values.forEach((v,i)=>{const x=pad.l+(v[0]-100)/900*(w-pad.l-pad.r);const y=h-pad.b-(v[1]/max)*(h-pad.t-pad.b);i?ctx.lineTo(x,y):ctx.moveTo(x,y);});
+      ctx.strokeStyle='#ff9d47';ctx.lineWidth=2.5;ctx.stroke();
+
+      const peak=2898000/T;
+      const px=pad.l+(peak-100)/900*(w-pad.l-pad.r);
+      ctx.setLineDash([5,4]);ctx.strokeStyle='#f4e8bd';ctx.beginPath();ctx.moveTo(px,pad.t);ctx.lineTo(px,h-pad.b);ctx.stroke();ctx.setLineDash([]);
+      ctx.fillStyle='#fff';ctx.textAlign='center';ctx.fillText('Peak: '+Math.round(peak)+' nm',Math.max(pad.l+30,Math.min(w-pad.r-30,px)),pad.t+14);
+
+      const c=colorForTemperature(T);
+      body.style.setProperty('--hot',`rgb(${c[0]},${c[1]},${c[2]})`);
+      body.style.setProperty('--core',`rgb(${Math.max(20,c[0]-80)},${Math.max(10,c[1]-100)},${Math.max(5,c[2]-120)})`);
+      body.style.setProperty('--glow',`rgba(${c[0]},${c[1]},${c[2]},.72)`);
+      out.value=T+' K'; out.textContent=T+' K';
+      document.getElementById('peak').textContent=Math.round(peak)+' nm';
+      document.getElementById('colorName').textContent=colorName(T);
+      document.getElementById('intensity').textContent=Math.round(Math.pow(T/5800,4)*100)+'%';
+      document.getElementById('power').textContent=(5.670374419e-8*Math.pow(T,4)/1000).toFixed(1)+' kW/m²';
+      document.title='Blackbody Radiation — '+T+' K';
+    }
+
+    function update(v){v=Math.max(300,Math.min(10000,Number(v)||300));range.value=v;number.value=v;draw(v);}
+    range.addEventListener('input',e=>update(e.target.value));
+    number.addEventListener('input',e=>{if(e.target.value!=='')update(e.target.value);});
+    window.addEventListener('resize',()=>draw(Number(range.value)));
+    update(5800);
+  </script>
+</body>
+</html>

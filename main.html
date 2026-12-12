@@ -289,6 +289,7 @@
   <a href="upi.html"><i class="fa fa-fw fa-rupee"></i>Donate</a>
   <a href="https://youtube.com/@scienceandtechnology9961?si=dk1jYewfvXc929Mm"><i class="fa fa-fw fa-youtube"></i>YouTube</a>
     <a href="https://rajib3728.github.io/physics-help/index.html"><i class="fa fa-fw fa-book"></i>Physics Help</a>
+    <a href="https://rajib3728.github.io/physics-help/index.html" onclick="return confirm('Visit the Physics Help website?');"><i class="fa fa-fw fa-book"></i>Physics Help</a>
 </div>
 
 <header class="topbar">
@@ -314,6 +315,7 @@
     <a href="biosavartlaw.html">Biot-Savart Law</a>
     <a href="bjtcurrent.html">BJT Current</a>
     <a href="blackhole.html">Black Hole</a>
+     <a href="blackbodyradiation.html">Black Body Radiation</a>
     <a href="calorimetry.html">Calorimetry</a>
     <a href="capacitance.html">Capacitance</a>
     <a href="capillarity.html">Capillarity</a>
@@ -334,6 +336,7 @@
     <a href="escapevelocity.html">Escape Velocity</a>
     <a href="fallingobject.html">Falling Object</a>
     <a href="faradayslaw.html">Faraday's Law</a>
+    <a href="faradaycage.html">Faraday Cage</a>
     <a href="gaspressure.html">Gas Pressure</a>
     <a href="gravitationalpotential.html">Gravitational Potential</a>
     <a href="gravitationalwave.html">Gravitational Wave</a>
@@ -403,6 +406,8 @@
     <a href="seriespallalalconection.html">Series & Parallel Connection</a>
     <a href="slidingobject.html">Sliding Object</a>
     <a href="spaker.html">Speaker</a>
+    <a href="staticcharge.html">Static Charge</a>
+
     <a href="stringtheory.html">String Theory</a>
     <a href="superconductivity.html">Superconductivity</a>
     <a href="superpositionofwave.html">Superposition of Wave</a>
@@ -420,9 +425,12 @@
     <a href="wirelesscommunication.html">Wireless Communication</a>
     <a href="warmhole.html">Worm Hole</a>
     <a href="xray.html">X-Ray</a>
+
+
+    
    
      
-    <a >more coming soon...</a>
+    <a href="#" class="coming-soon" onclick="alert('wait for next update'); return false;">more coming soon...</a>
 </div>
 
 <p class="no-results" id="noResults">No simulations found</p>
@@ -445,7 +453,14 @@ window.addEventListener("keydown", event => {
 });
 
 const search = document.getElementById("search");
-const cards = Array.from(document.querySelectorAll(".container a:not(.coming-soon)"));
+const container = document.querySelector(".container");
+const cards = Array.from(container.querySelectorAll("a:not(.coming-soon)"));
+const comingSoon = container.querySelector(".coming-soon");
+
+cards
+  .sort((a, b) => a.textContent.trim().localeCompare(b.textContent.trim(), undefined, { sensitivity: "base" }))
+  .forEach(card => container.insertBefore(card, comingSoon));
+
 const noResults = document.getElementById("noResults");
 const simulationCount = document.getElementById("simulationCount");
 simulationCount.textContent = `${cards.length} simulations`;
@@ -473,6 +488,8 @@ search.addEventListener("input", () => {
 </script>
 
 </html>
+
+
 
 
 

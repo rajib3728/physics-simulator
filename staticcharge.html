@@ -1,0 +1,56 @@
+<!doctype html>
+<html lang="en">
+<head>
+	<meta charset="utf-8">
+	<meta name="viewport" content="width=device-width, initial-scale=1">
+	<title>Static Electricity Simulation</title>
+	<style>
+		:root{color-scheme:dark;--bg:#0b1020;--panel:#151e33;--text:#eef4ff;--muted:#a4b1c8;--cyan:#54dcff;--pink:#ff6e9c}
+		*{box-sizing:border-box}body{margin:0;padding:26px 16px;min-height:100vh;background:radial-gradient(ellipse at 50% -20%,#26345d,var(--bg) 65%);color:var(--text);font:15px/1.5 system-ui,-apple-system,Segoe UI,sans-serif}
+		main{width:min(1020px,100%);margin:auto}header{margin-bottom:18px}.eyebrow{color:var(--cyan);font-size:11px;font-weight:750;letter-spacing:.16em;text-transform:uppercase}h1{font-size:clamp(27px,5vw,39px);line-height:1.15;margin:5px 0}header p{max-width:680px;color:var(--muted);margin:8px 0 0}
+		.layout{display:grid;grid-template-columns:minmax(0,1fr) 270px;gap:15px}.stage,.panel{border:1px solid #b4cbff20;background:#11192de8;border-radius:16px;overflow:hidden;box-shadow:0 18px 55px #03071365}.stage{position:relative;min-height:430px}canvas{display:block;width:100%;height:100%;min-height:430px;touch-action:none}.hint{position:absolute;bottom:11px;left:14px;color:#b1bfd5;font-size:12px;pointer-events:none;text-shadow:0 1px 5px #000}.panel{padding:18px}.panel h2{font-size:17px;margin:0 0 5px}.help{font-size:13px;color:var(--muted);margin:0 0 16px}.buttons{display:grid;gap:8px}button{width:100%;padding:10px 12px;border:1px solid #ffffff24;border-radius:10px;background:#202b45;color:var(--text);font:inherit;font-weight:650;cursor:pointer}button:hover{background:#2b3a5a}button:focus-visible,input:focus-visible{outline:2px solid var(--cyan);outline-offset:2px}button.primary{background:linear-gradient(110deg,#155b83,#254078);border-color:#50cfff55}.control{margin-top:19px}.control label{display:flex;justify-content:space-between;font-size:13px}input[type=range]{width:100%;margin:12px 0 0;accent-color:var(--cyan)}.readout{margin-top:17px;padding:12px;background:#0e162a;border-radius:10px}.readout-title{font-size:11px;color:var(--muted);letter-spacing:.12em;text-transform:uppercase}#chargeValue{margin-top:4px;font-weight:700}.legend{display:flex;gap:14px;flex-wrap:wrap;margin-top:12px;color:var(--muted);font-size:12px}.dot{display:inline-block;width:9px;height:9px;border-radius:50%;margin-right:5px}.electron{background:var(--cyan);box-shadow:0 0 8px var(--cyan)}.positive{background:#ffb36b;box-shadow:0 0 8px #ffb36b}.note{font-size:11px;color:#8494b0;margin:14px 0 0}
+		@media(max-width:740px){body{padding:19px 12px}.layout{grid-template-columns:1fr}.stage,canvas{min-height:350px}.panel{padding:16px}}
+	</style>
+</head>
+<body>
+	<main>
+		<header><div class="eyebrow">Physics lab · electrostatics</div><h1>Static Electricity</h1><p>Rub the balloon against the wool to transfer electrons, then bring the charged balloon near the wall and observe the attraction.</p></header>
+		<section class="layout" aria-label="Static electricity experiment">
+			<div class="stage"><canvas id="scene" aria-label="Animated static electricity experiment"></canvas><div class="hint">Drag the balloon or wool · click Rub to transfer electrons</div></div>
+			<aside class="panel">
+				<h2>Experiment controls</h2><p class="help">Electrons move from the wool onto the balloon. The balloon becomes negative and the wool is left positive.</p>
+				<div class="buttons"><button class="primary" id="rub">✦ Rub balloon on wool</button><button id="attract">Bring balloon to wall</button><button id="repel">Show like-charge repulsion</button><button id="reset">Reset experiment</button></div>
+				<div class="control"><label for="amount"><span>Amount of charge</span><strong id="amountLabel">60%</strong></label><input id="amount" type="range" min="20" max="100" value="60"></div>
+				<div class="readout" aria-live="polite"><div class="readout-title">Charge state</div><div id="chargeValue">Neutral — rub to begin</div></div>
+				<div class="legend"><span><i class="dot electron"></i>Electron (−)</span><span><i class="dot positive"></i>Positive charge (+)</span></div>
+				<p class="note">Illustrative model; charge and force are not to scale.</p>
+			</aside>
+		</section>
+	</main>
+	<script>
+		(()=>{
+			const canvas=document.querySelector('#scene'),ctx=canvas.getContext('2d');
+			const amount=document.querySelector('#amount'),chargeText=document.querySelector('#chargeValue');
+			const reduced=matchMedia('(prefers-reduced-motion: reduce)').matches;
+			let w=0,h=0,dpr=1,wall=0,charge=0,mode='idle',balloon,wool,particles=[],drag=null,offset={x:0,y:0},last=0,frame=0;
+			const rand=(a,b)=>a+Math.random()*(b-a);
+			function place(){balloon={x:w*.31,y:h*.48,r:Math.max(43,Math.min(56,h*.14))};wool={x:w*.53,y:h*.72};}
+			function resize(){const r=canvas.getBoundingClientRect();w=r.width;h=r.height;dpr=Math.min(devicePixelRatio||1,2);canvas.width=w*dpr;canvas.height=h*dpr;ctx.setTransform(dpr,0,0,dpr,0,0);wall=w*.78;if(!balloon)place();else{balloon.x=Math.min(balloon.x,wall-70);balloon.y=Math.min(balloon.y,h-90);wool.x=Math.min(wool.x,wall-55);wool.y=Math.min(wool.y,h-70);}}
+			function setCharge(n){charge=Math.max(0,Math.min(100,n));chargeText.textContent=charge?`Balloon: −${Math.round(charge)}% · Wool: +${Math.round(charge)}%`:'Neutral — rub to begin';}
+			function rub(){const from=charge,to=+amount.value,count=Math.max(8,Math.round((to-from)/2));for(let i=0;i<count;i++)particles.push({x:wool.x+rand(-25,25),y:wool.y+rand(-14,14),tx:balloon.x+rand(-20,20),ty:balloon.y+rand(-20,20),t:-Math.random()*450,d:rand(450,800)});const start=performance.now();mode='rubbing';function progress(now){const p=Math.min(1,(now-start)/1000);setCharge(from+(to-from)*p);if(p<1)requestAnimationFrame(progress);else if(mode==='rubbing')mode='charged';}requestAnimationFrame(progress);}
+			function chargeDot(x,y,symbol,color,r=8){ctx.save();ctx.shadowColor=color;ctx.shadowBlur=10;ctx.fillStyle=color;ctx.beginPath();ctx.arc(x,y,r,0,Math.PI*2);ctx.fill();ctx.shadowBlur=0;ctx.fillStyle='#101629';ctx.font=`bold ${r+5}px system-ui`;ctx.textAlign='center';ctx.textBaseline='middle';ctx.fillText(symbol,x,y);ctx.restore();}
+			function drawWall(){const g=ctx.createLinearGradient(wall,0,w,0);g.addColorStop(0,'#29334a');g.addColorStop(1,'#1b2438');ctx.fillStyle=g;ctx.beginPath();ctx.roundRect(wall,24,w-wall-8,h-48,12);ctx.fill();ctx.strokeStyle='#aabbd51b';for(let y=48;y<h-25;y+=25){ctx.beginPath();ctx.moveTo(wall+12,y);ctx.lineTo(w-12,y);ctx.stroke();}ctx.fillStyle='#a4b1c8';ctx.font='12px system-ui';ctx.textAlign='center';ctx.fillText('WALL',wall+(w-wall)/2,h-32);if(mode==='attract'&&charge){const n=Math.round(charge/10);for(let i=0;i<n;i++)chargeDot(wall+19,55+(h-110)*(i+.5)/n,'+','#ffb36b',7);}}
+			function drawBalloon(){const bob=reduced?0:Math.sin(frame*.035)*3,x=balloon.x,y=balloon.y+bob,r=balloon.r,g=ctx.createRadialGradient(x-r*.35,y-r*.4,3,x,y,r*1.2);g.addColorStop(0,'#ffb0ca');g.addColorStop(.55,'#f14d83');g.addColorStop(1,'#a9245b');ctx.save();ctx.shadowColor='#ff4f8c66';ctx.shadowBlur=22;ctx.fillStyle=g;ctx.beginPath();ctx.ellipse(x,y,r*.78,r,-.13,0,Math.PI*2);ctx.fill();ctx.restore();ctx.fillStyle='#d43a70';ctx.beginPath();ctx.moveTo(x-7,y+r-2);ctx.lineTo(x+7,y+r-2);ctx.lineTo(x,y+r+10);ctx.fill();ctx.strokeStyle='#c1cde0';ctx.beginPath();ctx.moveTo(x,y+r+9);ctx.quadraticCurveTo(x+13,y+r+34,x-1,y+r+56);ctx.stroke();ctx.fillStyle='#fff5fa55';ctx.beginPath();ctx.ellipse(x-r*.3,y-r*.42,r*.13,r*.25,-.45,0,Math.PI*2);ctx.fill();if(charge){const n=Math.round(charge/10);for(let i=0;i<n;i++){const a=i*2.399,rr=r*.62*Math.sqrt((i+1)/n);chargeDot(x+Math.cos(a)*rr,y+Math.sin(a)*rr,'−','#54dcff',7);}}ctx.fillStyle='#f6dce7';ctx.font='12px system-ui';ctx.textAlign='center';ctx.fillText('BALLOON',x,y+r+76);}
+			function drawWool(){ctx.save();ctx.translate(wool.x,wool.y);ctx.rotate(-.16);ctx.fillStyle='#a7b3c9';ctx.beginPath();ctx.roundRect(-46,-23,92,46,12);ctx.fill();ctx.fillStyle='#e0e7f2';for(let x=-34;x<=34;x+=17){ctx.beginPath();ctx.arc(x,-23,8,Math.PI,0);ctx.fill();}ctx.fillStyle='#65738d';ctx.font='11px system-ui';ctx.textAlign='center';ctx.fillText('WOOL',0,4);ctx.restore();if(charge){for(let i=0;i<Math.round(charge/12);i++){const x=wool.x-30+(i*17)%60,y=wool.y-8+(i%2)*18;chargeDot(x,y,'+','#ffb36b',7);}}}
+			function drawParticles(dt){for(let i=particles.length-1;i>=0;i--){const p=particles[i];p.t+=dt;if(p.t>=p.d){particles.splice(i,1);continue;}const t=Math.max(0,p.t/p.d),e=t*t*(3-2*t);chargeDot(p.x+(p.tx-p.x)*e,p.y+(p.ty-p.y)*e-Math.sin(t*Math.PI)*25,'−','#54dcff',5);}}
+			function render(now){const dt=Math.min(40,now-last);last=now;frame++;ctx.clearRect(0,0,w,h);const bg=ctx.createLinearGradient(0,0,0,h);bg.addColorStop(0,'#101a30');bg.addColorStop(1,'#11192b');ctx.fillStyle=bg;ctx.fillRect(0,0,w,h);ctx.strokeStyle='#9eafd014';for(let x=25;x<w;x+=35){ctx.beginPath();ctx.moveTo(x,0);ctx.lineTo(x,h);ctx.stroke();}for(let y=20;y<h;y+=35){ctx.beginPath();ctx.moveTo(0,y);ctx.lineTo(w,y);ctx.stroke();}drawWall();drawWool();drawBalloon();drawParticles(dt);if(!drag&&charge&&mode==='attract')balloon.x+=(wall-balloon.r-25-balloon.x)*.035;if(!drag&&charge&&mode==='repel')balloon.x+=(Math.max(balloon.r+25,wool.x-balloon.r-60)-balloon.x)*.025;requestAnimationFrame(render);}
+			function pointer(e){const r=canvas.getBoundingClientRect();return{x:e.clientX-r.left,y:e.clientY-r.top};}
+			canvas.addEventListener('pointerdown',e=>{const p=pointer(e),bd=Math.hypot(p.x-balloon.x,p.y-balloon.y),wd=Math.hypot(p.x-wool.x,p.y-wool.y);drag=bd<balloon.r+10?'balloon':wd<55?'wool':null;if(drag){const o=drag==='balloon'?balloon:wool;offset={x:o.x-p.x,y:o.y-p.y};canvas.setPointerCapture(e.pointerId);}});
+			canvas.addEventListener('pointermove',e=>{if(!drag)return;const p=pointer(e),o=drag==='balloon'?balloon:wool;o.x=Math.max(55,Math.min(wall-45,p.x+offset.x));o.y=Math.max(65,Math.min(h-100,p.y+offset.y));});
+			['pointerup','pointercancel','lostpointercapture'].forEach(type=>canvas.addEventListener(type,()=>{drag=null;}));
+			document.querySelector('#rub').addEventListener('click',rub);document.querySelector('#attract').addEventListener('click',()=>{if(!charge)rub();mode='attract';});document.querySelector('#repel').addEventListener('click',()=>{if(!charge)rub();mode='repel';});document.querySelector('#reset').addEventListener('click',()=>{particles=[];mode='idle';setCharge(0);place();});
+			amount.addEventListener('input',()=>document.querySelector('#amountLabel').textContent=`${amount.value}%`);window.addEventListener('resize',resize);resize();requestAnimationFrame(render);
+		})();
+	</script>
+</body>
+</html>
