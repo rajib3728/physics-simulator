@@ -1,0 +1,191 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+	<meta charset="UTF-8">
+	<meta name="viewport" content="width=device-width, initial-scale=1.0">
+	<meta name="theme-color" content="#f5f7fb">
+	<title>UPI Payment</title>
+	<style>
+		:root {
+			color-scheme: light;
+			font-family: Inter, ui-sans-serif, system-ui, -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif;
+			color: #172033;
+			background: #f5f7fb;
+		}
+		* { box-sizing: border-box; }
+		body {
+			min-height: 100vh;
+			margin: 0;
+			display: grid;
+			place-items: center;
+			padding: 24px;
+			background: radial-gradient(circle at 15% 15%, #e8edff 0, transparent 34%), #f5f7fb;
+		}
+		.card {
+			width: min(100%, 470px);
+			padding: 32px;
+			border: 1px solid #e8ebf2;
+			border-radius: 22px;
+			background: #fff;
+			box-shadow: 0 18px 55px #20305a12;
+		}
+		.brand { display: flex; align-items: center; gap: 12px; margin-bottom: 26px; }
+		.brand-mark {
+			display: grid; width: 44px; height: 44px; place-items: center;
+			border-radius: 13px; color: white; background: #5b5ce2; font-size: 22px; font-weight: 800;
+		}
+		.brand-name { font-size: 15px; font-weight: 750; }
+		.brand-caption { margin-top: 3px; color: #7b8498; font-size: 12px; }
+		h1 { margin: 0 0 8px; font-size: 27px; letter-spacing: -0.7px; }
+		.intro { margin: 0 0 25px; color: #6f788c; font-size: 14px; line-height: 1.55; }
+		label { display: block; margin: 17px 0 7px; font-size: 13px; font-weight: 650; }
+		input {
+			width: 100%; padding: 12px 13px; border: 1px solid #dfe3ec; border-radius: 10px;
+			outline: none; background: #fff; color: #172033; font: inherit; font-size: 14px;
+			transition: border-color .2s, box-shadow .2s;
+		}
+		input:focus { border-color: #6768e9; box-shadow: 0 0 0 3px #6768e91c; }
+		.row { display: grid; grid-template-columns: 1fr 1fr; gap: 13px; }
+		.hint { margin: 7px 0 0; color: #8a92a3; font-size: 11px; }
+		button, .pay-link {
+			width: 100%; min-height: 46px; display: flex; align-items: center; justify-content: center;
+			border: 0; border-radius: 10px; background: #5b5ce2; color: white; text-decoration: none;
+			font: inherit; font-size: 14px; font-weight: 700; cursor: pointer; transition: background .2s, transform .2s;
+		}
+		button:hover, .pay-link:hover { background: #494acb; transform: translateY(-1px); }
+		button:focus-visible, .pay-link:focus-visible { outline: 3px solid #aeb0ff; outline-offset: 3px; }
+		.action-buttons { display: grid; grid-template-columns: 1fr 1fr; gap: 10px; margin-top: 23px; }
+		.action-buttons .pay-link[hidden] { display: none; }
+		@media (max-width: 430px) { .action-buttons { grid-template-columns: 1fr; } }
+		.result { display: none; margin-top: 25px; padding-top: 23px; border-top: 1px solid #edf0f5; text-align: center; }
+		.result.visible { display: block; }
+		.result h2 { margin: 0 0 6px; font-size: 17px; }
+		.result p { margin: 0 0 16px; color: #737d90; font-size: 13px; }
+		#qr-image { display: block; width: 210px; height: 210px; margin: 0 auto 17px; padding: 8px; border: 1px solid #e8ebf2; border-radius: 12px; }
+		.pay-link { margin-top: 10px; background: #172033; }
+		.pay-link:hover { background: #303b52; }
+		.notice { margin: 14px 0 0 !important; color: #9299a8 !important; font-size: 11px !important; line-height: 1.5; }
+		.error { display: none; margin: 12px 0 0; color: #c33c4a; font-size: 12px; }
+		.error.visible { display: block; }
+		@media (max-width: 430px) { .card { padding: 24px 20px; } .row { grid-template-columns: 1fr; gap: 0; } }
+	</style>
+</head>
+<body>
+	<main class="card">
+		<div class="brand">
+			<div class="brand-mark" aria-hidden="true">₹</div>
+			<div><div class="brand-name">QuickPay</div><div class="brand-caption">UPI payment</div></div>
+		</div>
+		<h1>Pay with UPI</h1>
+		<p class="intro">Enter an amount to create a payment QR code or continue in a UPI app. Recipient details are fixed.</p>
+
+		<form id="payment-form" novalidate>
+			<p><strong>Paying to:</strong> <span id="recipient-details"></span></p>
+
+			<div class="row">
+				<div>
+					<label for="amount">Amount (INR)</label>
+					<input id="amount" name="amount" type="number" min="1" max="100000" step="0.01" placeholder="e.g. 250" required>
+				</div>
+				<div>
+					<label for="note">Payment note</label>
+					<input id="note" name="note" type="text" maxlength="80" placeholder="Optional">
+				</div>
+			</div>
+			<p class="hint">Check the recipient and amount in your UPI app before approving.</p>
+			<div class="action-buttons">
+				<button id="generate" type="submit">Generate payment QR</button>
+				<a id="pay-link" class="pay-link" href="#">Open UPI app</a>
+			</div>
+			<p id="error" class="error" role="alert"></p>
+		</form>
+
+		<section id="result" class="result" aria-live="polite">
+			<h2>Scan to pay</h2>
+			<p id="payment-summary"></p>
+			<img id="qr-image" alt="QR code for this UPI payment">
+			<p class="notice">The QR image is created by a third-party QR service. Never approve a payment unless the details shown in your UPI app are correct.</p>
+		</section>
+	</main>
+
+	<script>
+		const form = document.getElementById('payment-form');
+		const result = document.getElementById('result');
+		const error = document.getElementById('error');
+		// Set these fixed recipient details for your account.
+		const PAYEE_UPI_ID = 'rajibpaul1629-1@okicici';
+		const PAYEE_NAME = 'physics simulation';
+		document.getElementById('recipient-details').textContent = `${PAYEE_NAME} (${PAYEE_UPI_ID})`;
+
+		const amountInput = document.getElementById('amount');
+		const noteInput = document.getElementById('note');
+		const payLink = document.getElementById('pay-link');
+
+		function updatePayLink() {
+			const amountValue = Number(amountInput.value);
+			const note = noteInput.value.trim();
+			if (!Number.isFinite(amountValue) || amountValue < 1 || amountValue > 100000) {
+				payLink.href = '#';
+				return;
+			}
+
+			const params = new URLSearchParams({
+				pa: PAYEE_UPI_ID.trim(),
+				pn: PAYEE_NAME.trim(),
+				am: amountValue.toFixed(2),
+				cu: 'INR'
+			});
+			if (note) params.set('tn', note);
+			payLink.href = `upi://pay?${params.toString()}`;
+		}
+
+		amountInput.addEventListener('input', updatePayLink);
+		noteInput.addEventListener('input', updatePayLink);
+		payLink.addEventListener('click', (event) => {
+			if (payLink.getAttribute('href') === '#') {
+				event.preventEvent();
+				error.textContent = 'Enter an amount between ₹1 and ₹1,00,000.';
+				error.classList.add('visible');
+			}
+		});
+
+		form.addEventListener('submit', (event) => {
+			event.preventDefault();
+			error.classList.remove('visible');
+
+			const upiId = PAYEE_UPI_ID.trim();
+			const payee = PAYEE_NAME.trim();
+			const amountValue = Number(document.getElementById('amount').value);
+			const note = document.getElementById('note').value.trim();
+
+			if (!/^[\w.-]{2,256}@[\w.-]{2,64}$/.test(upiId)) {
+				error.textContent = 'Enter a valid UPI ID, for example name@bank.';
+				error.classList.add('visible');
+				result.classList.remove('visible');
+				return;
+			}
+			if (!payee || !Number.isFinite(amountValue) || amountValue < 1 || amountValue > 100000) {
+				error.textContent = 'Enter an amount between ₹1 and ₹1,00,000.';
+				error.classList.add('visible');
+				result.classList.remove('visible');
+				return;
+			}
+
+			const amount = amountValue.toFixed(2);
+			const params = new URLSearchParams({ pa: upiId, pn: payee, am: amount, cu: 'INR' });
+			if (note) params.set('tn', note);
+			const paymentUri = `upi://pay?${params.toString()}`;
+			const qrUrl = `https://api.qrserver.com/v1/create-qr-code/?size=210x210&data=${encodeURIComponent(paymentUri)}`;
+
+			document.getElementById('qr-image').src = qrUrl;
+			document.getElementById('payment-summary').textContent = `₹${amount} to ${payee}`;
+			const payLink = document.getElementById('pay-link');
+			payLink.href = paymentUri;
+			payLink.hidden = false;
+			result.classList.add('visible');
+		});
+	</script>
+</body>
+
+</html>
+
