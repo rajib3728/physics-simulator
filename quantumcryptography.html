@@ -1,0 +1,192 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+	<meta charset="UTF-8">
+	<meta name="viewport" content="width=device-width, initial-scale=1.0">
+	<title>BB84 Quantum Cryptography Simulation</title>
+	<style>
+		:root {
+			color-scheme: dark;
+			--bg: #080e1d;
+			--panel: #111a2e;
+			--panel-light: #17233b;
+			--text: #edf3ff;
+			--muted: #9baac5;
+			--cyan: #62e5ee;
+			--purple: #b69bff;
+			--green: #63e6a3;
+			--red: #ff7b88;
+		}
+		* { box-sizing: border-box; }
+		body {
+			margin: 0;
+			min-height: 100vh;
+			padding: 34px 18px;
+			color: var(--text);
+			font: 15px/1.5 system-ui, -apple-system, Segoe UI, sans-serif;
+			background: radial-gradient(ellipse at 50% -20%, #20375d 0, var(--bg) 58%);
+		}
+		main { width: min(1050px, 100%); margin: auto; }
+		header { text-align: center; margin-bottom: 25px; }
+		.eyebrow { color: var(--cyan); text-transform: uppercase; letter-spacing: .18em; font-size: .75rem; font-weight: 700; }
+		h1 { margin: 7px 0; font-size: clamp(1.8rem, 5vw, 2.7rem); letter-spacing: -.04em; }
+		header p { color: var(--muted); margin: 0; }
+		.card { background: linear-gradient(145deg, #141f35, #0e1729); border: 1px solid #293754; border-radius: 18px; padding: 22px; box-shadow: 0 18px 55px #0004; }
+		.controls { display: flex; flex-wrap: wrap; align-items: center; gap: 12px; margin-bottom: 22px; }
+		button { border: 0; border-radius: 10px; padding: 11px 17px; color: #06121c; background: var(--cyan); font: inherit; font-weight: 750; cursor: pointer; transition: transform .18s, filter .18s; }
+		button:hover { filter: brightness(1.1); transform: translateY(-1px); }
+		button:disabled { opacity: .6; cursor: wait; }
+		.secondary { color: var(--text); background: #263552; }
+		label { color: var(--muted); display: inline-flex; align-items: center; gap: 8px; margin-left: auto; cursor: pointer; }
+		input[type="checkbox"] { accent-color: var(--purple); width: 17px; height: 17px; }
+		.stage { position: relative; display: grid; grid-template-columns: 1fr 1fr 1fr; align-items: center; gap: 12px; min-height: 174px; padding: 22px 4%; overflow: hidden; border-radius: 14px; background: #091224; border: 1px solid #202f4b; }
+		.person { position: relative; z-index: 1; text-align: center; }
+		.avatar { width: 58px; height: 58px; display: grid; place-items: center; margin: 0 auto 8px; border-radius: 50%; color: var(--cyan); background: #19304a; border: 1px solid #34516e; font-size: 1.65rem; }
+		.person strong { display: block; }
+		.person small { color: var(--muted); }
+		.eve .avatar { color: var(--purple); background: #282044; border-color: #514078; }
+		.eve.inactive { opacity: .35; }
+		.wire { position: absolute; z-index: 0; top: 50%; left: 16%; right: 16%; height: 2px; background: linear-gradient(90deg, #3c6680, #7a68a9, #3c6680); }
+		.photon { position: absolute; z-index: 2; top: calc(50% - 8px); left: 16%; width: 16px; height: 16px; border-radius: 50%; opacity: 0; background: var(--cyan); box-shadow: 0 0 18px 6px #62e5ee88; }
+		.stage.running .photon { opacity: 1; animation: travel 2.4s ease-in-out forwards; }
+		@keyframes travel { 0% { left: 16%; } 40% { left: 50%; } 100% { left: 84%; } }
+		.status { min-height: 25px; text-align: center; color: var(--muted); margin: 15px 0 2px; }
+		.stats { display: grid; grid-template-columns: repeat(3, 1fr); gap: 12px; margin: 18px 0; }
+		.stat { border-radius: 12px; background: #0b1425; border: 1px solid #22314d; padding: 13px 15px; }
+		.stat span { display: block; color: var(--muted); font-size: .8rem; }
+		.stat strong { font-size: 1.4rem; }
+		.table-wrap { overflow-x: auto; border: 1px solid #263653; border-radius: 12px; }
+		table { border-collapse: collapse; width: 100%; min-width: 610px; text-align: center; }
+		th, td { padding: 10px 12px; border-bottom: 1px solid #202e47; }
+		th { color: var(--muted); background: #101a2d; font-size: .8rem; font-weight: 650; }
+		tbody tr:last-child td { border-bottom: 0; }
+		td:first-child { color: var(--muted); }
+		.basis { color: var(--purple); font-weight: 700; }
+		.match { color: var(--green); }
+		.discard { color: #7d8ba5; }
+		.error { color: var(--red); font-weight: 700; }
+		.note { color: var(--muted); font-size: .85rem; margin: 16px 2px 0; }
+		@media (max-width: 600px) {
+			body { padding: 24px 12px; }
+			.card { padding: 15px; }
+			.stage { padding-inline: 1%; gap: 4px; }
+			.wire { left: 14%; right: 14%; }
+			.photon { left: 14%; }
+			@keyframes travel { 0% { left: 14%; } 40% { left: 50%; } 100% { left: 86%; } }
+			label { margin-left: 0; }
+			.stats { gap: 7px; }
+			.stat { padding: 10px; }
+			.stat strong { font-size: 1.15rem; }
+		}
+		@media (prefers-reduced-motion: reduce) { *, *::before, *::after { animation-duration: .01ms !important; transition-duration: .01ms !important; } }
+	</style>
+</head>
+<body>
+	<main>
+		<header>
+			<div class="eyebrow">Interactive physics lab</div>
+			<h1>Quantum Cryptography</h1>
+			<p>Explore how Alice and Bob create a shared key with the BB84 protocol.</p>
+		</header>
+
+		<section class="card" aria-label="BB84 simulation">
+			<div class="controls">
+				<button id="runButton" type="button">▶ Run simulation</button>
+				<button id="resetButton" class="secondary" type="button">Reset</button>
+				<label><input id="eveToggle" type="checkbox"> Eve intercepts photons</label>
+			</div>
+
+			<div class="stage" id="stage" aria-label="Photon traveling from Alice to Bob">
+				<div class="wire"></div><div class="photon"></div>
+				<div class="person"><div class="avatar" aria-hidden="true">A</div><strong>Alice</strong><small>Prepares photons</small></div>
+				<div class="person eve" id="evePerson"><div class="avatar" aria-hidden="true">E</div><strong>Eve</strong><small>Possible eavesdropper</small></div>
+				<div class="person"><div class="avatar" aria-hidden="true">B</div><strong>Bob</strong><small>Measures photons</small></div>
+			</div>
+			<p class="status" id="status" aria-live="polite">Choose whether Eve intercepts, then run the simulation.</p>
+
+			<div class="stats">
+				<div class="stat"><span>Photons sent</span><strong id="sentCount">—</strong></div>
+				<div class="stat"><span>Sifted key bits</span><strong id="keyCount">—</strong></div>
+				<div class="stat"><span>QBER on sifted bits</span><strong id="errorRate">—</strong></div>
+			</div>
+
+			<div class="table-wrap">
+				<table>
+					<thead><tr><th>Round</th><th>Alice bit</th><th>Alice basis</th><th>Bob basis</th><th>Bob result</th><th>Key status</th></tr></thead>
+					<tbody id="results"><tr><td colspan="6" class="discard">Simulation results will appear here.</td></tr></tbody>
+				</table>
+			</div>
+			<p class="note"><strong>How to read this:</strong> + (rectilinear) and × (diagonal) are measurement bases. Alice and Bob keep bits only when their bases match. With Eve intercepting, her measurements disturb some photons, creating detectable errors. This is an educational randomized model of BB84, not a secure encryption tool.</p>
+		</section>
+	</main>
+	<script>
+		const $ = (id) => document.getElementById(id);
+		const runButton = $('runButton');
+		const resetButton = $('resetButton');
+		const eveToggle = $('eveToggle');
+		const stage = $('stage');
+		const status = $('status');
+		const results = $('results');
+		const randomBit = () => Math.random() < 0.5 ? 0 : 1;
+		const randomBasis = () => randomBit() ? '+' : '×';
+
+		function reset() {
+			stage.classList.remove('running');
+			$('evePerson').classList.toggle('inactive', !eveToggle.checked);
+			$('sentCount').textContent = '—';
+			$('keyCount').textContent = '—';
+			$('errorRate').textContent = '—';
+			results.innerHTML = '<tr><td colspan="6" class="discard">Simulation results will appear here.</td></tr>';
+			status.textContent = 'Choose whether Eve intercepts, then run the simulation.';
+			runButton.disabled = false;
+		}
+
+		function simulate() {
+			runButton.disabled = true;
+			$('evePerson').classList.toggle('inactive', !eveToggle.checked);
+			stage.classList.remove('running');
+			void stage.offsetWidth;
+			stage.classList.add('running');
+			status.textContent = eveToggle.checked ? 'Eve is measuring and resending photons…' : 'Alice is sending photons to Bob…';
+
+			const intercept = eveToggle.checked;
+			const rounds = Array.from({ length: 12 }, (_, i) => {
+				const bit = randomBit();
+				const aliceBasis = randomBasis();
+				const bobBasis = randomBasis();
+				const eveBasis = intercept ? randomBasis() : null;
+				// A mismatched measurement produces a random result in the new basis.
+				const stateAfterEve = intercept && eveBasis !== aliceBasis
+					? randomBit()
+					: bit;
+				const bobBit = bobBasis === (intercept ? eveBasis : aliceBasis)
+					? stateAfterEve
+					: randomBit();
+				return { index: i + 1, bit, aliceBasis, bobBasis, bobBit, kept: aliceBasis === bobBasis };
+			});
+
+			window.setTimeout(() => {
+				stage.classList.remove('running');
+				const sifted = rounds.filter((round) => round.kept);
+				const errors = sifted.filter((round) => round.bit !== round.bobBit).length;
+				$('sentCount').textContent = rounds.length;
+				$('keyCount').textContent = sifted.length;
+				$('errorRate').textContent = sifted.length ? `${Math.round(errors / sifted.length * 100)}%` : '—';
+				results.innerHTML = rounds.map((round) => `<tr>
+					<td>${round.index}</td><td>${round.bit}</td><td class="basis">${round.aliceBasis}</td>
+					<td class="basis">${round.bobBasis}</td><td class="${round.kept && round.bit !== round.bobBit ? 'error' : ''}">${round.bobBit}</td>
+					<td class="${round.kept ? 'match' : 'discard'}">${round.kept ? (round.bit === round.bobBit ? 'Keep' : 'Error') : 'Discard'}</td>
+				</tr>`).join('');
+				status.textContent = intercept
+					? `Done. Compare the sifted bits: ${errors} error${errors === 1 ? '' : 's'} detected${sifted.length ? ` in ${sifted.length} matching-basis rounds` : ''}.`
+					: `Done. Alice and Bob keep the ${sifted.length} bits measured in matching bases.`;
+				runButton.disabled = false;
+			}, 2450);
+		}
+
+		runButton.addEventListener('click', simulate);
+		resetButton.addEventListener('click', reset);
+		eveToggle.addEventListener('change', () => $('evePerson').classList.toggle('inactive', !eveToggle.checked));
+	</script>
+</body>
+</html>

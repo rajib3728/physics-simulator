@@ -1,0 +1,99 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Quantum Teleportation Simulator</title>
+<style>
+:root{color-scheme:dark;--bg:#08111f;--panel:#111e30;--line:#293b54;--muted:#a9bad0;--cyan:#5be3ed;--purple:#b99aff;--green:#80f0b0;--gold:#ffd178}
+*{box-sizing:border-box}body{margin:0;background:radial-gradient(ellipse at 50% -20%,#193052 0,transparent 58%),var(--bg);color:#edf5ff;font:15px/1.5 system-ui,-apple-system,Segoe UI,sans-serif}main{max-width:1080px;margin:auto;padding:35px 20px 50px}header{text-align:center;margin-bottom:26px}h1{font-size:clamp(2rem,5vw,3rem);margin:0 0 7px;letter-spacing:-.04em}header p,.muted{color:var(--muted);margin:0}.tag{display:inline-block;color:var(--cyan);border:1px solid #34747a;border-radius:99px;padding:4px 11px;font-size:.8rem;margin-bottom:12px}.layout{display:grid;grid-template-columns:320px 1fr;gap:18px}.card{background:linear-gradient(145deg,#142238,#101b2c);border:1px solid var(--line);border-radius:16px;padding:20px;box-shadow:0 14px 40px #0002}.card h2{font-size:1.04rem;margin:0 0 15px}.control{margin:18px 0}.control label{display:flex;justify-content:space-between;margin-bottom:7px}.value{color:var(--cyan);font-variant-numeric:tabular-nums}input[type=range]{width:100%;accent-color:var(--cyan)}.hint{color:var(--muted);font-size:.84rem;margin:4px 0 0}.statebox{padding:14px;background:#091423;border:1px solid var(--line);border-radius:11px;margin-top:16px}.equation{font-family:ui-monospace,SFMono-Regular,Consolas,monospace;font-size:.9rem;overflow-wrap:anywhere;color:#e4e9ff}.buttons{display:flex;gap:9px;margin-top:18px}button{border:0;border-radius:10px;padding:11px 15px;font:inherit;font-weight:700;cursor:pointer;transition:transform .15s,filter .15s}button:hover{filter:brightness(1.1);transform:translateY(-1px)}button:disabled{opacity:.55;cursor:wait;transform:none}.primary{background:var(--cyan);color:#06151b;flex:1}.secondary{background:#263951;color:#edf5ff}.circuit{overflow:hidden}.legend{display:flex;flex-wrap:wrap;gap:14px;color:var(--muted);font-size:.8rem;margin-bottom:14px}.dot{display:inline-block;width:9px;height:9px;border-radius:50%;margin-right:5px;background:var(--cyan)}.dot.p{background:var(--purple)}.dot.g{background:var(--green)}.stage{display:grid;grid-template-columns:70px 1fr;align-items:center;min-height:76px;border-bottom:1px solid #223249;transition:background .3s}.stage:last-of-type{border-bottom:0}.stage.active{background:linear-gradient(90deg,#5be3ed18,transparent);border-radius:9px}.stepnum{color:#7186a1;font-size:.8rem}.stepname{font-weight:700}.stage.active .stepname{color:var(--cyan)}.description{font-size:.83rem;color:var(--muted);margin-top:3px}.bits{display:inline-flex;gap:5px;vertical-align:middle}.bit{padding:2px 7px;background:#263951;border-radius:5px;font:.8rem ui-monospace,monospace}.track{display:flex;align-items:center;gap:9px;margin-top:16px;color:var(--muted);font-size:.8rem}.trackline{height:3px;background:#283b53;flex:1;border-radius:4px;position:relative}.pulse{position:absolute;width:13px;height:13px;top:-5px;left:0;border-radius:50%;background:var(--cyan);box-shadow:0 0 15px var(--cyan);opacity:0}.track.running .pulse{opacity:1;animation:travel 1.3s linear infinite}@keyframes travel{to{left:calc(100% - 13px)}}.results{display:grid;grid-template-columns:repeat(3,1fr);gap:10px;margin-top:17px}.result{padding:13px;background:#0b1727;border:1px solid var(--line);border-radius:11px;min-width:0}.result small{display:block;color:var(--muted);margin-bottom:5px}.result strong{font-family:ui-monospace,monospace;font-size:.88rem;overflow-wrap:anywhere}.status{margin-top:13px;min-height:24px;color:var(--gold);font-size:.9rem}.status.success{color:var(--green)}.note{border-left:3px solid #617899;padding:10px 12px;color:var(--muted);font-size:.82rem;margin-top:19px;background:#0b1727;border-radius:0 8px 8px 0}@media(max-width:760px){main{padding:25px 14px 40px}.layout{grid-template-columns:1fr}.results{grid-template-columns:1fr}.card{padding:17px}.stage{grid-template-columns:55px 1fr;min-height:72px}}
+</style>
+</head>
+<body>
+<main>
+	<header><span class="tag">INTERACTIVE QUANTUM CIRCUIT</span><h1>Quantum Teleportation</h1><p>Prepare a qubit, share entanglement, measure, and recover the state remotely.</p></header>
+	<div class="layout">
+		<section class="card" aria-labelledby="input-title">
+			<h2 id="input-title">1 · Choose Alice’s input state</h2>
+			<p class="muted">A general pure qubit: <span class="equation">|ψ⟩ = cos(θ/2)|0⟩ + e<sup>iφ</sup>sin(θ/2)|1⟩</span>.</p>
+			<div class="control"><label for="theta">Polar angle θ <span class="value"><span id="thetaValue">90</span>°</span></label><input id="theta" type="range" min="0" max="180" value="90"><p class="hint">Sets the probabilities of measuring 0 or 1.</p></div>
+			<div class="control"><label for="phi">Relative phase φ <span class="value"><span id="phiValue">45</span>°</span></label><input id="phi" type="range" min="0" max="360" value="45"><p class="hint">Changes the phase of the |1⟩ amplitude.</p></div>
+			<div class="statebox"><div class="hint">INPUT AMPLITUDES</div><div class="equation" id="inputState" aria-live="polite"></div></div>
+			<div class="buttons"><button class="primary" id="run">▶ Run teleportation</button><button class="secondary" id="reset">Reset</button></div>
+		</section>
+		<section class="card circuit" aria-labelledby="circuit-title">
+			<h2 id="circuit-title">2 · Teleportation protocol</h2>
+			<div class="legend"><span><i class="dot"></i>Alice’s qubits</span><span><i class="dot p"></i>Shared entanglement</span><span><i class="dot g"></i>Bob’s qubit</span></div>
+			<div class="stage" data-step="0"><div class="stepnum">STEP 01</div><div><div class="stepname">Create an entangled pair</div><div class="description">Alice and Bob share a Bell pair: (|00⟩ + |11⟩)/√2.</div></div></div>
+			<div class="stage" data-step="1"><div class="stepnum">STEP 02</div><div><div class="stepname">Alice applies CNOT, then Hadamard</div><div class="description">The input qubit interacts with Alice’s half of the pair.</div></div></div>
+			<div class="stage" data-step="2"><div class="stepnum">STEP 03</div><div><div class="stepname">Alice measures her two qubits</div><div class="description">The outcome is sent as two classical bits: <span class="bits"><span class="bit" id="bitA">–</span><span class="bit" id="bitB">–</span></span></div></div></div>
+			<div class="stage" data-step="3"><div class="stepnum">STEP 04</div><div><div class="stepname">Bob applies the corresponding correction</div><div class="description">Apply Z for the first bit and X for the second bit when they are 1.</div></div></div>
+			<div class="track" id="track"><span>Alice</span><div class="trackline"><i class="pulse"></i></div><span>Bob</span></div>
+			<div class="results"><div class="result"><small>MEASURED BITS</small><strong id="outcome">—</strong></div><div class="result"><small>BOB’S RECOVERED STATE</small><strong id="bobState">—</strong></div><div class="result"><small>STATE FIDELITY</small><strong id="fidelity">—</strong></div></div>
+			<div class="status" id="status" aria-live="polite">Adjust θ and φ, then run the protocol.</div>
+		</section>
+	</div>
+	<p class="note"><strong>Simulation note:</strong> The four measurement outcomes are sampled with equal probability for this ideal protocol. After Bob’s correction, his qubit matches the prepared state; Alice’s original is consumed by measurement. The two classical bits are required, so no information travels faster than light.</p>
+</main>
+<script>
+(() => {
+	const theta=document.getElementById('theta'),phi=document.getElementById('phi');
+	const stages=[...document.querySelectorAll('.stage')],runButton=document.getElementById('run');
+	let timer=null;
+	const inputState=()=>{
+		const t=Number(theta.value)*Math.PI/180,p=Number(phi.value)*Math.PI/180;
+		return {a:{re:Math.cos(t/2),im:0},b:{re:Math.sin(t/2)*Math.cos(p),im:Math.sin(t/2)*Math.sin(p)}};
+	};
+	const fmt=n=>(Math.abs(n)<.0005?0:n).toFixed(3);
+	const amplitudes=s=>`α = ${fmt(s.a.re)} + ${fmt(s.a.im)}i, β = ${fmt(s.b.re)} + ${fmt(s.b.im)}i`;
+	function updateInput(){
+		document.getElementById('thetaValue').textContent=theta.value;
+		document.getElementById('phiValue').textContent=phi.value;
+		document.getElementById('inputState').textContent=amplitudes(inputState());
+	}
+	function clearResult(){
+		clearTimeout(timer);timer=null;runButton.disabled=false;
+		stages.forEach(s=>s.classList.remove('active'));document.getElementById('track').classList.remove('running');
+		['bitA','bitB'].forEach(id=>document.getElementById(id).textContent='–');
+		['outcome','bobState','fidelity'].forEach(id=>document.getElementById(id).textContent='—');
+		const status=document.getElementById('status');status.textContent='Adjust θ and φ, then run the protocol.';status.classList.remove('success');
+	}
+	function run(){
+		clearTimeout(timer);runButton.disabled=true;
+		document.getElementById('track').classList.add('running');
+		const savedState=inputState();
+		// Ideal protocol: each of the four Bell-measurement outcomes has probability 1/4.
+		const firstBit=Math.random()<.5?0:1,secondBit=Math.random()<.5?0:1;
+		const messages=[
+			'Bell pair prepared: Alice and Bob now share entanglement.',
+			'Alice entangles the input with her half of the Bell pair.',
+			'Alice measures; the two classical bits are sent to Bob.',
+			'Bob applies the Pauli corrections indicated by the received bits.'
+		];
+		let step=0;
+		function advance(){
+			stages.forEach((s,i)=>s.classList.toggle('active',i===step));
+			document.getElementById('status').textContent=messages[step];
+			if(step===2){
+				document.getElementById('bitA').textContent=firstBit;
+				document.getElementById('bitB').textContent=secondBit;
+				document.getElementById('outcome').textContent=`${firstBit}${secondBit}`;
+			}
+			if(step===3){
+				// Bob applies Z^firstBit X^secondBit, which restores the unknown input (up to global phase).
+				document.getElementById('bobState').textContent=amplitudes(savedState);
+				document.getElementById('fidelity').textContent='1.000 (100%)';
+				const status=document.getElementById('status');status.textContent='Correction complete: Bob’s qubit matches the prepared input state.';status.classList.add('success');
+				document.getElementById('track').classList.remove('running');runButton.disabled=false;return;
+			}
+			step++;timer=setTimeout(advance,1000);
+		}
+		advance();
+	}
+	theta.addEventListener('input',updateInput);phi.addEventListener('input',updateInput);
+	runButton.addEventListener('click',run);document.getElementById('reset').addEventListener('click',clearResult);
+	updateInput();
+})();
+</script>
+</body>
+</html>

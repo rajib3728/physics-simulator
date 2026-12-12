@@ -1,0 +1,248 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+	<meta charset="UTF-8">
+	<meta name="viewport" content="width=device-width, initial-scale=1.0">
+	<meta name="theme-color" content="#050711">
+	<title>Black Hole — Gravitational Lensing Simulation</title>
+	<style>
+		* { box-sizing: border-box; }
+		body {
+			margin: 0;
+			min-height: 100vh;
+			overflow: hidden;
+			color: #eef2ff;
+			background: #050711;
+			font-family: Inter, ui-sans-serif, system-ui, -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif;
+		}
+		canvas { position: fixed; inset: 0; width: 100%; height: 100%; }
+		.overlay {
+			position: fixed;
+			inset: 0;
+			display: flex;
+			flex-direction: column;
+			justify-content: space-between;
+			padding: clamp(22px, 5vw, 64px);
+			pointer-events: none;
+			background: linear-gradient(110deg, rgba(5, 7, 17, .78), transparent 67%),
+									linear-gradient(0deg, rgba(5, 7, 17, .55), transparent 35%);
+		}
+		header { max-width: 470px; }
+		.eyebrow {
+			color: #8ca8ff;
+			font-size: 11px;
+			font-weight: 700;
+			letter-spacing: .24em;
+			text-transform: uppercase;
+		}
+		h1 {
+			margin: 12px 0 14px;
+			font-size: clamp(38px, 6vw, 70px);
+			line-height: .98;
+			letter-spacing: -.055em;
+			font-weight: 650;
+		}
+		.intro { max-width: 380px; color: #aeb8d2; font-size: 14px; line-height: 1.7; }
+		footer {
+			display: flex;
+			justify-content: space-between;
+			align-items: end;
+			gap: 20px;
+			color: #8691ac;
+			font-size: 11px;
+			letter-spacing: .08em;
+			text-transform: uppercase;
+		}
+		.legend { display: flex; gap: 20px; flex-wrap: wrap; }
+		.legend span { display: inline-flex; align-items: center; gap: 8px; }
+		.dot { width: 7px; height: 7px; border-radius: 50%; background: #ff9a59; box-shadow: 0 0 12px #ff7849; }
+		.dot.blue { background: #89a9ff; box-shadow: 0 0 12px #668cff; }
+		.note { max-width: 290px; text-align: right; line-height: 1.6; text-transform: none; letter-spacing: 0; }
+		.controls {
+			position: fixed;
+			top: clamp(22px, 5vw, 64px);
+			right: clamp(22px, 5vw, 64px);
+			width: 190px;
+			display: grid;
+			gap: 12px;
+			padding: 14px;
+			border: 1px solid rgba(170, 190, 255, .16);
+			border-radius: 12px;
+			background: rgba(5, 7, 17, .72);
+			backdrop-filter: blur(10px);
+			pointer-events: auto;
+		}
+		.control { display: grid; gap: 6px; color: #aeb8d2; font-size: 11px; }
+		.control label { display: flex; justify-content: space-between; }
+		.control input { width: 100%; accent-color: #ff9a59; }
+		@media (max-width: 600px) {
+			.overlay { padding: 28px 22px; }
+			.controls { top: auto; right: 22px; bottom: 88px; width: 170px; }
+			footer { align-items: start; flex-direction: column; }
+			.note { text-align: left; }
+		}
+	</style>
+</head>
+<body>
+	<canvas id="space" aria-label="Animated artistic visualization of a black hole"></canvas>
+	<main class="overlay">
+		<header>
+			<div class="eyebrow">A journey beyond the event horizon</div>
+			<h1>Black<br>Hole</h1>
+			<p class="intro">A star’s light bends around an immense gravitational well as superheated matter spirals toward the point of no return.</p>
+		</header>
+		<section class="controls" aria-label="Simulation controls">
+			<div class="control">
+				<label for="lensing"><span>Gravitational lensing</span><output id="lensingValue">62%</output></label>
+				<input id="lensing" type="range" min="20" max="100" value="62" aria-label="Gravitational lensing strength">
+			</div>
+			<div class="control">
+				<label for="speed"><span>Disk speed</span><output id="speedValue">1.0×</output></label>
+				<input id="speed" type="range" min="20" max="200" value="100" aria-label="Accretion disk speed">
+			</div>
+		</section>
+		<footer>
+			<div class="legend">
+				<span><i class="dot"></i> Accretion disk</span>
+				<span><i class="dot blue"></i> Lensed starlight</span>
+			</div>
+			<div class="note">Illustrative animation — the real geometry of spacetime is more complex.</div>
+		</footer>
+	</main>
+	<script>
+		(() => {
+			const canvas = document.getElementById('space');
+			const ctx = canvas.getContext('2d');
+			let width, height, dpr, stars = [], particles = [];
+			let centerX, centerY, radius;
+			let lensStrength = .62;
+			let diskSpeed = 1;
+			const lensingInput = document.getElementById('lensing');
+			const speedInput = document.getElementById('speed');
+			const lensingValue = document.getElementById('lensingValue');
+			const speedValue = document.getElementById('speedValue');
+
+			function resize() {
+				dpr = Math.min(window.devicePixelRatio || 1, 2);
+				width = window.innerWidth;
+				height = window.innerHeight;
+				canvas.width = width * dpr;
+				canvas.height = height * dpr;
+				ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
+				centerX = width * (width < 700 ? .67 : .69);
+				centerY = height * .53;
+				radius = Math.min(width, height) * (width < 700 ? .115 : .14);
+				stars = Array.from({ length: Math.floor(width * height / 3300) }, () => ({
+					x: Math.random() * width, y: Math.random() * height,
+					size: Math.random() * 1.35 + .25, phase: Math.random() * Math.PI * 2,
+					strength: Math.random() * .55 + .2
+				}));
+				particles = Array.from({ length: 170 }, () => ({
+					angle: Math.random() * Math.PI * 2,
+					distance: radius * (1.35 + Math.random() * 1.45),
+					speed: .0015 + Math.random() * .0035,
+					size: Math.random() * 1.8 + .35,
+					hue: Math.random() > .78 ? 205 : 22 + Math.random() * 25
+				}));
+			}
+
+			function draw(time) {
+				const t = time * .001;
+				ctx.clearRect(0, 0, width, height);
+
+				// Distant stars appear to curve as they pass the black hole.
+				for (const star of stars) {
+					let x = star.x, y = star.y;
+					const dx = x - centerX, dy = y - centerY;
+					const distance = Math.hypot(dx, dy);
+					if (distance > radius * 1.08 && distance < radius * 5.2) {
+						const bend = radius * radius * lensStrength / distance;
+						x += dx / distance * bend;
+						y += dy / distance * bend;
+					}
+					const twinkle = .55 + .45 * Math.sin(t * 1.4 + star.phase);
+					ctx.fillStyle = `rgba(190, 211, 255, ${star.strength * twinkle})`;
+					ctx.beginPath();
+					ctx.arc(x, y, star.size, 0, Math.PI * 2);
+					ctx.fill();
+				}
+
+				ctx.save();
+				ctx.translate(centerX, centerY);
+				ctx.rotate(-.16);
+
+				// Soft halo and the luminous, flattened accretion disk.
+				const halo = ctx.createRadialGradient(0, 0, radius * .7, 0, 0, radius * 3.5);
+				halo.addColorStop(0, 'rgba(255, 112, 50, .14)');
+				halo.addColorStop(.35, 'rgba(244, 98, 53, .07)');
+				halo.addColorStop(1, 'rgba(40, 67, 151, 0)');
+				ctx.fillStyle = halo;
+				ctx.beginPath();
+				ctx.ellipse(0, 0, radius * 3.5, radius * 1.38, 0, 0, Math.PI * 2);
+				ctx.fill();
+
+				ctx.globalCompositeOperation = 'screen';
+				const rings = [
+					{ scale: 2.45, color: 'rgba(255, 92, 48, .16)', line: radius * .34 },
+					{ scale: 2.02, color: 'rgba(255, 139, 66, .35)', line: radius * .19 },
+					{ scale: 1.69, color: 'rgba(255, 215, 143, .75)', line: radius * .075 },
+					{ scale: 1.48, color: 'rgba(255, 247, 220, .88)', line: radius * .025 }
+				];
+				for (const ring of rings) {
+					ctx.strokeStyle = ring.color;
+					ctx.lineWidth = ring.line;
+					ctx.beginPath();
+					ctx.ellipse(0, 0, radius * ring.scale, radius * ring.scale * .39, 0, 0, Math.PI * 2);
+					ctx.stroke();
+				}
+
+				// Orbiting hot gas gives the disk motion and depth.
+				for (const p of particles) {
+					const a = p.angle + t * p.speed * 45 * diskSpeed;
+					const x = Math.cos(a) * p.distance;
+					const y = Math.sin(a) * p.distance * .39;
+					const glow = Math.max(.15, 1 - p.distance / (radius * 3.2));
+					ctx.fillStyle = `hsla(${p.hue}, 100%, 70%, ${glow * .72})`;
+					ctx.beginPath();
+					ctx.arc(x, y, p.size * glow + .2, 0, Math.PI * 2);
+					ctx.fill();
+				}
+
+				// A faint upper arc suggests light bent over the far side of the disk.
+				ctx.strokeStyle = 'rgba(151, 177, 255, .48)';
+				ctx.lineWidth = Math.max(1, radius * .025);
+				ctx.beginPath();
+				ctx.ellipse(0, -radius * .13, radius * 1.48, radius * .56, 0, Math.PI * 1.04, Math.PI * 1.96);
+				ctx.stroke();
+				ctx.globalCompositeOperation = 'source-over';
+
+				const shadowGlow = ctx.createRadialGradient(0, 0, radius * .72, 0, 0, radius * 1.22);
+				shadowGlow.addColorStop(0, 'rgba(0, 0, 0, 1)');
+				shadowGlow.addColorStop(.78, 'rgba(0, 0, 0, 1)');
+				shadowGlow.addColorStop(.94, 'rgba(2, 3, 10, .98)');
+				shadowGlow.addColorStop(1, 'rgba(3, 6, 18, 0)');
+				ctx.fillStyle = shadowGlow;
+				ctx.beginPath();
+				ctx.arc(0, 0, radius * 1.22, 0, Math.PI * 2);
+				ctx.fill();
+				ctx.restore();
+
+				requestAnimationFrame(draw);
+			}
+
+			lensingInput.addEventListener('input', () => {
+				lensStrength = Number(lensingInput.value) / 100;
+				lensingValue.value = `${lensingInput.value}%`;
+			});
+			speedInput.addEventListener('input', () => {
+				diskSpeed = Number(speedInput.value) / 100;
+				speedValue.value = `${diskSpeed.toFixed(1)}×`;
+			});
+
+			window.addEventListener('resize', resize);
+			resize();
+			requestAnimationFrame(draw);
+		})();
+	</script>
+</body>
+</html>

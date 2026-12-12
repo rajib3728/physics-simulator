@@ -1,0 +1,77 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+	<meta charset="UTF-8">
+	<meta name="viewport" content="width=device-width, initial-scale=1">
+	<title>Quantum Tunneling Simulator</title>
+	<style>
+		:root{color-scheme:dark;--bg:#0a1020;--panel:#121c30;--muted:#a6b5cc;--cyan:#5be6ff;--green:#64edb2;--purple:#b493ff}
+		*{box-sizing:border-box}body{margin:0;padding:28px 16px;background:radial-gradient(ellipse at top,#1b2b49,#080d18 65%);color:#edf4ff;font:15px/1.5 system-ui,sans-serif}
+		main{max-width:1080px;margin:auto}h1{margin:4px 0;font-size:clamp(1.8rem,4vw,2.6rem);letter-spacing:-.04em}.intro{color:var(--muted);max-width:720px;margin:0 0 22px}.tag{color:var(--cyan);font-size:.75rem;font-weight:700;letter-spacing:.16em;text-transform:uppercase}
+		.layout{display:grid;grid-template-columns:minmax(0,1.6fr) minmax(270px,.9fr);gap:16px;align-items:start}.card{background:linear-gradient(145deg,#142139,#101929);border:1px solid #293852;border-radius:15px;box-shadow:0 16px 40px #0004}.visual{padding:14px}.canvas-wrap{overflow:hidden;border-radius:9px;background:#080f1c}canvas{display:block;width:100%;height:auto}.legend{display:flex;flex-wrap:wrap;gap:12px 17px;padding:12px 3px 1px;color:var(--muted);font-size:.8rem}.legend span{display:flex;align-items:center;gap:7px}.key{width:17px;height:3px;border-radius:3px;background:var(--cyan)}.key.barrier{height:9px;background:var(--purple)}.key.reflected{background:#ffbf70}.key.transmitted{background:var(--green)}
+		.controls{padding:18px}.controls h2{margin:0 0 17px;font-size:1.05rem}.control{margin:0 0 15px}.row{display:flex;justify-content:space-between;gap:8px;margin-bottom:5px;font-size:.88rem}.row output{color:var(--cyan);font-variant-numeric:tabular-nums;font-weight:700}input[type=range]{width:100%;accent-color:var(--cyan);cursor:pointer}.hint{font-size:.74rem;color:var(--muted)}
+		.result{margin:18px 0 14px;padding:14px;border:1px solid #293b53;border-radius:11px;background:#0b1423}.result-top,.split{display:flex;justify-content:space-between;gap:8px;align-items:baseline}.result-top span,.split{color:var(--muted);font-size:.82rem}#transmission{color:var(--green);font-size:1.55rem}.meter{height:8px;background:#253148;border-radius:9px;overflow:hidden;margin-top:8px}.fill{height:100%;width:0;background:linear-gradient(90deg,#35d9a8,#8cf3bf);transition:width .2s}.split{margin-top:7px}.buttons{display:flex;gap:9px}button{border:1px solid #394b67;border-radius:8px;padding:9px 12px;color:#edf4ff;background:#1a2a43;font:inherit;font-weight:650;cursor:pointer}button:hover{background:#263c5c}button.primary{flex:1;background:#155064;border-color:#28788d}.note,.model{color:var(--muted);font-size:.78rem}.note{margin:15px 0 0}.model{margin-top:13px;padding:13px 15px}.model strong{color:var(--purple)}.model p{margin:4px 0 0}
+		@media(max-width:740px){body{padding:20px 12px}.layout{grid-template-columns:1fr}}
+	</style>
+</head>
+<body>
+<main>
+	<div class="tag">Interactive physics</div>
+	<h1>Quantum Tunneling</h1>
+	<p class="intro">Change the particle and barrier properties, then launch a wave packet. Even below the barrier’s energy, quantum mechanics allows a nonzero chance of transmission.</p>
+	<section class="layout" aria-label="Quantum tunneling simulation">
+		<div>
+			<div class="card visual"><div class="canvas-wrap"><canvas id="scene" aria-label="Animated wave packet and potential barrier"></canvas></div>
+				<div class="legend"><span><i class="key"></i>Incoming wave</span><span><i class="key barrier"></i>Barrier</span><span><i class="key reflected"></i>Reflected</span><span><i class="key transmitted"></i>Transmitted</span></div>
+			</div>
+			<div class="card model"><strong>About this model</strong><p>Transmission probability uses the one-dimensional rectangular-barrier formula. The animation illustrates the result; it is not a numerical solution of the time-dependent Schrödinger equation.</p></div>
+		</div>
+		<aside class="card controls">
+			<h2>Simulation inputs</h2>
+			<div class="control"><div class="row"><label for="energy">Particle energy</label><output id="energyOut"></output></div><input id="energy" type="range" min="0.2" max="10" step="0.1" value="4"><div class="hint">E · electron-volts (eV)</div></div>
+			<div class="control"><div class="row"><label for="height">Barrier height</label><output id="heightOut"></output></div><input id="height" type="range" min="0.5" max="12" step="0.1" value="6"><div class="hint">V₀ · electron-volts (eV)</div></div>
+			<div class="control"><div class="row"><label for="width">Barrier width</label><output id="widthOut"></output></div><input id="width" type="range" min="0.1" max="1.5" step="0.01" value="0.5"><div class="hint">a · nanometres (nm)</div></div>
+			<div class="control"><div class="row"><label for="mass">Particle mass</label><output id="massOut"></output></div><input id="mass" type="range" min="0.1" max="5" step="0.05" value="1"><div class="hint">m · multiples of electron mass (mₑ)</div></div>
+			<div class="result" aria-live="polite"><div class="result-top"><span>Transmission probability</span><strong id="transmission">—</strong></div><div class="meter"><div class="fill" id="fill"></div></div><div class="split"><span>Reflection: <b id="reflection">—</b></span><b id="regime">—</b></div></div>
+			<div class="buttons"><button class="primary" id="play" type="button">▶ Start simulation</button><button id="reset" type="button">↺ Reset</button></div>
+			<p class="note">For E &lt; V₀, the wavefunction decays inside the barrier rather than stopping abruptly.</p>
+		</aside>
+	</section>
+</main>
+<script>
+(() => {
+	const canvas=document.getElementById('scene'),ctx=canvas.getContext('2d');
+	const ids=['energy','height','width','mass'],inputs=Object.fromEntries(ids.map(id=>[id,document.getElementById(id)]));
+	let time=0,running=false,last=0,T=0;
+	const impact=3.1;
+	// hbar^2/(2 m_e) = 0.0380998 eV nm^2
+	function probability(E,V,a,m){
+		const c=.0380998/m;
+		if(Math.abs(E-V)<1e-8)return 1/(1+V*a*a/(4*c));
+		let z;
+		if(E<V){const x=Math.sqrt((V-E)/c)*a,s=Math.sinh(Math.min(x,350));z=V*V*s*s/(4*E*(V-E));}
+		else{const x=Math.sqrt((E-V)/c)*a;z=V*V*Math.sin(x)**2/(4*E*(E-V));}
+		return Number.isFinite(z)?1/(1+z):0;
+	}
+	function values(){return ids.map(id=>Number(inputs[id].value));}
+	function resize(){const r=canvas.getBoundingClientRect(),d=Math.min(devicePixelRatio||1,2);canvas.width=Math.round(r.width*d);canvas.height=Math.round(Math.max(250,r.width*.48)*d);canvas.style.height=`${Math.max(250,r.width*.48)}px`;ctx.setTransform(d,0,0,d,0,0);draw();}
+	function wave(cx,amp,dir,color,w,y,phase=0){if(amp<.003)return;const spread=w*.075;ctx.save();ctx.strokeStyle=color;ctx.lineWidth=2.4;ctx.shadowColor=color;ctx.shadowBlur=11;ctx.beginPath();let started=false;for(let x=Math.max(0,cx-spread*2.7);x<=Math.min(w,cx+spread*2.7);x+=2){const dx=(x-cx)/spread,yy=y-amp*52*Math.exp(-dx*dx/2)*Math.sin(dx*7.5*dir+time*5+phase);if(!started){ctx.moveTo(x,yy);started=true}else ctx.lineTo(x,yy)}ctx.stroke();ctx.restore();}
+	function draw(){if(!canvas.width)return;const d=Math.min(devicePixelRatio||1,2),w=canvas.width/d,h=canvas.height/d,[E,V,a]=values(),base=h*.74,bx=w*.65,bw=Math.max(16,Math.min(w*.18,w*(.055+a*.075))),by=h*.2;
+		ctx.clearRect(0,0,w,h);ctx.fillStyle='#080f1c';ctx.fillRect(0,0,w,h);ctx.strokeStyle='rgba(125,157,199,.09)';ctx.lineWidth=1;
+		for(let x=0;x<w;x+=36){ctx.beginPath();ctx.moveTo(x,0);ctx.lineTo(x,h);ctx.stroke()}for(let y=0;y<h;y+=36){ctx.beginPath();ctx.moveTo(0,y);ctx.lineTo(w,y);ctx.stroke()}
+		ctx.fillStyle='rgba(164,125,255,.2)';ctx.fillRect(bx,by,bw,base-by);ctx.fillStyle='rgba(180,147,255,.85)';ctx.fillRect(bx,by,bw,3);
+		ctx.strokeStyle='rgba(190,207,232,.4)';ctx.beginPath();ctx.moveTo(12,base);ctx.lineTo(w-12,base);ctx.stroke();ctx.fillStyle='#a9bad3';ctx.font='12px system-ui';ctx.fillText('Wave amplitude (illustrative)',14,20);ctx.textAlign='center';ctx.fillStyle='#c9b4ff';ctx.fillText(`Barrier · ${V.toFixed(1)} eV`,bx+bw/2,by-8);ctx.textAlign='left';
+		const start=w*.16,contact=bx-w*.08;
+		if(time<impact){const f=Math.max(0,time/impact);wave(start+(contact-start)*f,1,1,'#5be6ff',w,base-5)}
+		else{const t=time-impact,speed=w*.105;wave(Math.max(w*.1,contact-t*speed),Math.sqrt(1-T),-1,'#ffbf70',w,base-5,1.1);wave(Math.min(w*.94,bx+bw+t*speed),Math.sqrt(T),1,'#64edb2',w,base-5,.5);
+			if(E<V){const g=ctx.createLinearGradient(bx,0,bx+bw,0);g.addColorStop(0,'rgba(91,230,255,.5)');g.addColorStop(.7,'rgba(91,230,255,.05)');g.addColorStop(1,'rgba(91,230,255,0)');ctx.fillStyle=g;ctx.fillRect(bx,base-8,bw,16)}}
+		if(!running&&time===0){ctx.fillStyle='#dce8f8';ctx.textAlign='center';ctx.fillText('Press “Start simulation” to launch the wave packet',w/2,h*.43);ctx.textAlign='left'}
+	}
+	function update(){const [E,V,a,m]=values();document.getElementById('energyOut').textContent=`${E.toFixed(1)} eV`;document.getElementById('heightOut').textContent=`${V.toFixed(1)} eV`;document.getElementById('widthOut').textContent=`${a.toFixed(2)} nm`;document.getElementById('massOut').textContent=`${m.toFixed(2)} mₑ`;T=probability(E,V,a,m);const pct=100*T;document.getElementById('transmission').textContent=`${pct<.01?pct.toExponential(2):pct.toFixed(2)}%`;document.getElementById('reflection').textContent=`${(100-pct).toFixed(2)}%`;document.getElementById('fill').style.width=`${pct}%`;document.getElementById('regime').textContent=E<V?'Tunneling regime':'Above barrier';draw();}
+	function animate(now){if(!running)return;time+=(Math.min(now-last,50))/1000;last=now;if(time>impact+5)time=0;draw();requestAnimationFrame(animate)}
+	const play=document.getElementById('play');play.addEventListener('click',()=>{running=!running;play.textContent=running?'Ⅱ Pause simulation':(time?'▶ Resume simulation':'▶ Start simulation');if(running){last=performance.now();requestAnimationFrame(animate)}else draw()});
+	document.getElementById('reset').addEventListener('click',()=>{running=false;time=0;play.textContent='▶ Start simulation';draw()});ids.forEach(id=>inputs[id].addEventListener('input',update));window.addEventListener('resize',resize);update();resize();
+})();
+</script>
+</body>
+</html>

@@ -1,0 +1,49 @@
+<!doctype html>
+<html lang="en">
+<head>
+	<meta charset="utf-8">
+	<meta name="viewport" content="width=device-width, initial-scale=1">
+	<title>Quantum Gravity — Spacetime Explorer</title>
+	<style>
+		:root{color-scheme:dark;--ink:#eef3ff;--muted:#a9b5ce;--cyan:#68e5ee;--violet:#a88bff}
+		*{box-sizing:border-box}body{margin:0;min-height:100vh;background:radial-gradient(ellipse at 50% 40%,#1a2540,#090d18 72%);color:var(--ink);font:15px/1.5 system-ui,sans-serif}
+		main{width:min(1120px,100%);margin:auto;padding:28px 20px}header{display:flex;justify-content:space-between;align-items:center;gap:18px;margin-bottom:18px}.tag{color:var(--cyan);font-size:.72rem;letter-spacing:.16em;text-transform:uppercase;font-weight:700}h1{font-size:clamp(1.8rem,4vw,2.5rem);letter-spacing:-.04em;margin:4px 0}.intro{margin:0;color:var(--muted)}.chip{border:1px solid #ffffff24;border-radius:20px;padding:7px 12px;color:#cbd5eb;font-size:.76rem;white-space:nowrap}
+		.layout{display:grid;grid-template-columns:minmax(0,1fr) 275px;gap:15px}.panel{border:1px solid #aebfe426;border-radius:15px;background:#121a2bdd;overflow:hidden;box-shadow:0 18px 50px #0004}.visual{position:relative}canvas{display:block;width:100%;height:490px}.label{position:absolute;top:14px;left:16px;color:#c4cde0;font-size:.73rem;letter-spacing:.08em;text-transform:uppercase;pointer-events:none}.legend{position:absolute;bottom:13px;left:16px;display:flex;gap:16px;flex-wrap:wrap;color:#c3cee2;font-size:.74rem;pointer-events:none}.legend span{display:flex;align-items:center;gap:7px}.key{width:8px;height:8px;border-radius:50%;background:var(--cyan);box-shadow:0 0 9px currentColor}.key.mass{background:#ffe5a0;color:#ffe5a0}.key.quantum{background:var(--violet);color:var(--violet)}
+		aside{padding:18px}.controls-title{margin:0 0 18px;font-size:1rem}.control{margin:0 0 18px}.row{display:flex;justify-content:space-between;gap:10px;font-size:.84rem;margin-bottom:7px}output{color:var(--cyan);font-variant-numeric:tabular-nums}input[type=range]{width:100%;accent-color:var(--cyan);cursor:pointer}.hint{margin:4px 0 0;color:var(--muted);font-size:.74rem}.buttons{display:flex;gap:9px;margin-top:20px}button{background:#202b43;color:var(--ink);border:1px solid #ffffff25;border-radius:8px;padding:9px 14px;font:inherit;cursor:pointer}button:hover{border-color:var(--cyan)}button:focus-visible,input:focus-visible{outline:2px solid var(--cyan);outline-offset:3px}.explain{border-top:1px solid #ffffff20;margin-top:18px;padding-top:13px;color:var(--muted);font-size:.78rem}.explain strong{color:#e1e9fa}.foot{color:#8996af;font-size:.75rem;margin:14px 2px}
+		@media(max-width:740px){main{padding:20px 13px}header{display:block}.chip{display:inline-block;margin-top:12px}.layout{grid-template-columns:1fr}canvas{height:390px}}
+	</style>
+</head>
+<body>
+	<main>
+		<header><div><div class="tag">Interactive physics visualization</div><h1>Quantum Gravity</h1><p class="intro">Explore how a central mass curves spacetime while quantum-scale ripples shimmer across the grid.</p></div><div class="chip">Conceptual model · not a predictive simulation</div></header>
+		<section class="layout" aria-label="Spacetime simulation and controls">
+			<div class="panel visual"><canvas id="space" aria-label="Animated curved spacetime grid with a central mass and orbiting particle"></canvas><div class="label">Spacetime curvature + illustrative quantum fluctuations</div><div class="legend" aria-hidden="true"><span><i class="key mass"></i>Central mass</span><span><i class="key"></i>Test particle</span><span><i class="key quantum"></i>Fluctuation field</span></div></div>
+			<aside class="panel"><h2 class="controls-title">Experiment controls</h2>
+				<div class="control"><div class="row"><label for="mass">Central mass</label><output id="massOut">65%</output></div><input id="mass" type="range" min="15" max="100" value="65"><p class="hint">Adjusts the depth of the spacetime well.</p></div>
+				<div class="control"><div class="row"><label for="fluct">Quantum fluctuations</label><output id="fluctOut">35%</output></div><input id="fluct" type="range" min="0" max="100" value="35"><p class="hint">Changes the strength of the grid ripples.</p></div>
+				<div class="control"><div class="row"><label for="speed">Animation speed</label><output id="speedOut">1.0×</output></div><input id="speed" type="range" min="25" max="200" value="100"></div>
+				<div class="buttons"><button id="play" type="button" aria-pressed="false">Pause</button><button id="reset" type="button">Reset</button></div>
+				<div class="explain"><strong>About this view</strong><br>The particle follows an illustrative orbit through curved spacetime. The ripples are a visual analogy, not a physical prediction or a unified theory.</div>
+			</aside>
+		</section>
+		<p class="foot">This animation is an educational visualization; real quantum gravity remains an open problem in physics.</p>
+	</main>
+	<script>
+		(()=>{
+			const canvas=document.querySelector('#space'),ctx=canvas.getContext('2d');
+			const mass=document.querySelector('#mass'),fluct=document.querySelector('#fluct'),speed=document.querySelector('#speed');
+			const play=document.querySelector('#play');let w=0,h=0,dpr=1,t=0,last=0,paused=false;
+			function resize(){const r=canvas.getBoundingClientRect();w=r.width;h=r.height;dpr=Math.min(devicePixelRatio||1,2);canvas.width=w*dpr;canvas.height=h*dpr;ctx.setTransform(dpr,0,0,dpr,0,0)}
+			function displacement(x,y,time){const dx=x-w*.51,dy=y-h*.52,d=Math.hypot(dx,dy),m=mass.value/100,q=fluct.value/100;return m*75*Math.exp(-d/115)+q*(5*Math.sin(d*.075-time*1.7)+2.5*Math.sin(dx*.045+dy*.05+time*1.3))}
+			function grid(time){const gap=Math.max(28,Math.min(42,w/22));ctx.lineWidth=1;for(let axis=0;axis<2;axis++){ctx.beginPath();const count=Math.ceil((axis===0?w:h)/gap)+2;for(let n=-1;n<=count;n++){for(let s=0;s<=70;s++){const along=(axis===0?w:h)*s/70,fixed=n*gap,x=axis===0?along:fixed,y=axis===0?fixed:along,b=displacement(x,y,time);const px=x+(axis===0?0:(x-w*.51)*b/260),py=y+(axis===0?(y-h*.52)*b/260:0)-b;if(s===0)ctx.moveTo(px,py);else ctx.lineTo(px,py)}}const a=.17+fluct.value/100*.12;ctx.strokeStyle=axis===0?`rgba(91,210,230,${a})`:`rgba(164,132,245,${a*.78})`;ctx.stroke()}}
+			function draw(time){ctx.clearRect(0,0,w,h);const bg=ctx.createRadialGradient(w*.5,h*.45,3,w*.5,h*.45,Math.max(w,h)*.75);bg.addColorStop(0,'#192640');bg.addColorStop(1,'#0a1020');ctx.fillStyle=bg;ctx.fillRect(0,0,w,h);grid(time);
+				const cx=w*.51,cy=h*.52,m=mass.value/100,orbit=Math.min(w,h)*(.265-m*.055),a=time*.62,px=cx+Math.cos(a)*orbit,py=cy+Math.sin(a)*orbit*.55;
+				ctx.fillStyle='#070a11';ctx.beginPath();ctx.ellipse(cx,cy+3,20+m*12,8+m*6,0,0,Math.PI*2);ctx.fill();const glow=ctx.createRadialGradient(cx,cy,2,cx,cy,48+m*10);glow.addColorStop(0,'#fff0ad');glow.addColorStop(.18,'#ffb96a66');glow.addColorStop(1,'#ffa45300');ctx.fillStyle=glow;ctx.beginPath();ctx.arc(cx,cy,48+m*10,0,Math.PI*2);ctx.fill();ctx.fillStyle='#fff0bb';ctx.beginPath();ctx.arc(cx,cy,5+m*4,0,Math.PI*2);ctx.fill();
+				ctx.strokeStyle='#68e5ee44';ctx.setLineDash([3,7]);ctx.beginPath();ctx.ellipse(cx,cy,orbit,orbit*.55,0,0,Math.PI*2);ctx.stroke();ctx.setLineDash([]);const pg=ctx.createRadialGradient(px,py,1,px,py,19);pg.addColorStop(0,'#68e5ee');pg.addColorStop(1,'#68e5ee00');ctx.fillStyle=pg;ctx.beginPath();ctx.arc(px,py,19,0,Math.PI*2);ctx.fill();ctx.fillStyle='#d5fdff';ctx.beginPath();ctx.arc(px,py,3.5,0,Math.PI*2);ctx.fill()}
+			function frame(now){const dt=last?Math.min((now-last)/1000,.05):0;last=now;if(!paused)t+=dt*speed.value/100;draw(t);requestAnimationFrame(frame)}
+			function labels(){document.querySelector('#massOut').value=mass.value+'%';document.querySelector('#fluctOut').value=fluct.value+'%';document.querySelector('#speedOut').value=(speed.value/100).toFixed(1)+'×'}
+			[mass,fluct,speed].forEach(el=>el.addEventListener('input',labels));play.addEventListener('click',()=>{paused=!paused;play.textContent=paused?'Play':'Pause';play.setAttribute('aria-pressed',String(paused))});document.querySelector('#reset').addEventListener('click',()=>{mass.value=65;fluct.value=35;speed.value=100;t=0;labels()});window.addEventListener('resize',resize);resize();labels();requestAnimationFrame(frame);
+		})();
+	</script>
+</body>
+</html>

@@ -1,0 +1,104 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+	<meta charset="UTF-8">
+	<meta name="viewport" content="width=device-width, initial-scale=1.0">
+	<title>Quantum Computing Simulator</title>
+	<style>
+		:root{color-scheme:dark;--bg:#0b1020;--panel:#151e33;--line:#2b3a59;--text:#edf3ff;--muted:#a9b5ce;--cyan:#67e8e0;--purple:#a993ff}
+		*{box-sizing:border-box}body{margin:0;min-height:100vh;background:radial-gradient(ellipse at 75% 0,#1b2c52,transparent 45%),var(--bg);color:var(--text);font:15px/1.5 system-ui,Segoe UI,sans-serif}main{max-width:1050px;margin:auto;padding:36px 20px}h1{font-size:clamp(2rem,5vw,3rem);line-height:1.1;margin:0 0 8px;letter-spacing:-.04em}.lead,.muted{color:var(--muted)}.lead{margin:0 0 24px}.accent{color:var(--cyan)}.layout{display:grid;grid-template-columns:300px 1fr;gap:18px}.panel{background:linear-gradient(145deg,#172139,#11192b);border:1px solid var(--line);border-radius:15px;padding:20px;box-shadow:0 14px 40px #0003}.panel h2{font-size:1rem;margin:0 0 13px}.field{margin-bottom:17px}label{display:block;font-size:.88rem;margin-bottom:6px;color:#d4def0}select,input{width:100%;padding:9px 10px;border:1px solid #3b4c6c;border-radius:8px;background:#0d1527;color:var(--text);font:inherit}input:focus,select:focus{outline:2px solid #50c9c4}.two{display:grid;grid-template-columns:1fr 1fr;gap:8px}.hint{font-size:.78rem;color:var(--muted);margin:7px 0}.gate-list{display:grid;grid-template-columns:repeat(3,1fr);gap:8px;margin:12px 0}.btn{cursor:pointer;border:1px solid #3a4b6c;border-radius:8px;padding:9px;background:#202e4b;color:var(--text);font:inherit;font-weight:600;transition:.15s}.btn:hover{border-color:var(--cyan);transform:translateY(-1px)}.btn:disabled{opacity:.55;cursor:default;transform:none}.gate small{display:block;color:var(--muted);font-size:.7rem;font-weight:400}.row{display:flex;gap:8px;margin-top:12px}.row .btn{flex:1}.primary{background:#087b82;border-color:#32c5bd}.circuit-scroll{overflow:auto}.circuit{position:relative;min-height:145px;min-width:385px;padding:8px}.wire{position:absolute;height:2px;left:42px;right:12px;background:#7584a1}.wire.one{top:48px}.wire.two{top:105px}.ket{position:absolute;left:4px;font-family:serif;font-size:17px}.k0{top:35px}.k1{top:92px}.columns{position:relative;z-index:1;display:flex;gap:12px;margin-left:44px}.column{width:50px;height:130px;position:relative;flex:none}.box{position:absolute;top:24px;left:3px;width:44px;height:44px;border-radius:8px;border:1px solid #7890bd;background:#26375a;display:grid;place-items:center;color:var(--cyan);font-weight:700}.box.active{animation:pulse .55s infinite alternate}@keyframes pulse{to{box-shadow:0 0 22px #67e8e0;transform:scale(1.06)}}.empty{padding:9px 0;color:var(--muted);font-size:.85rem}.status{min-height:25px;margin-top:10px;color:var(--cyan);font-size:.86rem}.results{display:grid;grid-template-columns:1fr 1fr;gap:12px;margin-top:10px}.result{padding:14px;background:#0d1527;border:1px solid var(--line);border-radius:10px}.result h3{margin:0 0 8px;color:var(--muted);font-weight:500;font-size:.83rem}.state{font: .92rem/1.7 ui-monospace,Consolas,monospace;overflow-wrap:anywhere}.prob{display:grid;grid-template-columns:27px 1fr 45px;gap:8px;align-items:center;margin:10px 0;color:var(--muted);font-size:.8rem}.bar{height:8px;border-radius:8px;background:#27334b;overflow:hidden}.fill{height:100%;width:0;background:linear-gradient(90deg,var(--purple),var(--cyan));transition:width .4s}.foot{font-size:.76rem;color:var(--muted);margin:14px 0 0}@media(max-width:720px){.layout{grid-template-columns:1fr}.results{grid-template-columns:1fr}main{padding-top:25px}}
+	</style>
+</head>
+<body>
+	<main>
+		<h1>Quantum <span class="accent">Circuit</span> Simulator</h1>
+		<p class="lead">Choose an input state, add quantum gates, and animate the result.</p>
+		<div class="layout">
+			<section class="panel" aria-label="Simulation controls">
+				<h2>1. Input state</h2>
+				<div class="field"><label for="preset">Choose a qubit state</label><select id="preset"><option value="zero">|0⟩</option><option value="one">|1⟩</option><option value="plus">|+⟩</option><option value="minus">|−⟩</option><option value="custom">Custom amplitudes</option></select></div>
+				<div id="customFields" class="field" hidden>
+					<label>Amplitudes α and β (real, imaginary)</label>
+					<div class="two"><input id="ar" type="number" step="0.1" value="1" aria-label="Alpha real"><input id="ai" type="number" step="0.1" value="0" aria-label="Alpha imaginary"><input id="br" type="number" step="0.1" value="0" aria-label="Beta real"><input id="bi" type="number" step="0.1" value="1" aria-label="Beta imaginary"></div>
+					<p class="hint">Values are automatically normalized.</p>
+				</div>
+				<h2>2. Add gates</h2><p class="hint">Select gates to append them to the circuit.</p>
+				<div class="gate-list"><button class="btn gate" data-gate="H">H<small>Hadamard</small></button><button class="btn gate" data-gate="X">X<small>NOT</small></button><button class="btn gate" data-gate="Y">Y<small>Pauli-Y</small></button><button class="btn gate" data-gate="Z">Z<small>Pauli-Z</small></button><button class="btn gate" data-gate="S">S<small>Phase</small></button><button class="btn gate" data-gate="T">T<small>π/8 phase</small></button></div>
+				<div class="row"><button id="undo" class="btn">Undo</button><button id="reset" class="btn">Reset</button></div>
+			</section>
+			<section class="panel" aria-label="Circuit and results">
+				<h2>3. Circuit and output</h2>
+				<div class="circuit-scroll"><div class="circuit"><div class="wire one"></div><div class="wire two"></div><span class="ket k0">|0⟩</span><span class="ket k1">|0⟩</span><div class="columns" id="columns"></div></div></div>
+				<div class="row"><button id="run" class="btn primary">▶ Run animation</button><button id="measure" class="btn">Measure</button></div>
+				<div class="status" id="status" aria-live="polite">Ready. Add a gate to begin.</div>
+				<div class="results"><div class="result"><h3>Output state</h3><div id="state" class="state"></div></div><div class="result"><h3>Measurement probabilities</h3><div class="prob">|0⟩<div class="bar"><div id="p0bar" class="fill"></div></div><span id="p0"></span></div><div class="prob">|1⟩<div class="bar"><div id="p1bar" class="fill"></div></div><span id="p1"></span></div></div></div>
+				<p class="foot">Ideal single-qubit simulation. Measurement samples from the output probabilities.</p>
+			</section>
+		</div>
+	</main>
+	<script>
+		const $ = selector => document.querySelector(selector);
+		const gates = [];
+		const complex = (re=0, im=0) => ({re, im});
+		const add = (a,b) => complex(a.re+b.re,a.im+b.im);
+		const multiply = (a,b) => complex(a.re*b.re-a.im*b.im,a.re*b.im+a.im*b.re);
+		const scale = (a,n) => complex(a.re*n,a.im*n);
+		const probability = a => a.re*a.re+a.im*a.im;
+		let input = [complex(1),complex()];
+		let running = false;
+
+		function readInput(){
+			const preset=$('#preset').value;
+			let state;
+			if(preset==='one') state=[complex(),complex(1)];
+			else if(preset==='plus') state=[complex(1),complex(1)];
+			else if(preset==='minus') state=[complex(1),complex(-1)];
+			else if(preset==='custom') state=[complex(Number($('#ar').value)||0,Number($('#ai').value)||0),complex(Number($('#br').value)||0,Number($('#bi').value)||0)];
+			else state=[complex(1),complex()];
+			const norm=Math.sqrt(probability(state[0])+probability(state[1]));
+			return norm ? state.map(a=>scale(a,1/norm)) : [complex(1),complex()];
+		}
+		function applyGate(state,gate){
+			const [a,b]=state;
+			switch(gate){
+				case 'H': return [scale(add(a,b),Math.SQRT1_2),scale(add(a,scale(b,-1)),Math.SQRT1_2)];
+				case 'X': return [b,a];
+				case 'Y': return [multiply(complex(0,-1),b),multiply(complex(0,1),a)];
+				case 'Z': return [a,scale(b,-1)];
+				case 'S': return [a,multiply(complex(0,1),b)];
+				case 'T': return [a,multiply(complex(Math.SQRT1_2,Math.SQRT1_2),b)];
+				default: return state;
+			}
+		}
+		function format(z){
+			const re=Math.abs(z.re)<0.0005?0:z.re, im=Math.abs(z.im)<0.0005?0:z.im;
+			if(!im)return re.toFixed(3);
+			return `${re.toFixed(3)} ${im<0?'−':'+'} ${Math.abs(im).toFixed(3)}i`;
+		}
+		function outputState(){return gates.reduce((state,gate)=>applyGate(state,gate),input);}
+		function render(){
+			const container=$('#columns');container.replaceChildren();
+			if(!gates.length){const empty=document.createElement('span');empty.className='empty';empty.textContent='Your gates will appear here →';container.append(empty);container.style.minWidth='';}
+			else{container.style.minWidth=`${gates.length*62}px`;gates.forEach((gate,index)=>{const column=document.createElement('div');column.className='column';const box=document.createElement('div');box.className='box';box.dataset.index=index;box.textContent=gate;column.append(box);container.append(column);});}
+			const [a,b]=outputState(),p0=probability(a),p1=probability(b);
+			$('#state').textContent=`(${format(a)})|0⟩ + (${format(b)})|1⟩`;
+			$('#p0').textContent=`${(p0*100).toFixed(1)}%`;$('#p1').textContent=`${(p1*100).toFixed(1)}%`;
+			$('#p0bar').style.width=`${p0*100}%`;$('#p1bar').style.width=`${p1*100}%`;
+		}
+		function reset(){gates.length=0;input=readInput();render();$('#status').textContent='Ready. Add a gate to begin.';}
+		document.querySelectorAll('.gate').forEach(button=>button.addEventListener('click',()=>{if(running)return;gates.push(button.dataset.gate);render();$('#status').textContent=`${button.dataset.gate} gate added.`;}));
+		$('#preset').addEventListener('change',()=>{$('#customFields').hidden=$('#preset').value!=='custom';reset();});
+		['#ar','#ai','#br','#bi'].forEach(selector=>$(selector).addEventListener('input',reset));
+		$('#undo').addEventListener('click',()=>{if(!running){gates.pop();render();$('#status').textContent='Last gate removed.';}});
+		$('#reset').addEventListener('click',()=>{if(!running)reset();});
+		$('#run').addEventListener('click',async()=>{
+			if(running)return;running=true;$('#run').disabled=true;input=readInput();render();
+			const boxes=[...document.querySelectorAll('.box')];
+			for(let i=0;i<boxes.length;i++){boxes[i].classList.add('active');$('#status').textContent=`Applying ${gates[i]} gate…`;await new Promise(resolve=>setTimeout(resolve,500));boxes[i].classList.remove('active');}
+			$('#status').textContent=gates.length?'Simulation complete.':'No gates to animate.';running=false;$('#run').disabled=false;
+		});
+		$('#measure').addEventListener('click',()=>{if(running)return;const [a,b]=outputState(),result=Math.random()<probability(a)?'0':'1';$('#status').textContent=`Measurement result: |${result}⟩. Run again to sample.`;});
+		reset();
+	</script>
+</body>
+</html>

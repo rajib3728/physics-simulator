@@ -1,0 +1,282 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+	<meta charset="UTF-8">
+	<meta name="viewport" content="width=device-width, initial-scale=1.0">
+	<title>Quantum Optics — Photon Interference</title>
+	<style>
+		:root {
+			color-scheme: dark;
+			--bg: #090e1b;
+			--panel: #111a2b;
+			--line: #25334b;
+			--text: #edf3ff;
+			--muted: #9aaac3;
+			--cyan: #62e5f4;
+			--pink: #f783d0;
+		}
+		* { box-sizing: border-box; }
+		body {
+			margin: 0;
+			min-height: 100vh;
+			padding: 32px 18px;
+			color: var(--text);
+			background: radial-gradient(ellipse at 50% 0%, #172844 0, var(--bg) 62%);
+			font: 15px/1.5 system-ui, -apple-system, Segoe UI, sans-serif;
+		}
+		.app { width: min(1050px, 100%); margin: 0 auto; }
+		header { margin-bottom: 22px; }
+		.eyebrow { color: var(--cyan); font-size: 11px; font-weight: 750; letter-spacing: .18em; text-transform: uppercase; }
+		h1 { margin: 5px 0 4px; font-size: clamp(26px, 4vw, 38px); line-height: 1.15; letter-spacing: -.035em; }
+		header p, .note { color: var(--muted); }
+		header p { margin: 8px 0 0; }
+		.card { overflow: hidden; border: 1px solid var(--line); border-radius: 16px; background: rgba(17, 26, 43, .92); box-shadow: 0 22px 65px #0005; }
+		.scene { padding: 12px; background: linear-gradient(145deg, #0d1627, #0a1120); }
+		canvas { display: block; width: 100%; height: auto; border-radius: 10px; }
+		.controls { display: grid; grid-template-columns: minmax(210px, 1fr) minmax(210px, 1fr) auto; gap: 20px; align-items: end; padding: 20px 22px; border-top: 1px solid var(--line); }
+		.control label { display: flex; justify-content: space-between; gap: 12px; margin-bottom: 8px; color: var(--muted); font-size: 13px; }
+		.control output { color: var(--text); font-variant-numeric: tabular-nums; }
+		input[type="range"] { width: 100%; accent-color: var(--cyan); cursor: pointer; }
+		.buttons { display: flex; gap: 8px; }
+		button { min-height: 40px; padding: 0 14px; border: 1px solid #34445e; border-radius: 9px; color: var(--text); background: #19253a; font: inherit; font-weight: 650; cursor: pointer; transition: background .15s, transform .15s; }
+		button:hover { background: #243650; }
+		button:active { transform: translateY(1px); }
+		button.primary { color: #06151d; border-color: var(--cyan); background: var(--cyan); }
+		button.primary:hover { background: #9af1f8; }
+		.stats { display: grid; grid-template-columns: 1fr 1fr; gap: 1px; border-top: 1px solid var(--line); background: var(--line); }
+		.stat { padding: 16px 22px; background: var(--panel); }
+		.stat-head { display: flex; align-items: center; justify-content: space-between; gap: 10px; color: var(--muted); font-size: 13px; }
+		.stat strong { color: var(--text); font-size: 23px; font-variant-numeric: tabular-nums; }
+		.bar { height: 5px; margin-top: 10px; overflow: hidden; border-radius: 8px; background: #27344a; }
+		.bar span { display: block; height: 100%; width: 0; border-radius: inherit; transition: width .25s; }
+		#bar0 { background: var(--cyan); } #bar1 { background: var(--pink); }
+		.note { margin: 14px 2px 0; font-size: 12px; }
+		@media (max-width: 700px) {
+			body { padding: 22px 12px; }
+			.controls { grid-template-columns: 1fr 1fr; gap: 16px; padding: 16px; }
+			.buttons { grid-column: 1 / -1; }
+			.buttons button { flex: 1; }
+			.stat { padding: 13px 15px; }
+		}
+		@media (max-width: 430px) {
+			.controls { grid-template-columns: 1fr; }
+			.buttons { grid-column: auto; }
+			.stats { grid-template-columns: 1fr; }
+		}
+	</style>
+</head>
+<body>
+	<main class="app">
+		<header>
+			<div class="eyebrow">Interactive physics lab</div>
+			<h1>Single-photon interference</h1>
+			<p>Explore how phase changes the detection probabilities in a Mach–Zehnder interferometer.</p>
+		</header>
+
+		<section class="card" aria-label="Quantum optics simulation">
+			<div class="scene"><canvas id="scene" aria-label="Animated single-photon interferometer"></canvas></div>
+			<div class="controls">
+				<div class="control">
+					<label for="phase">Relative phase <output id="phaseValue">0.00π</output></label>
+					<input id="phase" type="range" min="-1" max="1" step="0.01" value="0" aria-label="Relative phase in units of pi">
+				</div>
+				<div class="control">
+					<label for="rate">Photon emission <output id="rateValue">1.0 / s</output></label>
+					<input id="rate" type="range" min="0.35" max="2.5" step="0.05" value="1" aria-label="Photon emission rate">
+				</div>
+				<div class="buttons">
+					<button id="toggle" class="primary" type="button">Pause</button>
+					<button id="step" type="button">Send one</button>
+					<button id="reset" type="button">Reset</button>
+				</div>
+			</div>
+			<div class="stats" aria-live="polite">
+				<div class="stat">
+					<div class="stat-head"><span>Detector D₀ · cyan</span><strong id="count0">0</strong></div>
+					<div class="bar"><span id="bar0"></span></div>
+				</div>
+				<div class="stat">
+					<div class="stat-head"><span>Detector D₁ · pink</span><strong id="count1">0</strong></div>
+					<div class="bar"><span id="bar1"></span></div>
+				</div>
+			</div>
+		</section>
+		<p class="note">Idealized model with balanced beam splitters: each photon is detected at one output, with P(D₀) = cos²(φ/2) and P(D₁) = sin²(φ/2). Individual detections are random; the pattern approaches these probabilities over many photons.</p>
+	</main>
+
+	<script>
+		(() => {
+			const canvas = document.getElementById('scene');
+			const ctx = canvas.getContext('2d');
+			const phaseInput = document.getElementById('phase');
+			const rateInput = document.getElementById('rate');
+			const toggleButton = document.getElementById('toggle');
+			const particles = [];
+			const counts = [0, 0];
+			const W = 900, H = 460;
+			let running = true;
+			let lastTime = 0;
+			let emissionClock = 0;
+
+			function resize() {
+				const ratio = Math.min(window.devicePixelRatio || 1, 2);
+				const width = canvas.clientWidth;
+				canvas.width = Math.round(width * ratio);
+				canvas.height = Math.round(width * H / W * ratio);
+				ctx.setTransform(canvas.width / W, 0, 0, canvas.height / H, 0, 0);
+			}
+
+			function phase() { return Number(phaseInput.value) * Math.PI; }
+			function updateLabels() {
+				document.getElementById('phaseValue').textContent = `${Number(phaseInput.value).toFixed(2)}π`;
+				document.getElementById('rateValue').textContent = `${Number(rateInput.value).toFixed(1)} / s`;
+			}
+
+			function emit() {
+				const p0 = Math.cos(phase() / 2) ** 2;
+				const output = Math.random() < p0 ? 0 : 1;
+				const upper = Math.random() < 0.5;
+				const armY = upper ? 90 : 370;
+				const detectorY = output === 0 ? 150 : 310;
+				particles.push({
+					output, age: 0,
+					points: [[90, 230], [220, 230], [220, armY], [620, armY], [620, 230], [790, detectorY]]
+				});
+			}
+
+			function path(points, color, width = 2) {
+				ctx.beginPath();
+				points.forEach(([x, y], i) => i ? ctx.lineTo(x, y) : ctx.moveTo(x, y));
+				ctx.strokeStyle = color;
+				ctx.lineWidth = width;
+				ctx.lineCap = 'round';
+				ctx.lineJoin = 'round';
+				ctx.stroke();
+			}
+
+			function drawBeamSplitter(x, y, label) {
+				ctx.save();
+				ctx.translate(x, y);
+				ctx.rotate(Math.PI / 4);
+				ctx.fillStyle = '#1c3450';
+				ctx.strokeStyle = '#8ba7c7';
+				ctx.lineWidth = 2;
+				ctx.fillRect(-12, -12, 24, 24);
+				ctx.strokeRect(-12, -12, 24, 24);
+				ctx.restore();
+				ctx.fillStyle = '#b7c5d9';
+				ctx.font = '12px system-ui';
+				ctx.textAlign = 'center';
+				ctx.fillText(label, x, y + 34);
+			}
+
+			function drawMirror(x, y, angle) {
+				ctx.save();
+				ctx.translate(x, y);
+				ctx.rotate(angle);
+				ctx.strokeStyle = '#9fb2ca';
+				ctx.lineWidth = 5;
+				ctx.beginPath(); ctx.moveTo(-12, 0); ctx.lineTo(12, 0); ctx.stroke();
+				ctx.restore();
+			}
+
+			function drawDetector(x, y, label, active) {
+				ctx.fillStyle = active ? (label === 'D₀' ? '#62e5f4' : '#f783d0') : '#1a2639';
+				ctx.strokeStyle = label === 'D₀' ? '#62e5f4' : '#f783d0';
+				ctx.lineWidth = 2;
+				ctx.beginPath(); ctx.roundRect(x - 18, y - 22, 36, 44, 8); ctx.fill(); ctx.stroke();
+				ctx.fillStyle = active ? '#08121e' : '#d4deed';
+				ctx.font = 'bold 13px system-ui'; ctx.textAlign = 'center'; ctx.textBaseline = 'middle';
+				ctx.fillText(label, x, y);
+				ctx.textBaseline = 'alphabetic';
+			}
+
+			function particlePosition(p) {
+				let distance = p.age * 310;
+				for (let i = 1; i < p.points.length; i++) {
+					const a = p.points[i - 1], b = p.points[i];
+					const length = Math.hypot(b[0] - a[0], b[1] - a[1]);
+					if (distance <= length) {
+						const t = distance / length;
+						return [a[0] + (b[0] - a[0]) * t, a[1] + (b[1] - a[1]) * t];
+					}
+					distance -= length;
+				}
+				return p.points[p.points.length - 1];
+			}
+
+			function draw() {
+				ctx.clearRect(0, 0, W, H);
+				// Optical paths
+				path([[90, 230], [220, 230], [220, 90], [620, 90], [620, 230]], '#34516f', 3);
+				path([[220, 230], [220, 370], [620, 370], [620, 230]], '#34516f', 3);
+				path([[620, 230], [790, 150]], '#34516f', 3);
+				path([[620, 230], [790, 310]], '#34516f', 3);
+				// Source and optical elements
+				ctx.fillStyle = '#e9f1ff'; ctx.beginPath(); ctx.arc(90, 230, 8, 0, Math.PI * 2); ctx.fill();
+				ctx.fillStyle = '#a8bbd5'; ctx.font = '12px system-ui'; ctx.textAlign = 'center'; ctx.fillText('single-photon source', 105, 263);
+				drawBeamSplitter(220, 230, 'BS₁');
+				drawBeamSplitter(620, 230, 'BS₂');
+				drawMirror(220, 90, Math.PI / 4); drawMirror(620, 90, Math.PI / 4);
+				drawMirror(220, 370, -Math.PI / 4); drawMirror(620, 370, -Math.PI / 4);
+				ctx.fillStyle = '#a8bbd5'; ctx.font = '12px system-ui'; ctx.fillText(`phase φ = ${Number(phaseInput.value).toFixed(2)}π`, 420, 62);
+				drawDetector(810, 150, 'D₀', particles.some(p => p.output === 0 && p.age > 1.7));
+				drawDetector(810, 310, 'D₁', particles.some(p => p.output === 1 && p.age > 1.7));
+
+				particles.forEach(p => {
+					const [x, y] = particlePosition(p);
+					const color = p.output === 0 ? '#62e5f4' : '#f783d0';
+					ctx.save(); ctx.shadowColor = color; ctx.shadowBlur = 16;
+					ctx.fillStyle = color; ctx.beginPath(); ctx.arc(x, y, 5, 0, Math.PI * 2); ctx.fill(); ctx.restore();
+				});
+			}
+
+			function updateStats() {
+				document.getElementById('count0').textContent = counts[0];
+				document.getElementById('count1').textContent = counts[1];
+				const total = counts[0] + counts[1];
+				document.getElementById('bar0').style.width = `${total ? counts[0] / total * 100 : 0}%`;
+				document.getElementById('bar1').style.width = `${total ? counts[1] / total * 100 : 0}%`;
+			}
+
+			function frame(time) {
+				const dt = Math.min((time - (lastTime || time)) / 1000, 0.05);
+				lastTime = time;
+				if (running) {
+					emissionClock += dt;
+					const interval = 1 / Number(rateInput.value);
+					while (emissionClock >= interval) { emissionClock -= interval; emit(); }
+				}
+				for (let i = particles.length - 1; i >= 0; i--) {
+					const p = particles[i];
+					p.age += dt;
+					const length = p.points.slice(1).reduce((sum, point, j) => sum + Math.hypot(point[0] - p.points[j][0], point[1] - p.points[j][1]), 0);
+					if (p.age * 310 >= length) {
+						counts[p.output]++;
+						particles.splice(i, 1);
+						updateStats();
+					}
+				}
+				draw();
+				requestAnimationFrame(frame);
+			}
+
+			phaseInput.addEventListener('input', updateLabels);
+			rateInput.addEventListener('input', updateLabels);
+			toggleButton.addEventListener('click', () => {
+				running = !running;
+				toggleButton.textContent = running ? 'Pause' : 'Resume';
+			});
+			document.getElementById('step').addEventListener('click', emit);
+			document.getElementById('reset').addEventListener('click', () => {
+				counts[0] = counts[1] = 0;
+				particles.length = 0;
+				emissionClock = 0;
+				updateStats();
+			});
+			window.addEventListener('resize', resize);
+			resize(); updateLabels(); updateStats(); requestAnimationFrame(frame);
+		})();
+	</script>
+</body>
+</html>

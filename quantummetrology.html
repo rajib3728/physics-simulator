@@ -1,0 +1,68 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+	<meta charset="UTF-8">
+	<meta name="viewport" content="width=device-width, initial-scale=1">
+	<meta name="theme-color" content="#08111f">
+	<title>Quantum Metrology Lab</title>
+	<style>
+		:root{color-scheme:dark;--bg:#08111f;--panel:#101d2e;--line:#26384d;--muted:#9aacc2;--text:#eef5ff;--cyan:#54dbf0;--violet:#ad8bff}
+		*{box-sizing:border-box}body{margin:0;padding:30px 16px 45px;background:radial-gradient(ellipse at 50% -20%,#193657 0,var(--bg) 60%);color:var(--text);font:15px/1.5 system-ui,sans-serif}.app{max-width:1050px;margin:auto}
+		header{margin-bottom:24px}.eyebrow{color:var(--cyan);font-size:11px;font-weight:750;letter-spacing:.16em;text-transform:uppercase}h1{margin:4px 0;font-size:clamp(28px,5vw,42px);letter-spacing:-.04em}header p{margin:0;color:var(--muted)}
+		.layout{display:grid;grid-template-columns:290px minmax(0,1fr);gap:17px;align-items:start}.panel{background:linear-gradient(145deg,#132238,#0d1929);border:1px solid var(--line);border-radius:15px;box-shadow:0 15px 40px #0003}.controls{padding:19px}.controls h2,.chart-head h2{margin:0;font-size:16px}.control{margin-top:19px}.label{display:flex;justify-content:space-between;gap:8px;margin-bottom:7px;font-size:13px}.label output{color:var(--cyan);font-weight:700;font-variant-numeric:tabular-nums}input[type=range]{width:100%;accent-color:var(--cyan);cursor:pointer}.ends{display:flex;justify-content:space-between;color:#71859e;font-size:10px}.divider{height:1px;background:var(--line);margin:20px 0 16px}.buttons{display:flex;gap:8px}button{border:0;border-radius:8px;padding:10px 13px;font:inherit;font-weight:750;cursor:pointer}button:focus-visible,input:focus-visible{outline:2px solid white;outline-offset:3px}#run{flex:1;background:var(--cyan);color:#07131d}#reset{background:#24364b;color:var(--text)}.hint{margin:11px 0 0;color:#8194aa;font-size:11px}
+		.main{display:grid;gap:16px}.chart-panel{padding:17px 18px 12px}.chart-head{display:flex;justify-content:space-between;align-items:center;gap:10px;margin-bottom:9px}.legend{display:flex;gap:13px;flex-wrap:wrap;color:var(--muted);font-size:11px}.legend span{display:inline-flex;align-items:center;gap:6px}.dot{width:8px;height:8px;border-radius:50%;display:inline-block;background:var(--cyan)}.dot.violet{background:var(--violet)}canvas{display:block;width:100%;height:235px}#counts{height:145px}.metrics{display:grid;grid-template-columns:repeat(3,1fr);gap:9px}.metric{padding:13px;min-height:88px}.metric-label{color:var(--muted);font-size:11px}.metric-value{margin-top:3px;font-size:20px;font-weight:750;font-variant-numeric:tabular-nums}.metric-note{color:#8194aa;font-size:10px}.cyan{color:var(--cyan)}.violet{color:var(--violet)}.explain{padding:14px 17px;color:var(--muted);font-size:12px}.explain strong{color:#e4efff}
+		@media(max-width:740px){body{padding:20px 12px 32px}.layout{grid-template-columns:1fr}.control{margin-top:14px}.metrics{gap:6px}.metric{padding:10px}.metric-value{font-size:17px}}@media(max-width:420px){.chart-head{align-items:flex-start;flex-direction:column}canvas{height:205px}}
+	</style>
+</head>
+<body>
+	<main class="app">
+		<header><div class="eyebrow">Interactive physics simulation</div><h1>Quantum Metrology Lab</h1><p>Compare independent probes with an entangled GHZ sensor.</p></header>
+		<div class="layout">
+			<section class="panel controls" aria-label="Simulation controls">
+				<h2>Experiment setup</h2>
+				<div class="control"><label class="label" for="particles"><span>Particles per trial</span><output id="particlesOut">8</output></label><input id="particles" type="range" min="2" max="20" value="8" step="1"><div class="ends"><span>2</span><span>20</span></div></div>
+				<div class="control"><label class="label" for="phase"><span>Unknown phase, φ</span><output id="phaseOut">0.70 rad</output></label><input id="phase" type="range" min="-3.14" max="3.14" value="0.7" step="0.01"><div class="ends"><span>−π</span><span>+π</span></div></div>
+				<div class="control"><label class="label" for="shots"><span>Measurement trials</span><output id="shotsOut">1,000</output></label><input id="shots" type="range" min="100" max="5000" value="1000" step="100"><div class="ends"><span>100</span><span>5,000</span></div></div>
+				<div class="control"><label class="label" for="noise"><span>Dephasing per particle</span><output id="noiseOut">0.010</output></label><input id="noise" type="range" min="0" max="0.08" value="0.01" step="0.001"><div class="ends"><span>none</span><span>strong</span></div></div>
+				<div class="divider"></div><div class="buttons"><button id="run" type="button">▶ Start simulation</button><button id="reset" type="button">Reset</button></div><p class="hint" id="status" aria-live="polite">Ready · press start to collect measurements.</p>
+			</section>
+			<div class="main">
+				<section class="panel chart-panel"><div class="chart-head"><h2>Measurement probability</h2><div class="legend"><span><i class="dot"></i>Independent probes</span><span><i class="dot violet"></i>GHZ entangled</span></div></div><canvas id="fringes" aria-label="Interference probabilities as phase varies"></canvas></section>
+				<div class="metrics" aria-live="polite"><section class="panel metric"><div class="metric-label">Trials collected</div><div class="metric-value" id="progress">0 / 1,000</div><div class="metric-note">measurement shots</div></section><section class="panel metric"><div class="metric-label">Independent precision</div><div class="metric-value cyan" id="sql">—</div><div class="metric-note">standard quantum limit</div></section><section class="panel metric"><div class="metric-label">GHZ precision</div><div class="metric-value violet" id="heis">—</div><div class="metric-note">dephasing-adjusted estimate</div></section></div>
+				<section class="panel chart-panel"><div class="chart-head"><h2>Observed excited-state fraction</h2><span class="legend">Dots update as trials run</span></div><canvas id="counts" aria-label="Observed outcome fractions during the simulation"></canvas></section>
+				<section class="panel explain"><strong>Model:</strong> Independent probes have probability (1 + cos φ)/2. An N-particle GHZ state has probability (1 + V cos Nφ)/2, with visibility V = exp(−Nγ) for dephasing γ. Precision indicators show ideal local phase uncertainty for the same number of trials; GHZ fringes are narrower but more sensitive to noise.</section>
+			</div>
+		</div>
+	</main>
+	<script>
+		(()=>{
+			const $=id=>document.getElementById(id), controls={n:$('particles'),phase:$('phase'),shots:$('shots'),noise:$('noise')};
+			const fringe=$('fringes'),counts=$('counts'),ctx=fringe.getContext('2d'),cctx=counts.getContext('2d');
+			let total=0,hitsA=0,hitsB=0,running=false,raf=0;
+			const config=()=>({n:+controls.n.value,phase:+controls.phase.value,shots:+controls.shots.value,noise:+controls.noise.value}),fmt=x=>Math.round(x).toLocaleString();
+			function canvasSize(canvas,context){const r=canvas.getBoundingClientRect(),d=window.devicePixelRatio||1,w=Math.max(1,Math.round(r.width*d)),h=Math.max(1,Math.round(r.height*d));if(canvas.width!==w||canvas.height!==h){canvas.width=w;canvas.height=h}context.setTransform(d,0,0,d,0,0);return{w:r.width,h:r.height}}
+			function drawFringes(){
+				const {w,h}=canvasSize(fringe,ctx),{n,phase,noise}=config(),pad={l:42,r:12,t:12,b:27},pw=w-pad.l-pad.r,ph=h-pad.t-pad.b;
+				ctx.clearRect(0,0,w,h);ctx.font='11px system-ui';ctx.lineWidth=1;
+				for(let i=0;i<=4;i++){const y=pad.t+ph*i/4;ctx.strokeStyle='#26384d';ctx.beginPath();ctx.moveTo(pad.l,y);ctx.lineTo(w-pad.r,y);ctx.stroke();ctx.fillStyle='#91a4ba';ctx.textAlign='right';ctx.textBaseline='middle';ctx.fillText((1-i/4).toFixed(2),pad.l-7,y)}
+				for(let i=0;i<=4;i++){const x=pad.l+pw*i/4;ctx.fillStyle='#91a4ba';ctx.textAlign='center';ctx.textBaseline='top';ctx.fillText(((-1+i/2)).toFixed(1)+'π',x,h-pad.b+7)}
+				const yFor=p=>pad.t+(1-p)*ph;
+				[{color:'#54dbf0',fn:x=>(1+Math.cos(x))/2},{color:'#ad8bff',fn:x=>(1+Math.exp(-n*noise)*Math.cos(n*x))/2}].forEach(curve=>{ctx.beginPath();ctx.strokeStyle=curve.color;ctx.lineWidth=2.3;for(let i=0;i<=pw;i++){const x=-Math.PI+2*Math.PI*i/pw,px=pad.l+i,py=yFor(curve.fn(x));i?ctx.lineTo(px,py):ctx.moveTo(px,py)}ctx.stroke()});
+				const mark=(p,color)=>{const x=pad.l+(phase+Math.PI)/(2*Math.PI)*pw,y=yFor(p);ctx.setLineDash([4,4]);ctx.strokeStyle=color+'88';ctx.beginPath();ctx.moveTo(x,pad.t);ctx.lineTo(x,h-pad.b);ctx.stroke();ctx.setLineDash([]);ctx.beginPath();ctx.arc(x,y,5,0,Math.PI*2);ctx.fillStyle=color;ctx.fill();ctx.strokeStyle='#08111f';ctx.lineWidth=2;ctx.stroke()};
+				mark((1+Math.cos(phase))/2,'#54dbf0');mark((1+Math.exp(-n*noise)*Math.cos(n*phase))/2,'#ad8bff');
+			}
+			function drawCounts(){
+				const {w,h}=canvasSize(counts,cctx),pad={l:42,r:12,t:10,b:24},pw=w-pad.l-pad.r,ph=h-pad.t-pad.b,{n,phase,noise,shots}=config();cctx.clearRect(0,0,w,h);cctx.font='11px system-ui';
+				for(let i=0;i<=2;i++){const y=pad.t+ph*i/2;cctx.strokeStyle='#26384d';cctx.beginPath();cctx.moveTo(pad.l,y);cctx.lineTo(w-pad.r,y);cctx.stroke();cctx.fillStyle='#91a4ba';cctx.textAlign='right';cctx.textBaseline='middle';cctx.fillText((1-i/2).toFixed(1),pad.l-7,y)}
+				[[hitsA,(1+Math.cos(phase))/2,'#54dbf0'],[hitsB,(1+Math.exp(-n*noise)*Math.cos(n*phase))/2,'#ad8bff']].forEach(([hits,p,color])=>{cctx.strokeStyle=color;cctx.setLineDash([5,4]);cctx.beginPath();cctx.moveTo(pad.l,pad.t+(1-p)*ph);cctx.lineTo(w-pad.r,pad.t+(1-p)*ph);cctx.stroke();cctx.setLineDash([]);if(total){cctx.fillStyle=color;cctx.beginPath();cctx.arc(Math.min(pad.l+total/shots*pw,w-pad.r),pad.t+(1-hits/total)*ph,4,0,Math.PI*2);cctx.fill()}});
+				cctx.fillStyle='#91a4ba';cctx.textBaseline='top';cctx.textAlign='left';cctx.fillText('0',pad.l,h-pad.b+5);cctx.textAlign='right';cctx.fillText(fmt(shots),w-pad.r,h-pad.b+5);
+			}
+			function update(){const {n,phase,shots,noise}=config(),v=Math.exp(-n*noise);$('particlesOut').textContent=n;$('phaseOut').textContent=phase.toFixed(2)+' rad';$('shotsOut').textContent=fmt(shots);$('noiseOut').textContent=noise.toFixed(3);$('progress').textContent=`${fmt(total)} / ${fmt(shots)}`;$('sql').textContent=(1/Math.sqrt(n*shots)).toFixed(4)+' rad';$('heis').textContent=(1/(n*Math.sqrt(shots)*Math.max(v,.0001))).toFixed(4)+' rad';drawFringes();drawCounts()}
+			function animate(){if(!running)return;const {n,phase,shots,noise}=config(),batch=Math.min(35,shots-total),pA=(1+Math.cos(phase))/2,pB=(1+Math.exp(-n*noise)*Math.cos(n*phase))/2;for(let i=0;i<batch;i++){if(Math.random()<pA)hitsA++;if(Math.random()<pB)hitsB++}total+=batch;$('progress').textContent=`${fmt(total)} / ${fmt(shots)}`;drawCounts();if(total>=shots){running=false;$('run').textContent='▶ Run again';$('status').textContent='Complete · reset for a fresh measurement run.';return}raf=requestAnimationFrame(animate)}
+			$('run').addEventListener('click',()=>{if(running){running=false;cancelAnimationFrame(raf);$('run').textContent='▶ Resume simulation';$('status').textContent='Paused · resume to continue.';return}if(total>=config().shots){total=hitsA=hitsB=0}running=true;$('run').textContent='Ⅱ Pause simulation';$('status').textContent='Measuring · collecting trial outcomes…';animate()});
+			$('reset').addEventListener('click',()=>{running=false;cancelAnimationFrame(raf);total=hitsA=hitsB=0;$('run').textContent='▶ Start simulation';$('status').textContent='Ready · press start to collect measurements.';update()});
+			Object.values(controls).forEach(el=>el.addEventListener('input',()=>{if(el===controls.shots&&total>+el.value){total=+el.value;hitsA=Math.min(hitsA,total);hitsB=Math.min(hitsB,total)}update()}));window.addEventListener('resize',()=>{drawFringes();drawCounts()});update();
+		})();
+	</script>
+</body>
+</html>

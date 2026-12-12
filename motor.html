@@ -1,0 +1,289 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+	<meta charset="UTF-8">
+	<meta name="viewport" content="width=device-width, initial-scale=1.0">
+	<title>Motor &amp; Generator Lab</title>
+	<style>
+		:root {
+			color-scheme: dark;
+			--bg: #0a1020;
+			--panel: #121b30;
+			--line: #273550;
+			--text: #edf3ff;
+			--muted: #9aabc7;
+			--cyan: #45d6e8;
+			--gold: #ffcb68;
+		}
+		* { box-sizing: border-box; }
+		body {
+			margin: 0;
+			min-height: 100vh;
+			padding: 28px 18px;
+			background: radial-gradient(ellipse at 50% -10%, #1b2c4c, var(--bg) 62%);
+			color: var(--text);
+			font: 16px/1.5 system-ui, -apple-system, Segoe UI, sans-serif;
+		}
+		main { max-width: 1080px; margin: auto; }
+		header { text-align: center; margin: 0 auto 22px; }
+		h1 { margin: 0 0 5px; font-size: clamp(1.7rem, 4vw, 2.5rem); letter-spacing: -.03em; }
+		header p { margin: 0; color: var(--muted); }
+		.layout { display: grid; grid-template-columns: minmax(0, 1.65fr) minmax(260px, .85fr); gap: 16px; align-items: start; }
+		.card { border: 1px solid var(--line); border-radius: 16px; background: #10192bdc; box-shadow: 0 16px 42px #0003; overflow: hidden; }
+		.stage { padding: 12px; }
+		canvas { display: block; width: 100%; min-height: 260px; border-radius: 10px; background: linear-gradient(160deg, #0d1729, #101d32); }
+		.controls { padding: 20px; }
+		h2 { font-size: 1.05rem; margin: 0 0 14px; }
+		.mode-switch { display: grid; grid-template-columns: 1fr 1fr; gap: 7px; padding: 5px; margin-bottom: 19px; background: #0b1322; border-radius: 10px; }
+		button { border: 0; border-radius: 7px; padding: 10px 12px; color: var(--muted); background: transparent; font: inherit; font-weight: 650; cursor: pointer; transition: .18s ease; }
+		button.active { background: #263a59; color: white; box-shadow: inset 0 0 0 1px #385174; }
+		button:focus-visible, input:focus-visible { outline: 2px solid var(--cyan); outline-offset: 3px; }
+		.control { margin: 15px 0; }
+		.label-row { display: flex; justify-content: space-between; gap: 12px; margin-bottom: 7px; font-size: .9rem; }
+		.label-row output { color: var(--cyan); font-variant-numeric: tabular-nums; }
+		input[type="range"] { width: 100%; accent-color: var(--cyan); cursor: pointer; }
+		.actions { display: flex; gap: 8px; margin-top: 20px; }
+		.actions button { flex: 1; background: #203553; color: white; }
+		.actions button:hover { background: #2b466a; }
+		.actions button.secondary { background: #1a263b; color: #c5d2e7; }
+		.readouts { display: grid; grid-template-columns: 1fr 1fr; gap: 9px; margin-top: 20px; }
+		.metric { padding: 11px 12px; border: 1px solid var(--line); border-radius: 9px; background: #0c1525; }
+		.metric span { display: block; color: var(--muted); font-size: .76rem; }
+		.metric strong { display: block; margin-top: 2px; font-size: 1.16rem; font-variant-numeric: tabular-nums; }
+		.explanation { margin-top: 16px; padding: 14px 17px; color: #bfcee4; font-size: .91rem; }
+		.explanation strong { color: var(--gold); }
+		.key { display: inline-block; width: 9px; height: 9px; border-radius: 50%; margin-right: 5px; background: var(--cyan); }
+		@media (max-width: 760px) { .layout { grid-template-columns: 1fr; } body { padding: 18px 12px; } canvas { min-height: 260px; } }
+		@media (max-width: 420px) { .mode-switch { grid-template-columns: 1fr; } .actions { flex-direction: column; } .readouts { grid-template-columns: 1fr 1fr; } }
+		@media (prefers-reduced-motion: reduce) { *, *::before, *::after { scroll-behavior: auto !important; } }
+	</style>
+</head>
+<body>
+	<main>
+		<header>
+			<h1>Motor &amp; Generator Lab</h1>
+			<p>Explore how magnetic forces and electromagnetic induction transfer energy.</p>
+		</header>
+		<section class="layout" aria-label="Interactive motor and generator simulation">
+			<div class="card stage"><canvas id="scene" aria-label="Animated coil between magnetic poles"></canvas></div>
+			<section class="card controls" aria-label="Simulation controls">
+				<h2>Choose a machine</h2>
+				<div class="mode-switch" role="group" aria-label="Machine mode">
+					<button id="motorBtn" class="active" type="button" aria-pressed="true">DC Motor</button>
+					<button id="generatorBtn" type="button" aria-pressed="false">Generator</button>
+				</div>
+				<div class="control">
+					<div class="label-row"><label for="speed">Drive / supply</label><output id="speedValue">60%</output></div>
+					<input id="speed" type="range" min="10" max="100" value="60">
+				</div>
+				<div class="control">
+					<div class="label-row"><label for="field">Magnetic field strength</label><output id="fieldValue">70%</output></div>
+					<input id="field" type="range" min="10" max="100" value="70">
+				</div>
+				<div class="actions">
+					<button id="runBtn" type="button">❚❚ Pause</button>
+					<button id="resetBtn" class="secondary" type="button">Reset</button>
+				</div>
+				<div class="readouts" aria-live="polite">
+					<div class="metric"><span id="primaryLabel">Motor speed</span><strong id="rpm">0 rpm</strong></div>
+					<div class="metric"><span id="secondaryLabel">Supply voltage</span><strong id="voltage">0.0 V</strong></div>
+					<div class="metric"><span>Induced emf</span><strong id="emf">0.0 V</strong></div>
+					<div class="metric"><span>Current direction</span><strong id="direction">—</strong></div>
+				</div>
+			</section>
+		</section>
+		<aside class="card explanation" id="explanation"><strong>Motor:</strong> Current in the coil interacts with the magnetic field, producing a turning force. The split-ring commutator reverses coil current every half-turn so the rotation continues.</aside>
+	</main>
+	<script>
+		(() => {
+			const canvas = document.getElementById('scene');
+			const ctx = canvas.getContext('2d');
+			const speedInput = document.getElementById('speed');
+			const fieldInput = document.getElementById('field');
+			const speedValue = document.getElementById('speedValue');
+			const fieldValue = document.getElementById('fieldValue');
+			const motorBtn = document.getElementById('motorBtn');
+			const generatorBtn = document.getElementById('generatorBtn');
+			const runBtn = document.getElementById('runBtn');
+			let mode = 'motor';
+			let running = true;
+			let angle = 0;
+			let lastTime = 0;
+			let width = 0;
+			let height = 0;
+
+			function resize() {
+				const rect = canvas.getBoundingClientRect();
+				const dpr = Math.min(window.devicePixelRatio || 1, 2);
+				width = rect.width;
+				height = width < 500 ? Math.max(260, width * .72) : Math.max(300, Math.min(420, width * .59));
+				canvas.style.height = height + 'px';
+				canvas.width = Math.round(width * dpr);
+				canvas.height = Math.round(height * dpr);
+				ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
+				draw();
+			}
+
+			function roundedRect(x, y, w, h, r, color) {
+				ctx.fillStyle = color;
+				ctx.beginPath();
+				if (typeof ctx.roundRect === 'function') {
+					ctx.roundRect(x, y, w, h, r);
+				} else {
+					ctx.moveTo(x + r, y);
+					ctx.lineTo(x + w - r, y); ctx.quadraticCurveTo(x + w, y, x + w, y + r);
+					ctx.lineTo(x + w, y + h - r); ctx.quadraticCurveTo(x + w, y + h, x + w - r, y + h);
+					ctx.lineTo(x + r, y + h); ctx.quadraticCurveTo(x, y + h, x, y + h - r);
+					ctx.lineTo(x, y + r); ctx.quadraticCurveTo(x, y, x + r, y);
+				}
+				ctx.closePath();
+				ctx.fill();
+			}
+
+			function arrow(x1, y1, x2, y2, color, size = 8) {
+				const a = Math.atan2(y2 - y1, x2 - x1);
+				ctx.strokeStyle = color;
+				ctx.fillStyle = color;
+				ctx.lineWidth = 2;
+				ctx.beginPath(); ctx.moveTo(x1, y1); ctx.lineTo(x2, y2); ctx.stroke();
+				ctx.beginPath(); ctx.moveTo(x2, y2);
+				ctx.lineTo(x2 - size * Math.cos(a - .48), y2 - size * Math.sin(a - .48));
+				ctx.lineTo(x2 - size * Math.cos(a + .48), y2 - size * Math.sin(a + .48));
+				ctx.closePath(); ctx.fill();
+			}
+
+			function draw() {
+				if (!width || !height) return;
+				const cx = width * .51;
+				const cy = height * .48;
+				const fieldStrength = Number(fieldInput.value) / 100;
+				const coilW = Math.min(width * .29, 185);
+				const coilH = Math.min(height * .43, 125);
+				ctx.clearRect(0, 0, width, height);
+
+				// Magnet poles and field gap
+				const poleW = Math.min(width * .19, 118);
+				const poleH = Math.min(height * .23, 72);
+				roundedRect(cx - coilW / 2 - poleW, cy - poleH / 2, poleW, poleH, 9, '#b94759');
+				roundedRect(cx + coilW / 2, cy - poleH / 2, poleW, poleH, 9, '#315db1');
+				ctx.font = 'bold 25px system-ui'; ctx.textAlign = 'center'; ctx.textBaseline = 'middle';
+				ctx.fillStyle = '#fff'; ctx.fillText('N', cx - coilW / 2 - poleW / 2, cy);
+				ctx.fillText('S', cx + coilW / 2 + poleW / 2, cy);
+				ctx.font = '12px system-ui'; ctx.fillStyle = '#d2deef';
+				ctx.fillText('MAGNETIC FIELD', cx, cy - poleH / 2 - 20);
+				ctx.globalAlpha = .25 + fieldStrength * .48;
+				for (let i = -1; i <= 1; i++) arrow(cx - coilW / 2 - 4, cy + i * 22, cx + coilW / 2 + 5, cy + i * 22, '#54bfff', 7);
+				ctx.globalAlpha = 1;
+
+				// Rotating coil, seen in perspective
+				const depth = Math.cos(angle);
+				const tilt = Math.sin(angle);
+				const projectedW = Math.max(16, coilW * Math.abs(depth));
+				const skew = tilt * coilW * .34;
+				const leftX = cx - projectedW / 2;
+				ctx.save();
+				ctx.lineWidth = 5;
+				ctx.strokeStyle = '#f6c766';
+				ctx.shadowColor = '#f6c766'; ctx.shadowBlur = 9;
+				ctx.beginPath();
+				ctx.moveTo(leftX, cy - coilH / 2 - skew * .25);
+				ctx.lineTo(leftX + projectedW, cy - coilH / 2 + skew * .25);
+				ctx.lineTo(leftX + projectedW, cy + coilH / 2 + skew * .25);
+				ctx.lineTo(leftX, cy + coilH / 2 - skew * .25);
+				ctx.closePath(); ctx.stroke();
+				// shaft
+				ctx.shadowBlur = 0; ctx.strokeStyle = '#a8bbd5'; ctx.lineWidth = 3;
+				ctx.beginPath(); ctx.moveTo(cx - coilW * .62, cy); ctx.lineTo(cx + coilW * .62, cy); ctx.stroke();
+				ctx.fillStyle = '#d5e0ef'; ctx.beginPath(); ctx.arc(cx, cy, 5, 0, Math.PI * 2); ctx.fill();
+
+				// Commutator for motor, slip rings for generator
+				const ringY = cy + coilH / 2 + 26;
+				ctx.lineWidth = 5;
+				if (mode === 'motor') {
+					ctx.strokeStyle = '#e9a94f';
+					ctx.beginPath(); ctx.arc(cx, ringY, 12, -.15, Math.PI - .15); ctx.stroke();
+					ctx.beginPath(); ctx.arc(cx, ringY, 12, Math.PI + .15, Math.PI * 2 - .15); ctx.stroke();
+					ctx.fillStyle = '#91a5bf'; roundedRect(cx - 25, ringY + 9, 15, 8, 2, '#91a5bf'); roundedRect(cx + 10, ringY + 9, 15, 8, 2, '#91a5bf');
+					ctx.font = '12px system-ui'; ctx.fillStyle = '#afbdd0'; ctx.fillText('split-ring commutator', cx, ringY + 37);
+				} else {
+					ctx.strokeStyle = '#e9a94f';
+					ctx.beginPath(); ctx.arc(cx - 9, ringY, 8, 0, Math.PI * 2); ctx.stroke();
+					ctx.beginPath(); ctx.arc(cx + 9, ringY, 8, 0, Math.PI * 2); ctx.stroke();
+					ctx.font = '12px system-ui'; ctx.fillStyle = '#afbdd0'; ctx.fillText('slip rings', cx, ringY + 31);
+				}
+				ctx.restore();
+
+				// Direction / energy flow annotations
+				const isPositive = Math.sin(angle) >= 0;
+				if (mode === 'motor') {
+					arrow(cx - coilW / 2 - 38, cy + 10, cx - coilW / 2 - 38, cy - 34, '#ff8b76', 8);
+					arrow(cx + coilW / 2 + 37, cy - 34, cx + coilW / 2 + 37, cy + 10, '#ff8b76', 8);
+					ctx.font = '12px system-ui'; ctx.fillStyle = '#d5e0ef'; ctx.fillText('force', cx - coilW / 2 - 38, cy - 48);
+					ctx.fillText('electrical → mechanical', cx, height - 19);
+				} else {
+					arrow(cx + coilW / 2 + 18, cy + 4, cx + coilW / 2 + 47, cy - 28, '#45d6e8', 8);
+					ctx.font = '12px system-ui'; ctx.fillStyle = '#d5e0ef'; ctx.fillText(isPositive ? 'induced current →' : '← induced current', cx, height - 19);
+					ctx.fillStyle = '#ffcb68'; ctx.fillText('mechanical → electrical', cx, height - 38);
+				}
+			}
+
+			function updateReadouts() {
+				const drive = Number(speedInput.value);
+				const field = Number(fieldInput.value) / 100;
+				speedValue.value = drive + '%';
+				fieldValue.value = Math.round(field * 100) + '%';
+				const rpm = Math.round(drive * (mode === 'motor' ? .9 : .75));
+				const voltage = mode === 'motor' ? drive * .12 : (rpm / 60) * field * 5.5;
+				const emf = Math.abs(Math.sin(angle)) * (rpm / 60) * field * 5.5;
+				document.getElementById('rpm').textContent = rpm + ' rpm';
+				document.getElementById('voltage').textContent = voltage.toFixed(1) + ' V';
+				document.getElementById('emf').textContent = emf.toFixed(1) + ' V';
+				document.getElementById('direction').textContent = Math.sin(angle) >= 0 ? 'Clockwise' : 'Reversed';
+				document.getElementById('primaryLabel').textContent = mode === 'motor' ? 'Motor speed' : 'Rotation speed';
+				document.getElementById('secondaryLabel').textContent = mode === 'motor' ? 'Supply voltage' : 'Output voltage';
+			}
+
+			function frame(time) {
+				if (running) {
+					const dt = lastTime ? Math.min((time - lastTime) / 1000, .05) : 0;
+					angle += dt * (Number(speedInput.value) / 100) * (mode === 'motor' ? 3.1 : 2.45);
+				}
+				lastTime = time;
+				draw(); updateReadouts();
+				requestAnimationFrame(frame);
+			}
+
+			function setMode(nextMode) {
+				mode = nextMode;
+				motorBtn.classList.toggle('active', mode === 'motor');
+				generatorBtn.classList.toggle('active', mode === 'generator');
+				motorBtn.setAttribute('aria-pressed', mode === 'motor');
+				generatorBtn.setAttribute('aria-pressed', mode === 'generator');
+				document.getElementById('explanation').innerHTML = mode === 'motor'
+					? '<strong>Motor:</strong> Current in the coil interacts with the magnetic field, producing a turning force. The split-ring commutator reverses coil current every half-turn so the rotation continues.'
+					: '<strong>Generator:</strong> Rotating the coil changes the magnetic flux through it, inducing an emf. The slip rings connect the rotating coil to an external circuit; the induced current reverses every half-turn.';
+				draw(); updateReadouts();
+			}
+
+			motorBtn.addEventListener('click', () => setMode('motor'));
+			generatorBtn.addEventListener('click', () => setMode('generator'));
+			speedInput.addEventListener('input', () => { draw(); updateReadouts(); });
+			fieldInput.addEventListener('input', () => { draw(); updateReadouts(); });
+			runBtn.addEventListener('click', () => {
+				running = !running;
+				runBtn.textContent = running ? '❚❚ Pause' : '▶ Resume';
+				lastTime = 0;
+			});
+			document.getElementById('resetBtn').addEventListener('click', () => {
+				angle = 0; speedInput.value = 60; fieldInput.value = 70; running = true;
+				runBtn.textContent = '❚❚ Pause'; lastTime = 0; draw(); updateReadouts();
+			});
+			window.addEventListener('resize', resize);
+			if ('ResizeObserver' in window) {
+				new ResizeObserver(resize).observe(canvas);
+			}
+			resize(); requestAnimationFrame(frame);
+		})();
+	</script>
+</body>
+</html>

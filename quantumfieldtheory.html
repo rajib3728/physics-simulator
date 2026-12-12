@@ -1,0 +1,150 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+	<meta charset="UTF-8">
+	<meta name="viewport" content="width=device-width, initial-scale=1.0">
+	<meta name="theme-color" content="#080d1b">
+	<title>Quantum Field — Interactive Simulation</title>
+	<style>
+		:root { color-scheme: dark; --bg:#080d1b; --panel:#10192b; --muted:#91a1bb; --cyan:#63e7f2; --violet:#a88bff; }
+		* { box-sizing:border-box; }
+		body { margin:0; min-height:100vh; background:radial-gradient(ellipse at 50% 0%,#152344 0%,var(--bg) 62%); color:#f3f6ff; font:15px/1.5 system-ui,-apple-system,Segoe UI,sans-serif; }
+		.wrap { width:min(1120px,calc(100% - 32px)); margin:auto; padding:32px 0 24px; }
+		header { display:flex; align-items:flex-end; justify-content:space-between; gap:20px; margin-bottom:18px; }
+		.eyebrow { color:var(--cyan); text-transform:uppercase; letter-spacing:.16em; font-size:11px; font-weight:700; }
+		h1 { margin:5px 0 4px; font-size:clamp(27px,4vw,40px); line-height:1.1; letter-spacing:-.04em; }
+		.intro { margin:0; color:var(--muted); max-width:650px; }
+		.badge { flex:none; border:1px solid #293754; padding:7px 11px; border-radius:999px; color:#b8c5dc; font-size:12px; }
+		.stage { position:relative; overflow:hidden; border:1px solid #243450; border-radius:16px; background:#080f20; box-shadow:0 24px 70px #0007; }
+		canvas { display:block; width:100%; height:clamp(330px,52vw,510px); }
+		.legend { position:absolute; top:14px; left:16px; display:flex; flex-wrap:wrap; gap:14px; color:#b7c5dc; font-size:12px; pointer-events:none; }
+		.key { display:flex; align-items:center; gap:7px; }
+		.dot { width:8px; height:8px; border-radius:50%; background:var(--cyan); box-shadow:0 0 10px currentColor; }
+		.dot.violet { background:var(--violet); }
+		.controls { display:grid; grid-template-columns:1fr 1fr auto auto; align-items:center; gap:18px; padding:17px 18px; margin-top:14px; background:#10192b; border:1px solid #202f49; border-radius:14px; }
+		.control label { display:flex; justify-content:space-between; gap:10px; color:#d5def0; font-size:13px; margin-bottom:7px; }
+		output { color:var(--cyan); font-variant-numeric:tabular-nums; }
+		input[type=range] { width:100%; accent-color:var(--cyan); cursor:pointer; }
+		button { border:1px solid #344565; background:#17233a; color:#f3f6ff; border-radius:9px; padding:10px 15px; font:inherit; cursor:pointer; transition:.2s; white-space:nowrap; }
+		button:hover { border-color:var(--cyan); background:#1b2c47; }
+		.explain { display:grid; grid-template-columns:1.2fr 1fr; gap:14px; margin-top:14px; }
+		.card { padding:15px 17px; background:#0d1525; border:1px solid #1d2b43; border-radius:12px; }
+		.card h2 { margin:0 0 5px; font-size:14px; color:#e4eaff; }
+		.card p { margin:0; color:var(--muted); font-size:13px; }
+		.foot { color:#71819b; font-size:11px; text-align:center; margin-top:17px; }
+		@media(max-width:700px) { header { display:block; } .badge { display:inline-block; margin-top:12px; } .controls { grid-template-columns:1fr 1fr; gap:14px; } .explain { grid-template-columns:1fr; } }
+		@media(max-width:420px) { .controls { grid-template-columns:1fr 1fr; } button { padding:9px 10px; font-size:13px; } }
+	</style>
+</head>
+<body>
+	<main class="wrap">
+		<header>
+			<div>
+				<div class="eyebrow">Interactive physics visualizer</div>
+				<h1>Quantum Field</h1>
+				<p class="intro">Explore a simplified scalar field: ripples travel through space, while localized wave packets appear as particle-like excitations.</p>
+			</div>
+			<div class="badge">Conceptual model · 2D</div>
+		</header>
+		<section class="stage" aria-label="Animated visualization of a quantum field">
+			<canvas id="field" aria-label="A colorful animated field with particle-like wave packets"></canvas>
+			<div class="legend"><span class="key"><i class="dot"></i> Field amplitude</span><span class="key"><i class="dot violet"></i> Excitation</span></div>
+		</section>
+		<section class="controls" aria-label="Simulation controls">
+			<div class="control"><label for="amplitude">Field amplitude <output id="ampValue">0.70</output></label><input id="amplitude" type="range" min="0.2" max="1.5" step="0.01" value="0.7"></div>
+			<div class="control"><label for="frequency">Wave frequency <output id="freqValue">1.00</output></label><input id="frequency" type="range" min="0.5" max="2" step="0.01" value="1"></div>
+			<button id="toggle" type="button" aria-pressed="false">Ⅱ &nbsp; Pause</button>
+			<button id="reset" type="button">↺ &nbsp; Reset</button>
+		</section>
+		<section class="explain">
+			<article class="card"><h2>What you’re seeing</h2><p>The colored surface represents a toy scalar field. A particle is modeled here as a localized, moving wave packet—an excitation of the field rather than a tiny classical sphere.</p></article>
+			<article class="card"><h2>About this model</h2><p>This animation is illustrative, not a numerical solution of quantum field equations. Real quantum fields require more sophisticated mathematics and experimental context.</p></article>
+		</section>
+		<p class="foot">Drag the sliders to change the visualization · Built with Canvas, HTML and CSS</p>
+	</main>
+	<script>
+		(() => {
+			const canvas = document.getElementById('field');
+			const ctx = canvas.getContext('2d');
+			const amp = document.getElementById('amplitude');
+			const freq = document.getElementById('frequency');
+			const ampValue = document.getElementById('ampValue');
+			const freqValue = document.getElementById('freqValue');
+			const toggle = document.getElementById('toggle');
+			const reduceMotion = matchMedia('(prefers-reduced-motion: reduce)');
+			let width = 0, height = 0, scale = 1, time = 0, paused = reduceMotion.matches, last = 0;
+			const packets = [
+				{ x:.27, y:.46, vx:.075, vy:.014, phase:0, color:[168,139,255] },
+				{ x:.69, y:.61, vx:-.055, vy:-.012, phase:2.1, color:[99,231,242] }
+			];
+			function resize() {
+				const box = canvas.getBoundingClientRect();
+				scale = Math.min(devicePixelRatio || 1, 2);
+				width = box.width; height = box.height;
+				canvas.width = Math.round(width * scale); canvas.height = Math.round(height * scale);
+				ctx.setTransform(scale, 0, 0, scale, 0, 0);
+			}
+			function draw(now) {
+				requestAnimationFrame(draw);
+				const dt = Math.min((now - (last || now)) / 1000, .04); last = now;
+				if (!paused) time += dt;
+				const a = Number(amp.value), f = Number(freq.value), cx = width / 2, cy = height / 2;
+				ctx.clearRect(0, 0, width, height);
+				const bg = ctx.createRadialGradient(cx, cy, 10, cx, cy, Math.max(width,height)*.72);
+				bg.addColorStop(0, '#101f3c'); bg.addColorStop(1, '#080f20');
+				ctx.fillStyle = bg; ctx.fillRect(0, 0, width, height);
+
+				// Draw a sampled scalar field as softly glowing contour lines.
+				const step = width < 600 ? 13 : 17;
+				for (let y = 0; y < height; y += step) {
+					ctx.beginPath();
+					for (let x = 0; x <= width; x += 4) {
+						let value = .32 * Math.sin(x*.027*f - time*1.35 + y*.009)
+											+ .22 * Math.cos(x*.014*f + y*.026 + time*.8);
+						for (const p of packets) {
+							const px=p.x*width, py=p.y*height, dx=x-px, dy=(y-py)*1.25;
+							value += a * Math.exp(-(dx*dx+dy*dy)/(width*width*.009)) * Math.cos(Math.hypot(dx,dy)*.075*f - time*3 + p.phase);
+						}
+						const yy = y + value * 32 * a;
+						if (x === 0) ctx.moveTo(x, yy); else ctx.lineTo(x, yy);
+					}
+					ctx.strokeStyle = `rgba(88, 190, 225, ${.12 + .08*a})`;
+					ctx.lineWidth = .8; ctx.stroke();
+				}
+				// Subtle grid anchors space without implying a literal particle track.
+				ctx.fillStyle = '#5c779c';
+				for (let x=32; x<width; x+=48) for (let y=34; y<height; y+=48) {
+					ctx.globalAlpha=.16; ctx.fillRect(x,y,1,1);
+				}
+				ctx.globalAlpha=1;
+
+				for (const p of packets) {
+					if (!paused) { p.x += p.vx*dt; p.y += p.vy*dt; }
+					if (p.x < .12 || p.x > .88) p.vx *= -1;
+					if (p.y < .22 || p.y > .82) p.vy *= -1;
+					const x=p.x*width, y=p.y*height, pulse=1+.13*Math.sin(time*3+p.phase);
+					const [r,g,b]=p.color;
+					const glow=ctx.createRadialGradient(x,y,2,x,y,55*pulse);
+					glow.addColorStop(0,`rgba(${r},${g},${b},.48)`); glow.addColorStop(1,`rgba(${r},${g},${b},0)`);
+					ctx.fillStyle=glow; ctx.beginPath(); ctx.arc(x,y,55*pulse,0,Math.PI*2); ctx.fill();
+					ctx.beginPath(); ctx.arc(x,y,6*pulse,0,Math.PI*2);
+					ctx.fillStyle=`rgb(${r},${g},${b})`; ctx.shadowColor=`rgb(${r},${g},${b})`; ctx.shadowBlur=18; ctx.fill(); ctx.shadowBlur=0;
+				}
+			}
+			amp.addEventListener('input', () => ampValue.value=Number(amp.value).toFixed(2));
+			freq.addEventListener('input', () => freqValue.value=Number(freq.value).toFixed(2));
+			toggle.addEventListener('click', () => {
+				paused=!paused; toggle.innerHTML=paused ? '▶ &nbsp; Play' : 'Ⅱ &nbsp; Pause';
+				toggle.setAttribute('aria-pressed', String(paused));
+			});
+			document.getElementById('reset').addEventListener('click', () => {
+				amp.value='.7'; freq.value='1'; ampValue.value='0.70'; freqValue.value='1.00'; time=0;
+				packets[0].x=.27; packets[0].y=.46; packets[0].vx=.075; packets[0].vy=.014;
+				packets[1].x=.69; packets[1].y=.61; packets[1].vx=-.055; packets[1].vy=-.012;
+			});
+			new ResizeObserver(resize).observe(canvas);
+			resize(); requestAnimationFrame(draw);
+		})();
+	</script>
+</body>
+</html>

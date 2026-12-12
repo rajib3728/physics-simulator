@@ -1,0 +1,238 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+	<meta charset="UTF-8">
+	<meta name="viewport" content="width=device-width, initial-scale=1.0">
+	<title>Laser Beam Simulation</title>
+	<style>
+		:root {
+			color-scheme: dark;
+			--background: #090d18;
+			--panel: #11182a;
+			--muted: #9aa8c2;
+			--accent: #73e5ff;
+		}
+		* { box-sizing: border-box; }
+		body {
+			min-height: 100vh;
+			margin: 0;
+			padding: 32px 18px;
+			display: grid;
+			place-items: center;
+			color: #eef4ff;
+			background: radial-gradient(ellipse at 50% 0%, #172443 0, var(--background) 62%);
+			font: 15px/1.5 system-ui, -apple-system, Segoe UI, sans-serif;
+		}
+		.app { width: min(940px, 100%); }
+		header { margin: 0 0 20px; }
+		h1 { margin: 0 0 5px; font-size: clamp(1.6rem, 4vw, 2.2rem); letter-spacing: -.04em; }
+		header p { margin: 0; color: var(--muted); }
+		.stage {
+			position: relative;
+			overflow: hidden;
+			height: clamp(290px, 48vw, 440px);
+			border: 1px solid #293650;
+			border-radius: 18px;
+			background: #080d19;
+			box-shadow: 0 24px 70px #0007;
+		}
+		canvas { display: block; width: 100%; height: 100%; }
+		.stage-label {
+			position: absolute;
+			top: 16px;
+			left: 18px;
+			color: #aab8d2;
+			font-size: .75rem;
+			letter-spacing: .12em;
+			text-transform: uppercase;
+			pointer-events: none;
+		}
+		.controls {
+			display: grid;
+			grid-template-columns: repeat(2, minmax(0, 1fr)) auto;
+			gap: 18px;
+			align-items: end;
+			margin-top: 16px;
+			padding: 19px;
+			border: 1px solid #293650;
+			border-radius: 16px;
+			background: #11182aee;
+		}
+		.control label { display: flex; justify-content: space-between; gap: 12px; margin-bottom: 10px; font-weight: 600; }
+		output { color: var(--accent); font-variant-numeric: tabular-nums; }
+		input[type="range"] { width: 100%; accent-color: var(--accent); cursor: pointer; }
+		button {
+			min-width: 112px;
+			padding: 11px 17px;
+			border: 0;
+			border-radius: 10px;
+			color: #07111c;
+			background: var(--accent);
+			font: inherit;
+			font-weight: 750;
+			cursor: pointer;
+		}
+		button:hover { filter: brightness(1.1); }
+		button:focus-visible, input:focus-visible { outline: 2px solid white; outline-offset: 3px; }
+		.note { margin: 12px 3px 0; color: #8391aa; font-size: .82rem; }
+		@media (max-width: 620px) {
+			.controls { grid-template-columns: 1fr; gap: 14px; }
+			button { width: 100%; }
+			body { padding-inline: 12px; }
+		}
+		@media (prefers-reduced-motion: reduce) { * { scroll-behavior: auto !important; } }
+	</style>
+</head>
+<body>
+	<main class="app">
+		<header>
+			<h1>Laser Beam Simulation</h1>
+			<p>Explore how wavelength and beam power change the appearance of a laser.</p>
+		</header>
+
+		<section class="stage" aria-label="Animated laser beam simulation">
+			<span class="stage-label">Illustrative optical model</span>
+			<canvas id="scene" aria-label="A colored laser beam traveling from an emitter to a target"></canvas>
+		</section>
+
+		<section class="controls" aria-label="Simulation controls">
+			<div class="control">
+				<label for="wavelength">Wavelength <output id="wavelengthValue">532 nm</output></label>
+				<input id="wavelength" type="range" min="400" max="700" value="532" aria-label="Wavelength in nanometers">
+			</div>
+			<div class="control">
+				<label for="power">Beam power <output id="powerValue">65%</output></label>
+				<input id="power" type="range" min="10" max="100" value="65" aria-label="Illustrative beam power">
+			</div>
+			<button id="toggle" type="button" aria-pressed="false">Pause beam</button>
+		</section>
+		<p class="note">Visual demonstration only — beam brightness and particle motion are illustrative, not to scale.</p>
+	</main>
+
+	<script>
+		(() => {
+			const canvas = document.getElementById('scene');
+			const ctx = canvas.getContext('2d');
+			const wavelength = document.getElementById('wavelength');
+			const wavelengthValue = document.getElementById('wavelengthValue');
+			const power = document.getElementById('power');
+			const powerValue = document.getElementById('powerValue');
+			const toggle = document.getElementById('toggle');
+			let width = 0;
+			let height = 0;
+			let particles = [];
+			let running = true;
+			let lastTime = 0;
+			let elapsed = 0;
+
+			function colorForWavelength(nm) {
+				// Approximate visible-spectrum hue for a clear, illustrative display.
+				const hue = 270 - ((nm - 400) / 300) * 270;
+				return `hsl(${hue}, 100%, 62%)`;
+			}
+
+			function resize() {
+				const rect = canvas.getBoundingClientRect();
+				const dpr = Math.min(window.devicePixelRatio || 1, 2);
+				width = rect.width;
+				height = rect.height;
+				canvas.width = Math.round(width * dpr);
+				canvas.height = Math.round(height * dpr);
+				ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
+			}
+
+			function draw(time) {
+				const dt = Math.min((time - lastTime) / 1000 || 0, 0.05);
+				lastTime = time;
+				if (running) elapsed += dt;
+
+				ctx.clearRect(0, 0, width, height);
+				const centerY = height * 0.53;
+				const sourceX = width * 0.12;
+				const targetX = width * 0.88;
+				const beamColor = colorForWavelength(Number(wavelength.value));
+				const strength = Number(power.value) / 100;
+				const pulse = running ? 0.82 + Math.sin(elapsed * 5) * 0.12 : 0.55;
+
+				// Subtle background grid.
+				ctx.strokeStyle = '#ffffff08';
+				ctx.lineWidth = 1;
+				for (let x = 24; x < width; x += 32) {
+					ctx.beginPath(); ctx.moveTo(x, 0); ctx.lineTo(x, height); ctx.stroke();
+				}
+				for (let y = 24; y < height; y += 32) {
+					ctx.beginPath(); ctx.moveTo(0, y); ctx.lineTo(width, y); ctx.stroke();
+				}
+
+				// Beam glow and bright central ray.
+				const gradient = ctx.createLinearGradient(sourceX, centerY, targetX, centerY);
+				gradient.addColorStop(0, beamColor.replace('hsl', 'hsla').replace(')', ', 0.08)'));
+				gradient.addColorStop(0.5, beamColor.replace('hsl', 'hsla').replace(')', `, ${0.12 + strength * 0.2})`));
+				gradient.addColorStop(1, beamColor.replace('hsl', 'hsla').replace(')', ', 0.04)'));
+				ctx.fillStyle = gradient;
+				ctx.fillRect(sourceX, centerY - (5 + strength * 12), targetX - sourceX, 10 + strength * 24);
+				ctx.save();
+				ctx.shadowColor = beamColor;
+				ctx.shadowBlur = 10 + strength * 25;
+				ctx.globalAlpha = pulse;
+				ctx.strokeStyle = beamColor;
+				ctx.lineWidth = 1.5 + strength * 2.5;
+				ctx.beginPath(); ctx.moveTo(sourceX, centerY); ctx.lineTo(targetX, centerY); ctx.stroke();
+				ctx.restore();
+
+				// Emitter housing.
+				ctx.fillStyle = '#24334d';
+				ctx.strokeStyle = '#607391';
+				ctx.lineWidth = 1.5;
+				ctx.beginPath(); ctx.roundRect(sourceX - 29, centerY - 25, 45, 50, 8); ctx.fill(); ctx.stroke();
+				ctx.fillStyle = beamColor;
+				ctx.shadowColor = beamColor; ctx.shadowBlur = 18;
+				ctx.beginPath(); ctx.arc(sourceX + 13, centerY, 5 + strength * 3, 0, Math.PI * 2); ctx.fill();
+				ctx.shadowBlur = 0;
+				ctx.fillStyle = '#a8b7d0'; ctx.font = '12px system-ui'; ctx.textAlign = 'center';
+				ctx.fillText('LASER', sourceX - 6, centerY + 43);
+
+				// Target and impact glow.
+				ctx.fillStyle = '#26334a'; ctx.strokeStyle = '#607391';
+				ctx.beginPath(); ctx.roundRect(targetX - 8, centerY - 49, 16, 98, 5); ctx.fill(); ctx.stroke();
+				ctx.fillStyle = beamColor; ctx.globalAlpha = 0.35 + strength * 0.5;
+				ctx.beginPath(); ctx.arc(targetX - 9, centerY, 5 + strength * 6, 0, Math.PI * 2); ctx.fill();
+				ctx.globalAlpha = 1;
+				ctx.fillStyle = '#a8b7d0'; ctx.fillText('TARGET', targetX, centerY + 68);
+
+				// Moving specks make the beam path visible in the illustrative model.
+				if (running && Math.random() < 0.18 + strength * 0.5) {
+					particles.push({ x: sourceX + 18, y: centerY + (Math.random() - 0.5) * 5, size: 1 + Math.random() * 2 });
+				}
+				particles = particles.filter(p => p.x < targetX - 8);
+				ctx.fillStyle = beamColor;
+				ctx.shadowColor = beamColor; ctx.shadowBlur = 9;
+				for (const particle of particles) {
+					if (running) particle.x += (140 + strength * 250) * dt;
+					ctx.globalAlpha = Math.max(0.15, 1 - (particle.x - sourceX) / (targetX - sourceX));
+					ctx.beginPath(); ctx.arc(particle.x, particle.y, particle.size, 0, Math.PI * 2); ctx.fill();
+				}
+				ctx.globalAlpha = 1; ctx.shadowBlur = 0;
+				requestAnimationFrame(draw);
+			}
+
+			wavelength.addEventListener('input', () => {
+				wavelengthValue.value = `${wavelength.value} nm`;
+				wavelengthValue.textContent = `${wavelength.value} nm`;
+			});
+			power.addEventListener('input', () => {
+				powerValue.value = `${power.value}%`;
+				powerValue.textContent = `${power.value}%`;
+			});
+			toggle.addEventListener('click', () => {
+				running = !running;
+				toggle.textContent = running ? 'Pause beam' : 'Resume beam';
+				toggle.setAttribute('aria-pressed', String(!running));
+			});
+			new ResizeObserver(resize).observe(canvas);
+			resize();
+			requestAnimationFrame(draw);
+		})();
+	</script>
+</body>
+</html>

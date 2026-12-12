@@ -1,0 +1,208 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+	<meta charset="UTF-8">
+	<meta name="viewport" content="width=device-width, initial-scale=1.0">
+	<meta name="theme-color" content="#070b18">
+	<title>Higgs Field — Interactive Simulation</title>
+	<style>
+		:root {
+			color-scheme: dark;
+			--bg: #070b18;
+			--panel: rgba(15, 23, 48, .82);
+			--text: #eef4ff;
+			--muted: #9eaccb;
+			--cyan: #62e5ff;
+			--violet: #aa8cff;
+		}
+		* { box-sizing: border-box; }
+		body {
+			margin: 0;
+			min-height: 100vh;
+			color: var(--text);
+			font: 16px/1.5 system-ui, -apple-system, Segoe UI, sans-serif;
+			background: radial-gradient(ellipse at 50% 45%, #111a38 0%, var(--bg) 68%);
+		}
+		.page { width: min(1120px, 100%); margin: auto; padding: 34px 22px 28px; }
+		header { text-align: center; margin-bottom: 23px; }
+		.eyebrow { color: var(--cyan); text-transform: uppercase; letter-spacing: .19em; font-size: .73rem; font-weight: 700; }
+		h1 { margin: 6px 0 7px; font-size: clamp(2rem, 5vw, 3.2rem); letter-spacing: -.045em; }
+		header p { color: var(--muted); margin: 0 auto; max-width: 650px; }
+		.simulation {
+			position: relative; overflow: hidden; min-height: 370px; height: min(57vh, 570px);
+			border: 1px solid rgba(133, 162, 255, .2); border-radius: 20px;
+			background: linear-gradient(180deg, rgba(10, 16, 36, .72), rgba(7, 11, 24, .9));
+			box-shadow: 0 24px 80px rgba(0, 0, 0, .35), inset 0 0 70px rgba(68, 87, 190, .07);
+		}
+		canvas { width: 100%; height: 100%; display: block; cursor: crosshair; }
+		.canvas-label { position: absolute; top: 16px; left: 18px; color: #b7c4e3; font-size: .78rem; pointer-events: none; }
+		.canvas-hint { position: absolute; right: 18px; bottom: 14px; color: #8795b8; font-size: .75rem; pointer-events: none; }
+		.controls {
+			display: flex; align-items: center; flex-wrap: wrap; gap: 12px;
+			margin: 15px 0 19px; padding: 13px 15px; border: 1px solid rgba(133, 162, 255, .16);
+			border-radius: 14px; background: var(--panel);
+		}
+		button {
+			color: var(--text); font: inherit; font-size: .9rem; font-weight: 650;
+			border: 1px solid rgba(126, 158, 255, .28); border-radius: 9px;
+			padding: 9px 15px; background: #192344; cursor: pointer; transition: .18s ease;
+		}
+		button:hover { background: #25335d; border-color: var(--cyan); }
+		button:focus-visible, input:focus-visible { outline: 2px solid var(--cyan); outline-offset: 3px; }
+		.range-control { display: flex; align-items: center; gap: 10px; color: var(--muted); font-size: .84rem; margin-left: auto; }
+		input[type="range"] { accent-color: var(--cyan); width: 145px; }
+		output { color: var(--text); min-width: 2.5em; }
+		.key { display: flex; flex-wrap: wrap; gap: 18px; margin-left: auto; color: var(--muted); font-size: .82rem; }
+		.key span { display: inline-flex; align-items: center; gap: 7px; }
+		.dot { width: 9px; height: 9px; border-radius: 50%; display: inline-block; background: var(--cyan); box-shadow: 0 0 12px currentColor; }
+		.dot.particle { background: #fff; color: #fff; }
+		.explanation { color: var(--muted); font-size: .91rem; max-width: 850px; margin: 0 auto; text-align: center; }
+		.explanation strong { color: #e8edff; }
+		@media (max-width: 620px) {
+			.page { padding: 26px 14px 22px; }
+			.simulation { min-height: 340px; height: 52vh; }
+			.controls { gap: 9px; }
+			.range-control { margin-left: 0; width: 100%; }
+			input[type="range"] { flex: 1; }
+			.key { margin-left: 0; width: 100%; }
+			.canvas-hint { max-width: 190px; text-align: right; }
+		}
+		@media (prefers-reduced-motion: reduce) { *, *::before, *::after { scroll-behavior: auto !important; } }
+	</style>
+</head>
+<body>
+	<main class="page">
+		<header>
+			<div class="eyebrow">Particle physics · interactive visualization</div>
+			<h1>The Higgs Field</h1>
+			<p>A simplified visualization of a field filling space—and a particle disturbing it.</p>
+		</header>
+
+		<section class="simulation" aria-label="Animated visualization of the Higgs field">
+			<canvas id="field" aria-label="Animated field with a moving particle and spreading ripple"></canvas>
+			<div class="canvas-label">FIELD EXCITATION</div>
+			<div class="canvas-hint">Click anywhere to create a ripple</div>
+		</section>
+
+		<section class="controls" aria-label="Simulation controls">
+			<button id="playButton" type="button" aria-pressed="true">Pause</button>
+			<button id="rippleButton" type="button">Create ripple</button>
+			<label class="range-control" for="strength">Field strength
+				<input id="strength" type="range" min="0.4" max="2" step="0.1" value="1">
+				<output id="strengthValue" for="strength">1.0×</output>
+			</label>
+			<div class="key" aria-label="Legend">
+				<span><i class="dot"></i> Higgs field</span>
+				<span><i class="dot particle"></i> Field excitation</span>
+			</div>
+		</section>
+
+		<p class="explanation"><strong>What you’re seeing:</strong> the glowing grid represents a field present throughout space. The moving bright point is a conceptual excitation; its passage creates a ripple in the visualization. This animation is illustrative, not a literal rendering of the quantum Higgs field or particle interactions.</p>
+	</main>
+
+	<script>
+		(() => {
+			const canvas = document.getElementById('field');
+			const ctx = canvas.getContext('2d');
+			const playButton = document.getElementById('playButton');
+			const rippleButton = document.getElementById('rippleButton');
+			const strengthInput = document.getElementById('strength');
+			const strengthValue = document.getElementById('strengthValue');
+			const reduceMotion = matchMedia('(prefers-reduced-motion: reduce)');
+			let width = 0, height = 0, dpr = 1, time = 0, running = !reduceMotion.matches;
+			let strength = Number(strengthInput.value);
+			let ripples = [];
+
+			function resize() {
+				const rect = canvas.getBoundingClientRect();
+				dpr = Math.min(window.devicePixelRatio || 1, 2);
+				width = rect.width; height = rect.height;
+				canvas.width = Math.round(width * dpr);
+				canvas.height = Math.round(height * dpr);
+				ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
+			}
+
+			function addRipple(x = width * .5, y = height * .53) {
+				ripples.push({ x, y, age: 0, max: Math.max(width, height) * .75 });
+				if (ripples.length > 8) ripples.shift();
+			}
+
+			function draw() {
+				ctx.clearRect(0, 0, width, height);
+				const spacing = Math.max(25, Math.min(37, width / 25));
+				const cx = width * (.5 + .18 * Math.sin(time * .38));
+				const cy = height * .51 + Math.sin(time * .8) * height * .055;
+				const pulse = .5 + .5 * Math.sin(time * 2.1);
+
+				// A softly glowing center gives the field a sense of depth.
+				const glow = ctx.createRadialGradient(cx, cy, 5, cx, cy, Math.max(width, height) * .48);
+				glow.addColorStop(0, `rgba(93, 118, 255, ${.10 * strength})`);
+				glow.addColorStop(1, 'rgba(20, 33, 75, 0)');
+				ctx.fillStyle = glow;
+				ctx.fillRect(0, 0, width, height);
+
+				for (let x = spacing / 2; x < width; x += spacing) {
+					for (let y = spacing / 2; y < height; y += spacing) {
+						let displacement = 0;
+						const distance = Math.hypot(x - cx, y - cy);
+						displacement += Math.sin(distance * .075 - time * 3.4) * Math.exp(-distance / 135) * 9 * strength;
+						for (const ripple of ripples) {
+							const d = Math.hypot(x - ripple.x, y - ripple.y);
+							const wave = d - ripple.age * 150;
+							displacement += Math.sin(wave * .075) * Math.exp(-Math.abs(wave) / 75) * 13 * strength;
+						}
+						const alpha = Math.min(.82, .22 + Math.abs(displacement) * .055 + pulse * .08);
+						const radius = 1.15 + Math.min(2.2, Math.abs(displacement) * .13);
+						ctx.beginPath();
+						ctx.arc(x, y + displacement, radius, 0, Math.PI * 2);
+						ctx.fillStyle = `rgba(${displacement > 0 ? '98, 229, 255' : '164, 139, 255'}, ${alpha})`;
+						ctx.fill();
+					}
+				}
+
+				// Particle trail
+				ctx.beginPath();
+				ctx.moveTo(0, cy);
+				ctx.lineTo(width, cy);
+				ctx.strokeStyle = 'rgba(121, 160, 255, .12)';
+				ctx.setLineDash([3, 9]);
+				ctx.stroke();
+				ctx.setLineDash([]);
+
+				const halo = ctx.createRadialGradient(cx, cy, 0, cx, cy, 29);
+				halo.addColorStop(0, 'rgba(255,255,255,.95)');
+				halo.addColorStop(.12, 'rgba(98,229,255,.75)');
+				halo.addColorStop(1, 'rgba(98,229,255,0)');
+				ctx.fillStyle = halo;
+				ctx.beginPath(); ctx.arc(cx, cy, 29, 0, Math.PI * 2); ctx.fill();
+				ctx.fillStyle = '#fff';
+				ctx.beginPath(); ctx.arc(cx, cy, 4.2 + pulse * 1.2, 0, Math.PI * 2); ctx.fill();
+
+				ripples = ripples.filter(ripple => ripple.age < 4.8);
+				if (running) { time += .012; ripples.forEach(ripple => ripple.age += .012); }
+				requestAnimationFrame(draw);
+			}
+
+			canvas.addEventListener('pointerdown', event => {
+				const rect = canvas.getBoundingClientRect();
+				addRipple(event.clientX - rect.left, event.clientY - rect.top);
+			});
+			playButton.addEventListener('click', () => {
+				running = !running;
+				playButton.textContent = running ? 'Pause' : 'Play';
+				playButton.setAttribute('aria-pressed', String(running));
+			});
+			rippleButton.addEventListener('click', () => addRipple());
+			strengthInput.addEventListener('input', () => {
+				strength = Number(strengthInput.value);
+				strengthValue.value = `${strength.toFixed(1)}×`;
+				strengthValue.textContent = `${strength.toFixed(1)}×`;
+			});
+			window.addEventListener('resize', resize);
+			resize();
+			if (!running) { playButton.textContent = 'Play'; playButton.setAttribute('aria-pressed', 'false'); }
+			requestAnimationFrame(draw);
+		})();
+	</script>
+</body>
+</html>

@@ -1,0 +1,66 @@
+<!doctype html>
+<html lang="en">
+<head>
+	<meta charset="utf-8">
+	<meta name="viewport" content="width=device-width, initial-scale=1">
+	<title>Quantum Thermodynamics Simulation</title>
+	<style>
+		:root{color-scheme:dark;--bg:#081321;--panel:#101f32;--line:#263a51;--text:#eef6ff;--muted:#9aadc2;--cyan:#55e2d2;--violet:#a393ff;--orange:#ffb36b}
+		*{box-sizing:border-box}body{margin:0;min-height:100vh;background:radial-gradient(ellipse at 50% 0,#173453,var(--bg) 65%);color:var(--text);font:15px/1.5 system-ui,sans-serif}
+		main{width:min(1080px,calc(100% - 32px));margin:auto;padding:32px 0}header{margin-bottom:20px}.tag{color:var(--cyan);font-size:11px;font-weight:700;letter-spacing:.16em;text-transform:uppercase}h1{margin:5px 0;font-size:clamp(28px,4vw,40px);letter-spacing:-.04em}header p{margin:6px 0;color:var(--muted);max-width:680px}
+		.layout{display:grid;grid-template-columns:minmax(0,1.6fr) minmax(270px,.8fr);gap:16px}.card{background:rgba(16,31,50,.92);border:1px solid var(--line);border-radius:15px;overflow:hidden;box-shadow:0 16px 45px #0003}.visual{padding:14px}canvas{display:block;width:100%;height:auto;aspect-ratio:1.55;border-radius:10px;background:#091525}.legend{display:flex;gap:18px;flex-wrap:wrap;padding:12px 4px 0;color:var(--muted);font-size:12px}.legend span{display:flex;align-items:center;gap:7px}.dot{width:8px;height:8px;border-radius:50%;background:var(--cyan);box-shadow:0 0 9px currentColor}.dot.v{background:var(--violet)}.dot.o{background:var(--orange)}
+		aside{display:grid;gap:16px;align-content:start}.controls,.readouts{padding:17px}h2{font-size:14px;margin:0 0 14px}.buttons{display:flex;gap:8px;margin-bottom:18px}button{font:inherit;color:var(--text);cursor:pointer;padding:9px 13px;border:1px solid var(--line);border-radius:9px;background:#1a304a}button:hover{background:#264361}button.primary{flex:1;background:#126e70;border-color:#228d8a;font-weight:700}.control{display:block;margin:15px 0}.line{display:flex;justify-content:space-between;font-size:13px;margin-bottom:6px}.line output{color:var(--cyan);font-variant-numeric:tabular-nums}input[type=range]{width:100%;accent-color:var(--cyan);cursor:pointer}.hint{border-top:1px solid var(--line);padding-top:11px;margin:14px 0 0;color:var(--muted);font-size:12px}.metrics{display:grid;grid-template-columns:1fr 1fr;gap:9px}.metric{padding:10px;border:1px solid #ffffff0d;background:#ffffff08;border-radius:9px}.metric small{display:block;color:var(--muted);font-size:11px}.metric strong{font-size:19px;font-variant-numeric:tabular-nums}.heat{color:var(--orange)}.work{color:var(--violet)}.meter{height:4px;background:#263a51;border-radius:5px;margin-top:5px}.meter i{height:100%;display:block;width:22%;background:var(--cyan);border-radius:5px}.equation{margin-top:11px;padding:10px;background:#0002;border-radius:8px;color:#c3d2e3;font:15px Georgia,serif}.foot{text-align:center;color:var(--muted);font-size:12px;margin:16px 0 0}
+		@media(max-width:740px){main{width:calc(100% - 22px);padding-top:22px}.layout{grid-template-columns:1fr}canvas{aspect-ratio:1.3}}
+		@media(prefers-reduced-motion:reduce){*{scroll-behavior:auto!important;transition:none!important}}
+	</style>
+</head>
+<body>
+<main>
+	<header><div class="tag">Interactive physics lab</div><h1>Quantum Thermodynamics</h1><p>Explore a driven two-level quantum system exchanging energy with a thermal bath. Adjust temperature and drive strength, then watch heat and work evolve.</p></header>
+	<section class="layout" aria-label="Quantum thermodynamics simulation">
+		<div class="card visual"><canvas id="scene" aria-label="Animated quantum two-level system coupled to a thermal bath"></canvas><div class="legend"><span><i class="dot"></i>Ground state</span><span><i class="dot v"></i>Excited state / drive</span><span><i class="dot o"></i>Thermal energy</span></div></div>
+		<aside>
+			<section class="card controls"><h2>Experiment controls</h2><div class="buttons"><button class="primary" id="toggle">❚❚ Pause</button><button id="reset">↺ Reset</button></div>
+				<label class="control" for="temperature"><span class="line"><span>Bath temperature</span><output id="tempOut">1.00</output></span><input id="temperature" type="range" min="0.2" max="2.5" step="0.05" value="1"></label>
+				<label class="control" for="drive"><span class="line"><span>Drive strength</span><output id="driveOut">0.60</output></span><input id="drive" type="range" min="0" max="1" step="0.05" value="0.6"></label>
+				<p class="hint">Bath-induced quantum jumps exchange heat. Changing the energy gap does work on the system. Values use dimensionless units.</p>
+			</section>
+			<section class="card readouts"><h2>Live observables</h2><div class="metrics">
+				<div class="metric"><small>Excited population</small><strong id="population">0.22</strong><div class="meter"><i id="popMeter"></i></div></div>
+				<div class="metric"><small>Energy gap Δ</small><strong id="gap">1.00</strong></div>
+				<div class="metric"><small>Heat Q</small><strong class="heat" id="heat">+0.00</strong></div>
+				<div class="metric"><small>Work W</small><strong class="work" id="work">+0.00</strong></div>
+			</div><div class="equation">First law: &nbsp; ΔU = Q + W</div></section>
+		</aside>
+	</section>
+	<p class="foot">Illustrative stochastic model · Not to scale</p>
+</main>
+<script>
+(()=>{
+	const canvas=document.querySelector('#scene'),ctx=canvas.getContext('2d');
+	const temp=document.querySelector('#temperature'),drive=document.querySelector('#drive');
+	const reduced=matchMedia('(prefers-reduced-motion: reduce)').matches;
+	let running=true,last=0,time=0,phase=0,gap=1,excited=false,pop=.22,heat=0,work=0,particles=[];
+	function resize(){const r=canvas.getBoundingClientRect(),d=Math.min(devicePixelRatio||1,2);canvas.width=Math.max(1,r.width*d);canvas.height=Math.max(1,r.height*d);ctx.setTransform(d,0,0,d,0,0);particles=Array.from({length:38},()=>({x:Math.random()*r.width,y:Math.random()*r.height,p:Math.random()*6.28,s:.2+Math.random()*.55,hot:Math.random()<.32,r:1.5+Math.random()*2}))}
+	function update(dt){time+=dt;const strength=+drive.value,old=gap;phase+=dt*(.65+strength);gap=1+.65*strength*Math.sin(phase);if(excited)work+=gap-old;const t=+temp.value,eq=1/(1+Math.exp(Math.min(20,gap/t)));pop+=(eq-pop)*.44*dt;const up=.7*Math.exp(-gap/t);if(!excited&&Math.random()<up*dt){excited=true;heat+=gap}else if(excited&&Math.random()<.7*dt){excited=false;heat-=gap}if(reduced){phase=Math.sin(time*.4);gap=1+.65*strength*phase}}
+	function draw(now){const w=canvas.clientWidth,h=canvas.clientHeight;if(!w||!h){requestAnimationFrame(draw);return}const dt=Math.min((now-(last||now))/1000,.05);last=now;if(running)update(dt);ctx.clearRect(0,0,w,h);let bg=ctx.createLinearGradient(0,0,w,h);bg.addColorStop(0,'#0c1d30');bg.addColorStop(1,'#091321');ctx.fillStyle=bg;ctx.fillRect(0,0,w,h);
+		ctx.strokeStyle='#91b3d00c';ctx.lineWidth=1;for(let x=20;x<w;x+=32){ctx.beginPath();ctx.moveTo(x,0);ctx.lineTo(x,h);ctx.stroke()}for(let y=20;y<h;y+=32){ctx.beginPath();ctx.moveTo(0,y);ctx.lineTo(w,y);ctx.stroke()}
+		const cx=w/2,cy=h*.52,rad=Math.min(w,h)*.35;ctx.setLineDash([4,7]);ctx.strokeStyle='#90b7d044';ctx.beginPath();ctx.arc(cx,cy,rad,0,7);ctx.stroke();ctx.setLineDash([]);
+		particles.forEach(p=>{p.x+=Math.cos(p.p+now*.0004*p.s)*.16;p.y+=Math.sin(p.p+now*.0003*p.s)*.16;if(p.x<0)p.x=w;if(p.x>w)p.x=0;if(p.y<0)p.y=h;if(p.y>h)p.y=0;if(Math.hypot(p.x-cx,p.y-cy)<rad*.55)return;ctx.beginPath();ctx.fillStyle=p.hot?'#ffb36b88':'#55e2d277';ctx.arc(p.x,p.y,p.r,0,7);ctx.fill()});
+		const spread=Math.min(w,h)*(.17+(gap-.32)*.08),low=cy+spread*.5,high=cy-spread*.5,left=cx-Math.min(w*.2,110),right=cx+Math.min(w*.2,110);
+		ctx.lineWidth=3;ctx.shadowBlur=14;ctx.shadowColor='#55e2d2';ctx.strokeStyle='#55e2d2';ctx.beginPath();ctx.moveTo(left,low);ctx.lineTo(right,low);ctx.stroke();ctx.shadowColor='#a393ff';ctx.strokeStyle='#a393ff';ctx.beginPath();ctx.moveTo(left,high);ctx.lineTo(right,high);ctx.stroke();ctx.shadowBlur=0;
+		ctx.textAlign='right';ctx.font='13px system-ui';ctx.fillStyle='#c2d1e2';ctx.fillText('|1⟩',left-12,high+5);ctx.fillText('|0⟩',left-12,low+5);ctx.textAlign='left';ctx.fillStyle='#a393ff';ctx.fillText('E₁',right+12,high+5);ctx.fillStyle='#55e2d2';ctx.fillText('E₀',right+12,low+5);
+		ctx.strokeStyle='#a393ff99';ctx.lineWidth=1.5;ctx.beginPath();ctx.moveTo(cx-27,cy);ctx.bezierCurveTo(cx-12,cy-24,cx+12,cy+24,cx+27,cy);ctx.stroke();ctx.textAlign='center';ctx.fillStyle='#a393ff';ctx.font='12px system-ui';ctx.fillText('drive',cx,cy+48);
+		const y=excited?high:low,g=ctx.createRadialGradient(cx,y,2,cx,y,25);g.addColorStop(0,excited?'#c5baff':'#a0fff0');g.addColorStop(1,'#55e2d200');ctx.fillStyle=g;ctx.beginPath();ctx.arc(cx,y,25,0,7);ctx.fill();ctx.fillStyle=excited?'#c4b8ff':'#a0fff0';ctx.beginPath();ctx.arc(cx,y,7,0,7);ctx.fill();
+		ctx.textAlign='left';ctx.fillStyle='#91a8c0';ctx.font='11px system-ui';ctx.fillText('THERMAL BATH',15,22);ctx.textAlign='right';ctx.fillText('T = '+(+temp.value).toFixed(2),w-15,22);ctx.textAlign='center';ctx.fillText('TWO-LEVEL QUANTUM SYSTEM',w/2,h-15);
+		// Occasional moving heat packet
+		if(time%3<.8){let f=(time%3)/.8;ctx.beginPath();ctx.fillStyle='#ffb36b';ctx.shadowColor='#ffb36b';ctx.shadowBlur=12;ctx.arc(cx+(excited?1:-1)*w*.25*f,cy,3.5,0,7);ctx.fill();ctx.shadowBlur=0}
+		requestAnimationFrame(draw)}
+	function readouts(){document.querySelector('#tempOut').value=(+temp.value).toFixed(2);document.querySelector('#driveOut').value=(+drive.value).toFixed(2);document.querySelector('#population').textContent=pop.toFixed(2);document.querySelector('#popMeter').style.width=Math.max(0,Math.min(100,pop*100))+'%';document.querySelector('#gap').textContent=gap.toFixed(2);document.querySelector('#heat').textContent=(heat>=0?'+':'')+heat.toFixed(2);document.querySelector('#work').textContent=(work>=0?'+':'')+work.toFixed(2);requestAnimationFrame(readouts)}
+	document.querySelector('#toggle').addEventListener('click',e=>{running=!running;e.currentTarget.textContent=running?'❚❚ Pause':'▶ Resume'});
+	document.querySelector('#reset').addEventListener('click',()=>{time=0;phase=0;gap=1;excited=false;pop=.22;heat=0;work=0;running=true;document.querySelector('#toggle').textContent='❚❚ Pause'});
+	window.addEventListener('resize',resize);temp.addEventListener('input',readouts);drive.addEventListener('input',readouts);resize();requestAnimationFrame(draw);requestAnimationFrame(readouts);
+})();
+</script>
+</body>
+</html>

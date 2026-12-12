@@ -1,0 +1,165 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+	<meta charset="UTF-8">
+	<meta name="viewport" content="width=device-width, initial-scale=1">
+	<title>Gravitational Wave Simulation</title>
+	<style>
+		:root { color-scheme: dark; font-family: system-ui, sans-serif; color: #eef2ff; background: #080b16; }
+		* { box-sizing: border-box; }
+		body { margin: 0; min-height: 100vh; background: radial-gradient(ellipse at 50% 40%, #18213c, #080b16 68%); }
+		main { width: min(1050px, 100%); margin: auto; padding: 28px 20px; }
+		header { margin-bottom: 18px; }
+		.eyebrow { color: #66e4ff; font-size: .75rem; font-weight: 700; letter-spacing: .16em; text-transform: uppercase; }
+		h1 { margin: 5px 0; font-size: clamp(1.8rem, 5vw, 2.7rem); letter-spacing: -.04em; }
+		header p { margin: 0; color: #aab5d0; }
+		.stage { position: relative; overflow: hidden; border: 1px solid #29334f; border-radius: 16px; background: #070a14; box-shadow: 0 20px 60px #0007; }
+		canvas { display: block; width: 100%; height: clamp(330px, 55vw, 500px); }
+		.tag { position: absolute; top: 14px; left: 16px; color: #b7c5e1; font-size: .72rem; letter-spacing: .12em; text-transform: uppercase; pointer-events: none; }
+		.legend { position: absolute; right: 15px; bottom: 12px; color: #b7c5e1; font-size: .76rem; pointer-events: none; }
+		.legend i { display: inline-block; width: 8px; height: 8px; margin-right: 6px; border-radius: 50%; background: #66e4ff; box-shadow: 0 0 10px #66e4ff; }
+		.controls { display: grid; grid-template-columns: repeat(3, 1fr) auto; gap: 18px; align-items: end; margin-top: 14px; padding: 17px; border: 1px solid #29334f; border-radius: 14px; background: #11172ad9; }
+		label { display: flex; justify-content: space-between; gap: 8px; margin-bottom: 8px; font-size: .82rem; }
+		output { color: #66e4ff; font-variant-numeric: tabular-nums; }
+		input { width: 100%; accent-color: #66e4ff; }
+		button { min-height: 40px; padding: 0 16px; border: 1px solid #627395; border-radius: 9px; color: #eef2ff; background: #202b47; font: inherit; font-weight: 650; cursor: pointer; }
+		button:hover { background: #2b3a5e; }
+		button:focus-visible, input:focus-visible { outline: 2px solid #66e4ff; outline-offset: 3px; }
+		.note { margin: 13px 2px 0; color: #aab5d0; font-size: .8rem; }
+		@media (max-width: 700px) { main { padding: 22px 14px; } .controls { grid-template-columns: 1fr 1fr; } .controls button { grid-column: 1 / -1; } }
+	</style>
+</head>
+<body>
+	<main>
+		<header>
+			<div class="eyebrow">A spacetime visualization</div>
+			<h1>Gravitational waves</h1>
+			<p>Two compact objects orbit and merge, sending ripples through the fabric of spacetime.</p>
+		</header>
+		<section class="stage" aria-label="Animated gravitational wave visualization">
+			<canvas id="space" aria-label="A distorted spacetime grid with two orbiting masses"></canvas>
+			<div class="tag">Spacetime curvature · illustrative, not to scale</div>
+			<div class="legend"><i></i>Wave propagation</div>
+		</section>
+		<section class="controls" aria-label="Simulation controls">
+			<div><label for="amplitude">Wave amplitude <output id="ampOut">55%</output></label><input id="amplitude" type="range" min="20" max="100" value="55"></div>
+			<div><label for="frequency">Orbital frequency <output id="freqOut">1.2×</output></label><input id="frequency" type="range" min="5" max="24" value="12"></div>
+			<div><label for="speed">Animation speed <output id="speedOut">1.0×</output></label><input id="speed" type="range" min="25" max="200" value="100"></div>
+			<button id="toggle" type="button" aria-pressed="false">Pause animation</button>
+		</section>
+		<p class="note">The grid distortion is exaggerated for visibility. Real gravitational waves stretch and squeeze space by an extraordinarily tiny amount.</p>
+	</main>
+	<script>
+		(() => {
+			const canvas = document.getElementById('space');
+			const ctx = canvas.getContext('2d');
+			const amplitude = document.getElementById('amplitude');
+			const frequency = document.getElementById('frequency');
+			const speed = document.getElementById('speed');
+			const toggle = document.getElementById('toggle');
+			const reducedMotion = matchMedia('(prefers-reduced-motion: reduce)').matches;
+			let w = 0, h = 0, dpr = 1, time = 0, last = 0, paused = reducedMotion;
+
+			function resize() {
+				const rect = canvas.getBoundingClientRect();
+				dpr = Math.min(devicePixelRatio || 1, 2);
+				w = rect.width; h = rect.height;
+				canvas.width = Math.round(w * dpr); canvas.height = Math.round(h * dpr);
+				ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
+			}
+
+			function draw(t) {
+				ctx.clearRect(0, 0, w, h);
+				const bg = ctx.createRadialGradient(w / 2, h * .48, 0, w / 2, h * .48, w * .65);
+				bg.addColorStop(0, '#14203a'); bg.addColorStop(1, '#070a14');
+				ctx.fillStyle = bg; ctx.fillRect(0, 0, w, h);
+
+				const cx = w / 2, cy = h * .49;
+				const amp = Number(amplitude.value) / 100;
+				const orbit = Math.min(w, h) * .105 + 18;
+				const angle = t * Number(frequency.value) / 10;
+				const masses = [
+					[cx + Math.cos(angle) * orbit, cy + Math.sin(angle) * orbit * .55, '#81efff'],
+					[cx - Math.cos(angle) * orbit, cy - Math.sin(angle) * orbit * .55, '#c3a0ff']
+				];
+				const step = Math.max(19, Math.min(28, w / 32));
+				const top = cy - 130;
+				const rows = Math.ceil((h - top + 50) / step);
+
+				function displacement(x, y) {
+					const dx = x - cx, dy = y - cy;
+					const r = Math.hypot(dx, dy), theta = Math.atan2(dy, dx);
+					const envelope = Math.exp(-r / Math.max(w * .85, 1));
+					return Math.sin(r * .075 - t * 3.2) * Math.cos(2 * theta) * envelope * amp * 34;
+				}
+				function point(x, y) {
+					const dx = x - cx, dy = y - cy, r = Math.hypot(dx, dy) || 1;
+					const d = displacement(x, y);
+					return [x + dx / r * d * .34, y + dy / r * d * .34];
+				}
+
+				// Draw the wave-distorted spacetime mesh.
+				ctx.lineWidth = 1;
+				ctx.strokeStyle = 'rgba(105, 190, 235, .27)';
+				for (let row = 0; row <= rows; row++) {
+					const y = top + row * step;
+					ctx.beginPath();
+					for (let col = -2; col <= Math.ceil(w / step) + 1; col++) {
+						const [x2, y2] = point(col * step, y);
+						if (col === -2) ctx.moveTo(x2, y2); else ctx.lineTo(x2, y2);
+					}
+					ctx.stroke();
+				}
+				for (let col = -2; col <= Math.ceil(w / step) + 1; col++) {
+					ctx.beginPath();
+					for (let row = 0; row <= rows; row++) {
+						const [x2, y2] = point(col * step, top + row * step);
+						if (row === 0) ctx.moveTo(x2, y2); else ctx.lineTo(x2, y2);
+					}
+					ctx.stroke();
+				}
+
+				// Expanding rings show the wave traveling outward from the merger.
+				for (let i = 0; i < 5; i++) {
+					const radius = (t * 44 + i * 58) % (Math.max(w, h) * .8);
+					const opacity = Math.max(0, (1 - radius / (Math.max(w, h) * .9)) * .34);
+					ctx.beginPath(); ctx.ellipse(cx, cy, radius, radius * .55, 0, 0, Math.PI * 2);
+					ctx.strokeStyle = `rgba(102, 228, 255, ${opacity})`; ctx.lineWidth = 1.3; ctx.stroke();
+				}
+
+				for (const [x, y, color] of masses) {
+					const glow = ctx.createRadialGradient(x, y, 1, x, y, 34);
+					glow.addColorStop(0, color); glow.addColorStop(1, 'rgba(0,0,0,0)');
+					ctx.fillStyle = glow; ctx.beginPath(); ctx.arc(x, y, 34, 0, Math.PI * 2); ctx.fill();
+					ctx.fillStyle = color; ctx.beginPath(); ctx.arc(x, y, 8, 0, Math.PI * 2); ctx.fill();
+				}
+				ctx.fillStyle = '#fff'; ctx.beginPath(); ctx.arc(cx, cy, 2, 0, Math.PI * 2); ctx.fill();
+			}
+
+			function animate(now) {
+				if (!last) last = now;
+				const delta = Math.min((now - last) / 1000, .05);
+				last = now;
+				if (!paused) time += delta * Number(speed.value) / 100;
+				draw(time);
+				requestAnimationFrame(animate);
+			}
+
+			function updateLabels() {
+				document.getElementById('ampOut').value = `${amplitude.value}%`;
+				document.getElementById('freqOut').value = `${(Number(frequency.value) / 10).toFixed(1)}×`;
+				document.getElementById('speedOut').value = `${(Number(speed.value) / 100).toFixed(1)}×`;
+			}
+			[amplitude, frequency, speed].forEach(input => input.addEventListener('input', updateLabels));
+			toggle.addEventListener('click', () => {
+				paused = !paused;
+				toggle.textContent = paused ? 'Resume animation' : 'Pause animation';
+				toggle.setAttribute('aria-pressed', String(paused));
+			});
+			if (reducedMotion) { toggle.textContent = 'Resume animation'; toggle.setAttribute('aria-pressed', 'true'); }
+			window.addEventListener('resize', resize);
+			resize(); updateLabels(); requestAnimationFrame(animate);
+		})();
+	</script>
+</body>
+</html>

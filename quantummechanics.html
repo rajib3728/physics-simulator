@@ -1,0 +1,74 @@
+<!doctype html>
+<html lang="en">
+<head>
+	<meta charset="utf-8">
+	<meta name="viewport" content="width=device-width, initial-scale=1">
+	<title>Quantum Wave Packet Simulation</title>
+	<style>
+		:root{color-scheme:dark;--bg:#09111f;--panel:#111e31;--line:#263955;--text:#eaf1ff;--muted:#9aabc4;--cyan:#54e6ff;--purple:#c09aff;--green:#73efbd}
+		*{box-sizing:border-box}body{margin:0;padding:30px 16px;min-height:100vh;background:radial-gradient(ellipse at 50% -20%,#1d3152,var(--bg) 65%);color:var(--text);font:15px/1.5 system-ui,sans-serif}
+		main{max-width:1080px;margin:auto}header{margin-bottom:20px}.tag{color:var(--cyan);font-size:.72rem;font-weight:700;letter-spacing:.15em;text-transform:uppercase}h1{font-size:clamp(1.7rem,4vw,2.4rem);letter-spacing:-.04em;margin:4px 0}header p{margin:0;color:var(--muted)}
+		.layout{display:grid;grid-template-columns:minmax(0,1fr) 280px;gap:16px;align-items:start}.card{background:linear-gradient(145deg,#142139,#101a2b);border:1px solid var(--line);border-radius:14px;box-shadow:0 16px 45px #0005}.visual{padding:16px}.heading{display:flex;justify-content:space-between;gap:10px;align-items:center;margin:0 2px 12px;font-size:.92rem}.time{white-space:nowrap;color:var(--muted);font-variant-numeric:tabular-nums}canvas{display:block;width:100%;height:380px;background:#0a1322;border-radius:8px}.legend{display:flex;flex-wrap:wrap;gap:14px;margin:12px 2px;color:var(--muted);font-size:.8rem}.legend span{display:flex;align-items:center;gap:7px}.swatch{width:17px;height:3px;border-radius:3px;background:var(--cyan)}.purple{background:var(--purple)}.green{background:var(--green)}
+		aside{padding:18px}h2{font-size:1rem;margin:0 0 16px}.control{margin-bottom:17px}.row{display:flex;justify-content:space-between;margin-bottom:6px;font-size:.85rem}.row output{color:var(--cyan);font-variant-numeric:tabular-nums}input[type=range]{width:100%;accent-color:var(--cyan);cursor:pointer}.buttons{display:flex;gap:9px;margin:18px 0 14px}button{flex:1;padding:9px;border:1px solid #38516f;border-radius:8px;background:#192a43;color:var(--text);font:inherit;font-weight:650;cursor:pointer}button:hover{border-color:var(--cyan)}button.primary{background:var(--cyan);color:#07131d;border-color:var(--cyan)}.note{padding:11px 12px;border:1px solid var(--line);border-radius:9px;color:var(--muted);font-size:.78rem;margin-top:10px}.note b{display:block;color:#dce8f9;margin-bottom:3px}.equation{margin:14px 2px 0;color:var(--muted);font-size:.8rem}.equation code{color:#d6c3ff}
+		@media(max-width:740px){body{padding:22px 12px}.layout{grid-template-columns:1fr}canvas{height:320px}}
+	</style>
+</head>
+<body>
+	<main>
+		<header><div class="tag">Interactive physics</div><h1>Quantum wave packet</h1><p>Explore a particle's probability wave evolving inside a one-dimensional infinite well.</p></header>
+		<section class="layout" aria-label="Quantum mechanics simulation">
+			<div class="card visual">
+				<div class="heading"><strong>Wave function in an infinite square well</strong><span class="time" id="clock">t = 0.00</span></div>
+				<canvas id="plot" aria-label="Animated quantum probability density and wave function"></canvas>
+				<div class="legend"><span><i class="swatch"></i> Probability density |ψ|²</span><span><i class="swatch purple"></i> Re(ψ)</span><span><i class="swatch green"></i> Im(ψ)</span></div>
+				<p class="equation">Dimensionless evolution: <code>ψ(x,t) = Σ cₙ sin(nπx)e⁻ⁱⁿ²ᵗ</code></p>
+			</div>
+			<aside class="card">
+				<h2>Initial wave packet</h2>
+				<div class="control"><div class="row"><label for="momentum">Mean wave number</label><output id="momentumOut">8</output></div><input id="momentum" type="range" min="2" max="18" step="1" value="8"></div>
+				<div class="control"><div class="row"><label for="width">Packet width</label><output id="widthOut">0.10</output></div><input id="width" type="range" min="0.04" max="0.18" step="0.01" value="0.10"></div>
+				<div class="buttons"><button class="primary" id="play" type="button">Pause</button><button id="reset" type="button">Reset</button></div>
+				<div class="note"><b>How to read the plot</b>The cyan curve shows probability density; the violet and green curves show the real and imaginary parts of ψ.</div>
+				<div class="note"><b>Model</b>A Gaussian packet centered in a box of length 1 is expanded in stationary sine-wave energy states.</div>
+			</aside>
+		</section>
+	</main>
+	<script>
+		(()=>{
+			const canvas=document.getElementById('plot'),ctx=canvas.getContext('2d');
+			const kInput=document.getElementById('momentum'),sInput=document.getElementById('width');
+			const kOut=document.getElementById('momentumOut'),sOut=document.getElementById('widthOut');
+			const clock=document.getElementById('clock'),playButton=document.getElementById('play');
+			const terms=42,samples=440,step=1/(samples-1);let coeff=[],time=0,playing=true,last=0;
+
+			function buildState(){
+				const k0=Number(kInput.value),sigma=Number(sInput.value),data=[];let norm=0;
+				for(let j=0;j<samples;j++){const x=j*step,envelope=Math.exp(-.5*((x-.5)/sigma)**2),phase=k0*(x-.5);data.push({x,re:envelope*Math.cos(phase),im:envelope*Math.sin(phase)});}
+				for(let j=0;j<samples-1;j++){const a=data[j],b=data[j+1];norm+=((a.re*a.re+a.im*a.im)+(b.re*b.re+b.im*b.im))*step/2;}
+				const scale=1/Math.sqrt(norm);
+				coeff=Array.from({length:terms},(_,i)=>{const n=i+1;let re=0,im=0;for(let j=0;j<samples-1;j++){const a=data[j],b=data[j+1],fa=Math.SQRT2*Math.sin(n*Math.PI*a.x),fb=Math.SQRT2*Math.sin(n*Math.PI*b.x);re+=(a.re*fa+b.re*fb)*step/2;im+=(a.im*fa+b.im*fb)*step/2;}return{re:re*scale,im:im*scale,e:n*n};});
+				kOut.value=k0;sOut.value=sigma.toFixed(2);
+			}
+			function wave(x){let re=0,im=0;for(let i=0;i<coeff.length;i++){const c=coeff[i],p=c.e*time,co=Math.cos(p),si=Math.sin(p),basis=Math.SQRT2*Math.sin((i+1)*Math.PI*x);re+=(c.re*co+c.im*si)*basis;im+=(c.im*co-c.re*si)*basis;}return{re,im,p:re*re+im*im};}
+			function draw(){
+				const rect=canvas.getBoundingClientRect(),dpr=Math.min(devicePixelRatio||1,2),w=Math.max(1,Math.round(rect.width*dpr)),h=Math.max(1,Math.round(rect.height*dpr));
+				if(canvas.width!==w||canvas.height!==h){canvas.width=w;canvas.height=h;}ctx.setTransform(dpr,0,0,dpr,0,0);
+				const cw=rect.width,ch=rect.height,L=46,R=15,T=17,B=31,pw=cw-L-R,ph=ch-T-B,mid=T+ph*.54,amp=ph*.32;
+				ctx.clearRect(0,0,cw,ch);ctx.fillStyle='#0a1322';ctx.fillRect(0,0,cw,ch);ctx.strokeStyle='#1d2c43';ctx.lineWidth=1;
+				for(let i=0;i<=4;i++){const y=T+ph*i/4;ctx.beginPath();ctx.moveTo(L,y);ctx.lineTo(cw-R,y);ctx.stroke();}
+				ctx.strokeStyle='#526681';ctx.beginPath();ctx.moveTo(L,mid);ctx.lineTo(cw-R,mid);ctx.stroke();ctx.strokeStyle='#7187a6';ctx.lineWidth=2;ctx.beginPath();ctx.moveTo(L,T);ctx.lineTo(L,T+ph);ctx.moveTo(cw-R,T);ctx.lineTo(cw-R,T+ph);ctx.stroke();
+				const vals=[];let max=0;for(let i=0;i<=360;i++){const x=i/360,v=wave(x);vals.push({x,...v});max=Math.max(max,v.p);}const pScale=ph*.68/Math.max(max,.1);
+				ctx.beginPath();vals.forEach((v,i)=>{const x=L+v.x*pw,y=mid-v.p*pScale;if(i===0)ctx.moveTo(x,mid);ctx.lineTo(x,y);});ctx.lineTo(L+pw,mid);ctx.closePath();const fill=ctx.createLinearGradient(0,T,0,mid);fill.addColorStop(0,'rgba(84,230,255,.28)');fill.addColorStop(1,'rgba(84,230,255,.02)');ctx.fillStyle=fill;ctx.fill();
+				const line=(color,key,scale,width)=>{ctx.beginPath();vals.forEach((v,i)=>{const x=L+v.x*pw,y=mid-v[key]*scale;if(i===0)ctx.moveTo(x,y);else ctx.lineTo(x,y);});ctx.strokeStyle=color;ctx.lineWidth=width;ctx.lineJoin='round';ctx.stroke();};
+				line('#54e6ff','p',pScale,2.4);line('#c09aff','re',amp,1.5);line('#73efbd','im',amp,1.5);
+				ctx.fillStyle='#9aabc4';ctx.font='12px system-ui';ctx.textAlign='center';for(let i=0;i<=4;i++){const x=i/4;ctx.fillText(x.toFixed(2),L+x*pw,ch-9);}ctx.textAlign='left';ctx.fillText('ψ, |ψ|²',7,T+8);clock.textContent=`t = ${time.toFixed(2)}`;
+			}
+			function frame(now){if(playing&&last)time+=Math.min(now-last,50)*.00015;last=now;draw();requestAnimationFrame(frame);}
+			kInput.addEventListener('input',buildState);sInput.addEventListener('input',buildState);
+			playButton.addEventListener('click',()=>{playing=!playing;playButton.textContent=playing?'Pause':'Play';last=0;});
+			document.getElementById('reset').addEventListener('click',()=>{time=0;playing=true;last=0;playButton.textContent='Pause';});
+			addEventListener('resize',draw);buildState();requestAnimationFrame(frame);
+		})();
+	</script>
+</body>
+</html>

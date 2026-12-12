@@ -1,0 +1,303 @@
+<!doctype html>
+<html lang="en">
+<head>
+	<meta charset="utf-8">
+	<meta name="viewport" content="width=device-width, initial-scale=1">
+	<title>How a Speaker Works — Simulation</title>
+	<style>
+		:root {
+			color-scheme: dark;
+			--bg: #0b1020;
+			--panel: #151d32;
+			--text: #eef4ff;
+			--muted: #9cacc9;
+			--cyan: #54d9ff;
+			--violet: #9f8cff;
+		}
+		* { box-sizing: border-box; }
+		body {
+			margin: 0;
+			min-height: 100vh;
+			padding: 32px 18px;
+			display: grid;
+			place-items: center;
+			background: radial-gradient(ellipse at 50% 0%, #192747 0, var(--bg) 65%);
+			color: var(--text);
+			font: 16px/1.5 system-ui, -apple-system, Segoe UI, sans-serif;
+		}
+		main { width: min(940px, 100%); }
+		header { margin: 0 auto 22px; max-width: 700px; text-align: center; }
+		h1 { margin: 0 0 8px; font-size: clamp(1.7rem, 4vw, 2.5rem); letter-spacing: -.04em; }
+		header p { margin: 0; color: var(--muted); }
+		.simulation {
+			overflow: hidden;
+			border: 1px solid #293754;
+			border-radius: 20px;
+			background: linear-gradient(145deg, #18233b, #10182a 75%);
+			box-shadow: 0 24px 70px #0007;
+		}
+		canvas { display: block; width: 100%; height: auto; aspect-ratio: 900 / 430; }
+		.legend {
+			display: flex; justify-content: center; flex-wrap: wrap; gap: 20px;
+			padding: 0 16px 18px; color: var(--muted); font-size: .88rem;
+		}
+		.legend span { display: inline-flex; align-items: center; gap: 8px; }
+		.key { width: 18px; height: 3px; border-radius: 4px; background: var(--cyan); }
+		.key.particle { width: 8px; height: 8px; border-radius: 50%; background: var(--violet); }
+		.controls {
+			display: grid; grid-template-columns: auto minmax(150px, 1fr) minmax(150px, 1fr);
+			align-items: center; gap: 22px; padding: 20px 24px;
+			border-top: 1px solid #293754; background: #10182a;
+		}
+		.button-group { display: flex; gap: 10px; }
+		button {
+			min-width: 112px; padding: 10px 16px; border: 0; border-radius: 10px;
+			background: var(--cyan); color: #07121e; font: 700  .95rem system-ui, sans-serif;
+			cursor: pointer;
+		}
+		button:hover { filter: brightness(1.1); }
+		button:focus-visible, input:focus-visible { outline: 3px solid white; outline-offset: 3px; }
+		.control { display: grid; grid-template-columns: 1fr auto; gap: 7px 12px; align-items: center; }
+		.control label { color: #dce7fb; font-size: .9rem; }
+		output { color: var(--cyan); font-variant-numeric: tabular-nums; font-size: .9rem; }
+		input[type="range"] { grid-column: 1 / -1; width: 100%; accent-color: var(--cyan); cursor: pointer; }
+		.note { margin: 15px 4px 0; color: var(--muted); text-align: center; font-size: .84rem; }
+		@media (max-width: 620px) {
+			body { padding: 22px 12px; }
+			.controls { grid-template-columns: 1fr 1fr; gap: 18px 14px; padding: 17px; }
+			.button-group { grid-column: 1 / -1; width: 100%; }
+			.button-group button { flex: 1; min-width: 0; }
+		}
+		@media (prefers-reduced-motion: reduce) { * { scroll-behavior: auto !important; } }
+	</style>
+</head>
+<body>
+	<main>
+		<header>
+			<h1>How a Speaker Works</h1>
+			<p>An alternating electrical signal moves the speaker cone, creating compressions and rarefactions in the air.</p>
+		</header>
+		<section class="simulation" aria-label="Interactive speaker sound-wave simulation">
+			<canvas id="scene" role="img" aria-label="Animated speaker cone producing sound waves and moving air particles"></canvas>
+			<div class="legend" aria-hidden="true">
+				<span><i class="key"></i> Sound pressure waves</span>
+				<span><i class="key particle"></i> Air particles oscillating</span>
+			</div>
+			<div class="controls">
+				<div class="button-group">
+					<button id="toggle" type="button" aria-pressed="true">Pause animation</button>
+					<button id="soundToggle" type="button" aria-pressed="false">Generate sound</button>
+				</div>
+				<div class="control">
+					<label for="frequency">Signal frequency</label>
+					<output id="frequencyValue" for="frequency">2.0 Hz</output>
+					<input id="frequency" type="range" min="0.5" max="5" step="0.1" value="2">
+				</div>
+				<div class="control">
+					<label for="amplitude">Cone amplitude</label>
+					<output id="amplitudeValue" for="amplitude">65%</output>
+					<input id="amplitude" type="range" min="10" max="100" step="1" value="65">
+				</div>
+			</div>
+		</section>
+		<p class="note">Higher frequency means more vibrations per second. Amplitude controls how far the cone moves.</p>
+	</main>
+	<script>
+		(() => {
+			const canvas = document.getElementById('scene');
+			const ctx = canvas.getContext('2d');
+			const frequency = document.getElementById('frequency');
+			const amplitude = document.getElementById('amplitude');
+			const frequencyValue = document.getElementById('frequencyValue');
+			const amplitudeValue = document.getElementById('amplitudeValue');
+			const toggle = document.getElementById('toggle');
+			const soundToggle = document.getElementById('soundToggle');
+			let phase = 0;
+			let lastTime = 0;
+			let playing = true;
+			let width = 900;
+			let height = 430;
+			let pixelRatio = 1;
+			let audioContext = null;
+			let oscillator = null;
+			let gainNode = null;
+			let soundPlaying = false;
+
+			function getAudioFrequency() {
+				return 80 * Number(frequency.value);
+			}
+
+			function startSound() {
+				const AudioContext = window.AudioContext || window.webkitAudioContext;
+				if (!AudioContext) return;
+				if (!audioContext) {
+					audioContext = new AudioContext();
+					oscillator = audioContext.createOscillator();
+					gainNode = audioContext.createGain();
+					oscillator.type = 'sine';
+					gainNode.gain.value = Number(amplitude.value) / 100 * 0.25;
+					oscillator.connect(gainNode);
+					gainNode.connect(audioContext.destination);
+					oscillator.start();
+				}
+				if (audioContext.state === 'suspended') audioContext.resume();
+				oscillator.frequency.setTargetAtTime(getAudioFrequency(), audioContext.currentTime, 0.02);
+				gainNode.gain.setTargetAtTime(Number(amplitude.value) / 100 * 0.25, audioContext.currentTime, 0.02);
+				soundPlaying = true;
+				soundToggle.textContent = 'Stop sound';
+				soundToggle.setAttribute('aria-pressed', 'true');
+			}
+
+			function stopSound() {
+				if (!audioContext || !gainNode) return;
+				gainNode.gain.setTargetAtTime(0, audioContext.currentTime, 0.02);
+				soundPlaying = false;
+				soundToggle.textContent = 'Generate sound';
+				soundToggle.setAttribute('aria-pressed', 'false');
+			}
+
+			function resize() {
+				const rect = canvas.getBoundingClientRect();
+				pixelRatio = Math.min(window.devicePixelRatio || 1, 2);
+				width = rect.width;
+				height = rect.width * 430 / 900;
+				canvas.width = Math.round(width * pixelRatio);
+				canvas.height = Math.round(height * pixelRatio);
+				ctx.setTransform(pixelRatio, 0, 0, pixelRatio, 0, 0);
+				draw();
+			}
+
+			function draw() {
+				const scale = width / 900;
+				const midY = height * 0.49;
+				const boxX = width * 0.095;
+				const boxW = width * 0.255;
+				const boxH = height * 0.57;
+				const frontX = boxX + boxW;
+				const coneTravel = width * 0.028 * (Number(amplitude.value) / 100);
+				const coneX = frontX + Math.sin(phase) * coneTravel;
+				const waveColor = '#54d9ff';
+
+				ctx.clearRect(0, 0, width, height);
+				// Subtle centerline and sound-field guide.
+				ctx.save();
+				ctx.setLineDash([4 * scale, 8 * scale]);
+				ctx.strokeStyle = '#34435f';
+				ctx.lineWidth = 1;
+				ctx.beginPath(); ctx.moveTo(width * .06, midY); ctx.lineTo(width * .94, midY); ctx.stroke();
+				ctx.restore();
+
+				// Expanding pressure wavefronts, with brightness varying with the signal.
+				const waveStart = coneX + width * .035;
+				const maxRadius = width * .59;
+				for (let i = 0; i < 5; i++) {
+					const progress = ((phase / (Math.PI * 2) + i / 5) % 1);
+					const radius = width * .025 + progress * maxRadius;
+					if (waveStart + radius < width * .98) {
+						ctx.beginPath();
+						ctx.arc(waveStart, midY, radius, -Math.PI * .39, Math.PI * .39);
+						ctx.strokeStyle = waveColor;
+						ctx.globalAlpha = (1 - progress) * .46;
+						ctx.lineWidth = (2.4 - progress) * scale;
+						ctx.stroke();
+					}
+				}
+				ctx.globalAlpha = 1;
+
+				// Air particles move back and forth along the direction of sound travel.
+				for (let row = -2; row <= 2; row++) {
+					for (let col = 0; col < 12; col++) {
+						const baseX = width * .43 + col * width * .043;
+						const displacement = Math.sin(phase - col * .78) * width * .009 * (Number(amplitude.value) / 65);
+						const x = baseX + displacement;
+						const y = midY + row * height * .075;
+						const strength = .45 + .45 * Math.abs(Math.sin(phase - col * .78));
+						ctx.beginPath();
+						ctx.arc(x, y, (2.4 + strength) * scale, 0, Math.PI * 2);
+						ctx.fillStyle = `rgba(159, 140, 255, ${strength})`;
+						ctx.fill();
+					}
+				}
+
+				// Speaker cabinet.
+				const cabinet = ctx.createLinearGradient(boxX, 0, frontX, 0);
+				cabinet.addColorStop(0, '#33435f'); cabinet.addColorStop(1, '#1b2942');
+				ctx.fillStyle = cabinet;
+				ctx.strokeStyle = '#627493'; ctx.lineWidth = 2 * scale;
+				roundedRect(boxX, midY - boxH / 2, boxW, boxH, 13 * scale);
+				ctx.fill(); ctx.stroke();
+				ctx.fillStyle = '#111a2b';
+				roundedRect(boxX + boxW * .1, midY - boxH * .39, boxW * .8, boxH * .78, 8 * scale);
+				ctx.fill();
+
+				// Magnet, voice coil, and flexible cone.
+				ctx.fillStyle = '#8291aa';
+				roundedRect(boxX + boxW * .17, midY - boxH * .21, boxW * .17, boxH * .42, 5 * scale);
+				ctx.fill();
+				ctx.fillStyle = '#54d9ff';
+				roundedRect(boxX + boxW * .34, midY - boxH * .1, boxW * .09, boxH * .2, 4 * scale);
+				ctx.fill();
+				ctx.beginPath();
+				ctx.moveTo(frontX - width * .012, midY - boxH * .39);
+				ctx.lineTo(coneX, midY - boxH * .12);
+				ctx.lineTo(coneX, midY + boxH * .12);
+				ctx.lineTo(frontX - width * .012, midY + boxH * .39);
+				ctx.closePath();
+				ctx.fillStyle = '#667997'; ctx.strokeStyle = '#b3c5df'; ctx.lineWidth = 2 * scale;
+				ctx.fill(); ctx.stroke();
+				ctx.beginPath(); ctx.ellipse(coneX, midY, width * .018, boxH * .13, 0, 0, Math.PI * 2);
+				ctx.fillStyle = '#293a56'; ctx.fill(); ctx.stroke();
+
+				// Labels.
+				ctx.textAlign = 'center'; ctx.font = `${12 * scale}px system-ui, sans-serif`;
+				ctx.fillStyle = '#b8c7df';
+				ctx.fillText('MAGNET', boxX + boxW * .255, midY + boxH * .48);
+				ctx.fillText('VOICE COIL', boxX + boxW * .385, midY - boxH * .27);
+				ctx.fillStyle = waveColor;
+				ctx.fillText('SOUND TRAVELS THROUGH AIR  →', width * .69, height * .91);
+			}
+
+			function roundedRect(x, y, w, h, r) {
+				ctx.beginPath();
+				ctx.roundRect(x, y, w, h, r);
+			}
+
+			function animate(time) {
+				if (playing) {
+					const dt = lastTime ? Math.min((time - lastTime) / 1000, .05) : 0;
+					phase += dt * Number(frequency.value) * Math.PI * 2;
+					draw();
+				}
+				lastTime = time;
+				requestAnimationFrame(animate);
+			}
+
+			frequency.addEventListener('input', () => {
+				frequencyValue.value = `${Number(frequency.value).toFixed(1)} Hz`;
+				if (soundPlaying && oscillator && audioContext) {
+					oscillator.frequency.setTargetAtTime(getAudioFrequency(), audioContext.currentTime, 0.02);
+				}
+			});
+			amplitude.addEventListener('input', () => {
+				amplitudeValue.value = `${amplitude.value}%`;
+				if (soundPlaying && gainNode && audioContext) {
+					gainNode.gain.setTargetAtTime(Number(amplitude.value) / 100 * 0.25, audioContext.currentTime, 0.02);
+				}
+				draw();
+			});
+			toggle.addEventListener('click', () => {
+				playing = !playing;
+				toggle.textContent = playing ? 'Pause animation' : 'Resume animation';
+				toggle.setAttribute('aria-pressed', String(playing));
+			});
+			soundToggle.addEventListener('click', () => {
+				if (soundPlaying) stopSound();
+				else startSound();
+			});
+			window.addEventListener('resize', resize);
+			resize();
+			requestAnimationFrame(animate);
+		})();
+	</script>
+</body>
+</html>

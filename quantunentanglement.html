@@ -1,0 +1,242 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+	<meta charset="UTF-8">
+	<meta name="viewport" content="width=device-width, initial-scale=1.0">
+	<title>Quantum Entanglement Simulator</title>
+	<style>
+		:root {
+			color-scheme: dark;
+			--bg: #090d1a;
+			--panel: #121a2d;
+			--line: #293653;
+			--text: #edf2ff;
+			--muted: #a5b1ce;
+			--cyan: #66e4ff;
+			--pink: #ff79ba;
+		}
+		* { box-sizing: border-box; }
+		body {
+			margin: 0;
+			min-height: 100vh;
+			padding: 28px 18px;
+			color: var(--text);
+			font: 16px/1.5 system-ui, -apple-system, Segoe UI, sans-serif;
+			background: radial-gradient(ellipse at 50% 0, #172342, var(--bg) 62%);
+		}
+		main { width: min(1050px, 100%); margin: 0 auto; }
+		h1 { margin: 0 0 6px; font-size: clamp(1.7rem, 4vw, 2.5rem); }
+		.intro, .hint { color: var(--muted); }
+		.intro { margin: 0 0 22px; }
+		.panel {
+			padding: 20px;
+			margin: 16px 0;
+			border: 1px solid var(--line);
+			border-radius: 16px;
+			background: color-mix(in srgb, var(--panel) 92%, transparent);
+			box-shadow: 0 14px 40px #0003;
+		}
+		.controls { display: grid; grid-template-columns: repeat(auto-fit, minmax(190px, 1fr)); gap: 18px; }
+		.control label { display: flex; justify-content: space-between; gap: 10px; margin-bottom: 8px; font-weight: 650; }
+		.control output { color: var(--cyan); font-variant-numeric: tabular-nums; }
+		input[type="range"] { width: 100%; accent-color: var(--cyan); }
+		input[type="number"] {
+			width: 74px; padding: 6px 8px; color: var(--text); background: #0b1120;
+			border: 1px solid var(--line); border-radius: 7px;
+		}
+		.buttons { display: flex; flex-wrap: wrap; gap: 10px; margin-top: 20px; }
+		button {
+			padding: 10px 16px; border: 0; border-radius: 9px; cursor: pointer;
+			color: #07101e; background: var(--cyan); font: inherit; font-weight: 750;
+		}
+		button.secondary { color: var(--text); background: #283550; }
+		button:hover { filter: brightness(1.12); }
+		button:focus-visible, input:focus-visible { outline: 2px solid white; outline-offset: 3px; }
+		canvas { display: block; width: 100%; height: 300px; border-radius: 12px; background: #0b1120; }
+		.stats { display: grid; grid-template-columns: repeat(auto-fit, minmax(145px, 1fr)); gap: 10px; margin-top: 14px; }
+		.stat { padding: 12px; border-radius: 10px; background: #0b1120; color: var(--muted); }
+		.stat strong { display: block; color: var(--text); font-size: 1.3rem; font-variant-numeric: tabular-nums; }
+		.formula { color: var(--muted); }
+		.formula code { color: #d7c6ff; font-size: 1rem; }
+		.hint { margin-bottom: 0; font-size: .9rem; }
+		@media (max-width: 520px) { body { padding: 20px 12px; } .panel { padding: 15px; } canvas { height: 250px; } }
+	</style>
+</head>
+<body>
+	<main>
+		<h1>Quantum Entanglement Simulator</h1>
+		<p class="intro">Adjust the measurement settings, then generate pairs to explore the correlations of an ideal spin-singlet state.</p>
+
+		<section class="panel" aria-label="Simulation inputs">
+			<div class="controls">
+				<div class="control">
+					<label for="aliceAngle">Alice's setting <output id="aliceValue">0°</output></label>
+					<input id="aliceAngle" type="range" min="0" max="180" value="0" aria-label="Alice measurement angle">
+				</div>
+				<div class="control">
+					<label for="bobAngle">Bob's setting <output id="bobValue">45°</output></label>
+					<input id="bobAngle" type="range" min="0" max="180" value="45" aria-label="Bob measurement angle">
+				</div>
+				<div class="control">
+					<label for="pairCount">Pairs per run <span>1–5000</span></label>
+					<input id="pairCount" type="number" min="1" max="5000" step="1" value="500">
+				</div>
+			</div>
+			<div class="buttons">
+				<button id="runButton" type="button">Measure pairs</button>
+				<button id="autoButton" class="secondary" type="button" aria-pressed="false">Start animation</button>
+				<button id="resetButton" class="secondary" type="button">Reset</button>
+			</div>
+			<p class="hint">The animation illustrates correlated measurement outcomes; it is not a model of particles communicating between detectors.</p>
+		</section>
+
+		<section class="panel" aria-label="Entangled pair animation and results">
+			<canvas id="scene" aria-label="Animated visualization of two entangled particles and their measurement axes"></canvas>
+			<div class="stats" aria-live="polite">
+				<div class="stat">Pairs measured<strong id="measured">0</strong></div>
+				<div class="stat">Same results<strong id="sameCount">0</strong></div>
+				<div class="stat">Different results<strong id="differentCount">0</strong></div>
+				<div class="stat">Measured correlation<strong id="measuredCorr">—</strong></div>
+				<div class="stat">Quantum prediction<strong id="predictedCorr">−0.707</strong></div>
+			</div>
+		</section>
+
+		<section class="panel formula">
+			<strong>Model:</strong> For a singlet pair, the predicted correlation is
+			<code>E(a,b) = −cos(a − b)</code>. Each measurement is individually random; the correlation appears when the results are compared.
+		</section>
+	</main>
+
+	<script>
+		const aliceInput = document.getElementById('aliceAngle');
+		const bobInput = document.getElementById('bobAngle');
+		const countInput = document.getElementById('pairCount');
+		const canvas = document.getElementById('scene');
+		const ctx = canvas.getContext('2d');
+		const state = { total: 0, same: 0, different: 0, animation: 0, auto: false, lastRun: 0 };
+
+		function resizeCanvas() {
+			const ratio = window.devicePixelRatio || 1;
+			const rect = canvas.getBoundingClientRect();
+			canvas.width = Math.round(rect.width * ratio);
+			canvas.height = Math.round(rect.height * ratio);
+			ctx.setTransform(ratio, 0, 0, ratio, 0, 0);
+			drawScene();
+		}
+
+		function theoreticalCorrelation() {
+			const difference = (Number(aliceInput.value) - Number(bobInput.value)) * Math.PI / 180;
+			return -Math.cos(difference);
+		}
+
+		function updateLabels() {
+			document.getElementById('aliceValue').textContent = `${aliceInput.value}°`;
+			document.getElementById('bobValue').textContent = `${bobInput.value}°`;
+			document.getElementById('predictedCorr').textContent = theoreticalCorrelation().toFixed(3);
+			drawScene();
+		}
+
+		function updateStats() {
+			document.getElementById('measured').textContent = state.total.toLocaleString();
+			document.getElementById('sameCount').textContent = state.same.toLocaleString();
+			document.getElementById('differentCount').textContent = state.different.toLocaleString();
+			const correlation = state.total ? (state.same - state.different) / state.total : null;
+			document.getElementById('measuredCorr').textContent = correlation === null ? '—' : correlation.toFixed(3);
+		}
+
+		// Sample the joint distribution P(A,B) = (1 + A·B·E)/4 for outcomes ±1.
+		function measurePairs() {
+			const amount = Math.max(1, Math.min(5000, Math.floor(Number(countInput.value) || 1)));
+			countInput.value = amount;
+			const correlation = theoreticalCorrelation();
+			for (let i = 0; i < amount; i++) {
+				const alice = Math.random() < 0.5 ? -1 : 1;
+				const bobSameProbability = (1 + correlation) / 2;
+				const bob = Math.random() < bobSameProbability ? alice : -alice;
+				if (alice === bob) state.same++;
+				else state.different++;
+			}
+			state.total += amount;
+			state.lastRun = performance.now();
+			updateStats();
+			drawScene();
+		}
+
+		function drawArrow(x, y, angle, length, color, label) {
+			const endX = x + Math.cos(angle) * length;
+			const endY = y - Math.sin(angle) * length;
+			ctx.strokeStyle = color;
+			ctx.fillStyle = color;
+			ctx.lineWidth = 3;
+			ctx.beginPath(); ctx.moveTo(x, y); ctx.lineTo(endX, endY); ctx.stroke();
+			ctx.beginPath();
+			ctx.moveTo(endX, endY);
+			ctx.lineTo(endX - 9 * Math.cos(angle - 0.45), endY + 9 * Math.sin(angle - 0.45));
+			ctx.lineTo(endX - 9 * Math.cos(angle + 0.45), endY + 9 * Math.sin(angle + 0.45));
+			ctx.closePath(); ctx.fill();
+			ctx.font = '13px system-ui'; ctx.fillText(label, endX + 8, endY - 5);
+		}
+
+		function drawScene() {
+			if (!ctx || !canvas.width) return;
+			const width = canvas.clientWidth;
+			const height = canvas.clientHeight;
+			ctx.clearRect(0, 0, width, height);
+			const mid = width / 2;
+			const cy = height / 2;
+			const orbit = Math.min(80, width * 0.12);
+			const phase = performance.now() / 900;
+			const ax = mid - Math.min(170, width * 0.25);
+			const bx = mid + Math.min(170, width * 0.25);
+
+			ctx.setLineDash([5, 7]); ctx.strokeStyle = '#34415d'; ctx.lineWidth = 1;
+			ctx.beginPath(); ctx.moveTo(ax + 18, cy); ctx.lineTo(bx - 18, cy); ctx.stroke(); ctx.setLineDash([]);
+			ctx.font = '600 15px system-ui'; ctx.textAlign = 'center';
+			ctx.fillStyle = '#66e4ff'; ctx.fillText('ALICE', ax, 30);
+			ctx.fillStyle = '#ff79ba'; ctx.fillText('BOB', bx, 30);
+			ctx.textAlign = 'left';
+
+			[[ax, '#66e4ff'], [bx, '#ff79ba']].forEach(([x, color]) => {
+				ctx.strokeStyle = '#26334d'; ctx.lineWidth = 2;
+				ctx.beginPath(); ctx.arc(x, cy, orbit, 0, Math.PI * 2); ctx.stroke();
+				const px = x + Math.cos(phase) * orbit;
+				const py = cy + Math.sin(phase) * orbit * 0.48;
+				ctx.shadowBlur = 18; ctx.shadowColor = color; ctx.fillStyle = color;
+				ctx.beginPath(); ctx.arc(px, py, 8, 0, Math.PI * 2); ctx.fill(); ctx.shadowBlur = 0;
+			});
+			const angleA = Number(aliceInput.value) * Math.PI / 180;
+			const angleB = Number(bobInput.value) * Math.PI / 180;
+			drawArrow(ax, cy, angleA, 42, '#66e4ff', `${aliceInput.value}°`);
+			drawArrow(bx, cy, angleB, 42, '#ff79ba', `${bobInput.value}°`);
+			ctx.textAlign = 'center'; ctx.fillStyle = '#a5b1ce'; ctx.font = '13px system-ui';
+			ctx.fillText('Entangled pair', mid, height - 19);
+			ctx.textAlign = 'left';
+		}
+
+		function animate(now) {
+			drawScene();
+			if (state.auto && now - state.lastRun > 1100) measurePairs();
+			state.animation = requestAnimationFrame(animate);
+		}
+
+		document.getElementById('runButton').addEventListener('click', measurePairs);
+		document.getElementById('resetButton').addEventListener('click', () => {
+			state.total = state.same = state.different = 0;
+			updateStats(); drawScene();
+		});
+		document.getElementById('autoButton').addEventListener('click', event => {
+			state.auto = !state.auto;
+			event.currentTarget.textContent = state.auto ? 'Pause animation' : 'Start animation';
+			event.currentTarget.setAttribute('aria-pressed', String(state.auto));
+			if (state.auto) state.lastRun = performance.now();
+		});
+		aliceInput.addEventListener('input', updateLabels);
+		bobInput.addEventListener('input', updateLabels);
+		window.addEventListener('resize', resizeCanvas);
+		updateLabels();
+		updateStats();
+		resizeCanvas();
+		state.animation = requestAnimationFrame(animate);
+	</script>
+</body>
+</html>

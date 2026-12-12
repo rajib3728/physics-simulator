@@ -1,0 +1,214 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+	<meta charset="UTF-8">
+	<meta name="viewport" content="width=device-width, initial-scale=1">
+	<title>Quantum Key Distribution — BB84 Simulation</title>
+	<style>
+		:root {
+			color-scheme: dark;
+			--bg: #090f1d;
+			--panel: #111a2b;
+			--line: #25334b;
+			--text: #ecf3ff;
+			--muted: #9aabc4;
+			--cyan: #54d9e8;
+			--violet: #ad8cff;
+			--green: #67e6ab;
+			--orange: #ffc078;
+		}
+		* { box-sizing: border-box; }
+		body {
+			margin: 0; min-height: 100vh; padding: 28px 18px 42px;
+			background: radial-gradient(ellipse at 50% -20%, #1b2b48 0, var(--bg) 62%);
+			color: var(--text); font: 15px/1.5 system-ui, -apple-system, Segoe UI, sans-serif;
+		}
+		main { width: min(1050px, 100%); margin: auto; }
+		header { text-align: center; margin: 4px 0 25px; }
+		.eyebrow { color: var(--cyan); text-transform: uppercase; letter-spacing: .16em; font-size: .73rem; font-weight: 750; }
+		h1 { margin: 7px 0 5px; font-size: clamp(1.8rem, 5vw, 2.8rem); line-height: 1.12; }
+		header p { color: var(--muted); margin: 9px auto 0; max-width: 650px; }
+		.card { background: color-mix(in srgb, var(--panel) 94%, transparent); border: 1px solid var(--line); border-radius: 16px; box-shadow: 0 16px 45px #0003; }
+		.controls { display: flex; flex-wrap: wrap; align-items: end; gap: 12px; padding: 16px; margin-bottom: 15px; }
+		.field { display: grid; gap: 5px; color: var(--muted); font-size: .8rem; }
+		select, button { font: inherit; color: var(--text); background: #17243a; border: 1px solid #34445e; border-radius: 9px; padding: 9px 13px; }
+		select:focus-visible, button:focus-visible, input:focus-visible { outline: 2px solid var(--cyan); outline-offset: 2px; }
+		button { cursor: pointer; font-weight: 650; transition: background .18s, transform .18s; }
+		button:hover:not(:disabled) { background: #243650; transform: translateY(-1px); }
+		button:disabled { opacity: .48; cursor: not-allowed; }
+		.primary { color: #07151b; background: var(--cyan); border-color: var(--cyan); }
+		.primary:hover:not(:disabled) { background: #8ceaf2; }
+		.spacer { flex: 1; }
+		.status { min-width: 130px; color: var(--muted); font-size: .85rem; text-align: right; }
+		.status strong { color: var(--cyan); }
+		.scene { padding: 20px; overflow: hidden; }
+		.lane { display: grid; grid-template-columns: 90px 1fr 90px; gap: 10px; align-items: center; min-height: 112px; }
+		.person { display: grid; justify-items: center; gap: 4px; font-weight: 700; }
+		.avatar { width: 48px; height: 48px; border-radius: 50%; display: grid; place-items: center; font-size: 1.35rem; background: #1c3850; border: 1px solid #3c7289; }
+		.person.bob .avatar { background: #30264d; border-color: #7152a8; }
+		.person small { color: var(--muted); font-weight: 450; }
+		.channel { position: relative; height: 58px; display: flex; align-items: center; }
+		.beam { height: 2px; width: 100%; background: linear-gradient(90deg, #54d9e855, #ad8cff88, #54d9e855); }
+		.channel-label { position: absolute; top: -1px; left: 50%; transform: translate(-50%, -50%); color: var(--muted); background: var(--panel); padding: 0 9px; font-size: .75rem; white-space: nowrap; }
+		.photon { position: absolute; top: 50%; left: 0; width: 33px; height: 33px; display: grid; place-items: center; transform: translate(-50%, -50%); border-radius: 50%; color: #07151b; background: var(--cyan); box-shadow: 0 0 20px #54d9e899; font-size: .78rem; font-weight: 800; opacity: 0; }
+		.photon.moving { opacity: 1; animation: travel 1.15s ease-in-out forwards; }
+		@keyframes travel { from { left: 0; } to { left: 100%; } }
+		.legend { display: flex; flex-wrap: wrap; gap: 9px 18px; color: var(--muted); font-size: .78rem; justify-content: center; padding: 10px 0 0; }
+		.legend b { color: var(--text); }
+		.table-wrap { margin-top: 15px; overflow: auto; max-height: 390px; }
+		table { border-collapse: collapse; width: 100%; min-width: 650px; font-variant-numeric: tabular-nums; }
+		th, td { padding: 10px 12px; border-bottom: 1px solid #25334b; text-align: center; }
+		th { position: sticky; top: 0; z-index: 1; background: #172238; color: var(--muted); font-size: .75rem; font-weight: 650; }
+		td:first-child, th:first-child { text-align: left; }
+		tbody tr:last-child td { border-bottom: 0; }
+		.bit { display: inline-grid; place-items: center; width: 25px; height: 25px; border-radius: 7px; background: #1a2a3e; font-weight: 750; }
+		.basis { color: var(--violet); font-weight: 750; }
+		.match { color: var(--green); } .discard { color: #718099; } .error { color: #ff9a9a; }
+		.summary { display: grid; grid-template-columns: repeat(4, 1fr); gap: 10px; margin-top: 14px; }
+		.stat { border: 1px solid var(--line); background: #0e1727; border-radius: 11px; padding: 12px; }
+		.stat span { display: block; color: var(--muted); font-size: .75rem; }
+		.stat strong { display: block; margin-top: 3px; font-size: 1.25rem; }
+		.note { color: var(--muted); font-size: .78rem; margin: 15px 3px 0; }
+		@media (max-width: 600px) {
+			body { padding: 20px 12px 30px; }
+			.lane { grid-template-columns: 62px 1fr 62px; gap: 5px; }
+			.avatar { width: 40px; height: 40px; }
+			.controls { align-items: stretch; }
+			.controls > * { flex: 1; }
+			.spacer { display: none; }
+			.status { text-align: left; }
+			.scene { padding: 14px; }
+			.summary { grid-template-columns: repeat(2, 1fr); }
+		}
+		@media (prefers-reduced-motion: reduce) { *, *::before, *::after { animation-duration: .01ms !important; transition-duration: .01ms !important; } }
+	</style>
+</head>
+<body>
+	<main>
+		<header>
+			<div class="eyebrow">Interactive physics lab</div>
+			<h1>Quantum Key Distribution</h1>
+			<p>Explore BB84: Alice sends randomly prepared photon bits, Bob measures them in random bases, and they keep only the matching-basis results.</p>
+		</header>
+
+		<section class="controls card" aria-label="Simulation controls">
+			<label class="field" for="count">Photons to send
+				<select id="count"><option>8</option><option selected>16</option><option>32</option><option>64</option></select>
+			</label>
+			<button class="primary" id="start">▶ Run simulation</button>
+			<button id="step" title="Send the next photon">Next photon</button>
+			<button id="reset">↻ Reset</button>
+			<span class="spacer"></span>
+			<div class="status" id="status" aria-live="polite">Ready to start</div>
+		</section>
+
+		<section class="scene card" aria-label="Photon transmission animation">
+			<div class="lane">
+				<div class="person"><div class="avatar" aria-hidden="true">A</div>Alice<small>sender</small></div>
+				<div class="channel"><span class="channel-label">quantum channel · single photons</span><div class="beam"></div><div class="photon" id="photon" aria-hidden="true">0</div></div>
+				<div class="person bob"><div class="avatar" aria-hidden="true">B</div>Bob<small>receiver</small></div>
+			</div>
+			<div class="legend"><span><b>+</b> rectilinear basis</span><span><b>×</b> diagonal basis</span><span class="match">✓ bases match: keep</span><span class="discard">— differ: discard</span></div>
+		</section>
+
+		<section class="summary" aria-label="Simulation results">
+			<div class="stat"><span>Photons sent</span><strong id="sent">0</strong></div>
+			<div class="stat"><span>Bases matched</span><strong id="matched">0</strong></div>
+			<div class="stat"><span>Sifted key bits</span><strong id="keylen">0</strong></div>
+			<div class="stat"><span>Key agreement</span><strong id="agreement">—</strong></div>
+		</section>
+
+		<section class="table-wrap card" aria-label="Photon-by-photon results">
+			<table>
+				<thead><tr><th>#</th><th>Alice bit</th><th>Alice basis</th><th>Bob basis</th><th>Bob result</th><th>Public comparison</th></tr></thead>
+				<tbody id="results"><tr><td colspan="6" style="color:#9aabc4;text-align:center;padding:24px">Run the simulation to send photons.</td></tr></tbody>
+			</table>
+		</section>
+		<p class="note">Idealized educational model: when the bases match, Bob gets Alice’s bit; when they differ, the result is random. Real QKD requires additional authenticated classical communication, error correction, and privacy amplification. This animation is not a security test.</p>
+	</main>
+
+	<script>
+		(() => {
+			const $ = id => document.getElementById(id);
+			const countSelect = $('count');
+			const startButton = $('start');
+			const stepButton = $('step');
+			const photon = $('photon');
+			const rows = $('results');
+			const state = { total: 16, sent: 0, timer: null, data: [] };
+			const basisSymbol = basis => basis === 0 ? '+' : '×';
+
+			function updateSummary() {
+				const kept = state.data.filter(item => item.match);
+				const agreements = kept.filter(item => item.alice === item.bob).length;
+				$('sent').textContent = state.sent;
+				$('matched').textContent = kept.length;
+				$('keylen').textContent = kept.length;
+				$('agreement').textContent = kept.length ? `${Math.round(100 * agreements / kept.length)}%` : '—';
+			}
+
+			function sendPhoton() {
+				if (state.sent >= state.total) return finish();
+				const alice = Math.random() < .5 ? 0 : 1;
+				const aliceBasis = Math.random() < .5 ? 0 : 1;
+				const bobBasis = Math.random() < .5 ? 0 : 1;
+				const match = aliceBasis === bobBasis;
+				const bob = match ? alice : (Math.random() < .5 ? 0 : 1);
+				const item = { alice, aliceBasis, bobBasis, bob, match };
+				state.data.push(item);
+				state.sent++;
+
+				if (state.sent === 1) rows.innerHTML = '';
+				const row = document.createElement('tr');
+				row.innerHTML = `<td>${state.sent}</td><td><span class="bit">${alice}</span></td><td class="basis">${basisSymbol(aliceBasis)}</td><td class="basis">${basisSymbol(bobBasis)}</td><td><span class="bit ${match || bob === alice ? '' : 'error'}">${bob}</span></td><td class="${match ? 'match' : 'discard'}">${match ? '✓ keep' : '— discard'}</td>`;
+				rows.appendChild(row);
+				row.scrollIntoView({ block: 'nearest', behavior: 'smooth' });
+				photon.textContent = alice;
+				photon.classList.remove('moving');
+				void photon.offsetWidth;
+				photon.classList.add('moving');
+				$('status').innerHTML = `Sending <strong>${state.sent} / ${state.total}</strong>`;
+				updateSummary();
+				if (state.sent >= state.total) finish();
+			}
+
+			function finish() {
+				clearInterval(state.timer);
+				state.timer = null;
+				startButton.disabled = true;
+				stepButton.disabled = true;
+				$('status').innerHTML = '<strong>Transmission complete</strong>';
+			}
+
+			function run() {
+				if (state.timer || state.sent >= state.total) return;
+				startButton.disabled = true;
+				stepButton.disabled = true;
+				$('status').textContent = 'Transmitting…';
+				state.timer = setInterval(() => {
+					if (state.sent >= state.total) return finish();
+					sendPhoton();
+				}, 650);
+			}
+
+			startButton.addEventListener('click', run);
+			stepButton.addEventListener('click', sendPhoton);
+			$('reset').addEventListener('click', () => {
+				clearInterval(state.timer);
+				state.timer = null;
+				state.total = Number(countSelect.value);
+				state.sent = 0;
+				state.data = [];
+				rows.innerHTML = '<tr><td colspan="6" style="color:#9aabc4;text-align:center;padding:24px">Run the simulation to send photons.</td></tr>';
+				photon.classList.remove('moving');
+				startButton.disabled = false;
+				stepButton.disabled = false;
+				$('status').textContent = 'Ready to start';
+				updateSummary();
+			});
+			countSelect.addEventListener('change', () => $('reset').click());
+			updateSummary();
+		})();
+	</script>
+</body>
+</html>
