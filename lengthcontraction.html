@@ -1,0 +1,203 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+	<meta charset="UTF-8">
+	<meta name="viewport" content="width=device-width, initial-scale=1.0">
+	<title>Length Contraction | Relativity Lab</title>
+	<style>
+		:root {
+			color-scheme: dark;
+			--bg: #0b1020;
+			--panel: #121a2d;
+			--muted: #9aabc7;
+			--text: #eef4ff;
+			--cyan: #54d9f4;
+			--pink: #ff78ad;
+			--line: #283650;
+		}
+		* { box-sizing: border-box; }
+		body {
+			margin: 0;
+			min-height: 100vh;
+			padding: 32px 18px;
+			color: var(--text);
+			background: radial-gradient(ellipse at 50% -20%, #1c3150 0, var(--bg) 58%);
+			font: 16px/1.5 system-ui, -apple-system, Segoe UI, sans-serif;
+		}
+		main { width: min(940px, 100%); margin: 0 auto; }
+		header { margin: 0 0 22px; }
+		.eyebrow { color: var(--cyan); font-size: .75rem; font-weight: 750; letter-spacing: .16em; text-transform: uppercase; }
+		h1 { margin: 5px 0 8px; font-size: clamp(2rem, 5vw, 3rem); line-height: 1.1; letter-spacing: -.04em; }
+		header p { max-width: 650px; margin: 0; color: var(--muted); }
+		.card { overflow: hidden; border: 1px solid var(--line); border-radius: 18px; background: color-mix(in srgb, var(--panel) 94%, transparent); box-shadow: 0 24px 70px #0005; }
+		.controls { display: grid; grid-template-columns: 1fr auto; gap: 20px; align-items: center; padding: 20px 24px; border-bottom: 1px solid var(--line); }
+		.slider-heading { display: flex; justify-content: space-between; gap: 12px; margin-bottom: 10px; font-weight: 650; }
+		output { color: var(--cyan); font-variant-numeric: tabular-nums; }
+		input[type="range"] { width: 100%; accent-color: var(--cyan); cursor: pointer; }
+		button { min-width: 112px; padding: 10px 16px; border: 1px solid #3b5578; border-radius: 10px; color: var(--text); background: #1b2a42; font: inherit; font-weight: 650; cursor: pointer; }
+		button:hover { border-color: var(--cyan); }
+		button:focus-visible, input:focus-visible { outline: 2px solid var(--cyan); outline-offset: 3px; }
+		.visual { padding: 12px 18px 4px; }
+		svg { display: block; width: 100%; height: auto; overflow: visible; }
+		.track { stroke: #34425b; stroke-width: 2; }
+		.tick { stroke: #566783; stroke-width: 1; }
+		.axis-label { fill: #8495b1; font-size: 12px; }
+		.row-title { fill: #cbd7e9; font-size: 14px; font-weight: 650; }
+		.rod-rest { fill: #54d9f4; }
+		.rod-moving { fill: #ff78ad; }
+		.endpoint { stroke: #fff; stroke-width: 2; }
+		.measurement { stroke-width: 1.5; }
+		.readout { display: flex; flex-wrap: wrap; justify-content: center; gap: 12px 28px; padding: 8px 20px 22px; color: var(--muted); }
+		.readout strong { color: var(--text); font-variant-numeric: tabular-nums; }
+		.formula { display: flex; flex-wrap: wrap; justify-content: space-between; gap: 8px 20px; padding: 16px 24px; border-top: 1px solid var(--line); background: #0d1424; color: var(--muted); }
+		.equation { color: var(--text); font-family: Georgia, serif; font-size: 1.15rem; }
+		.note { max-width: 670px; margin: 18px auto 0; color: var(--muted); text-align: center; font-size: .9rem; }
+		@media (max-width: 560px) {
+			body { padding: 22px 12px; }
+			.controls { grid-template-columns: 1fr; padding: 17px; }
+			button { justify-self: start; }
+			.visual { padding: 6px 6px 0; }
+			.row-title { font-size: 12px; }
+			.axis-label { font-size: 10px; }
+		}
+		@media (prefers-reduced-motion: reduce) { *, *::before, *::after { scroll-behavior: auto !important; } }
+	</style>
+</head>
+<body>
+	<main>
+		<header>
+			<div class="eyebrow">Special relativity · interactive simulation</div>
+			<h1>Length contraction</h1>
+			<p>Move the slider to change the rod’s speed. Compare its proper length in its own rest frame with its measured length in the laboratory frame.</p>
+		</header>
+
+		<section class="card" aria-label="Length contraction simulation">
+			<div class="controls">
+				<div>
+					<div class="slider-heading"><label for="speed">Rod speed, <i>v</i> / <i>c</i></label><output id="speedValue" for="speed">0.60 c</output></div>
+					<input id="speed" type="range" min="0" max="0.99" step="0.01" value="0.60" aria-label="Rod speed as a fraction of the speed of light">
+				</div>
+				<button id="playButton" type="button" aria-pressed="false">▶ Play motion</button>
+			</div>
+
+			<div class="visual">
+				<svg viewBox="0 0 800 310" role="img" aria-labelledby="svgTitle svgDesc">
+					<title id="svgTitle">Rest length and contracted moving rod</title>
+					<desc id="svgDesc">The top rod is at rest and has length L zero. The lower rod moves to the right and appears shorter by the Lorentz factor.</desc>
+					<defs>
+						<marker id="arrowCyan" markerWidth="8" markerHeight="8" refX="4" refY="4" orient="auto-start-reverse"><path d="M0 0 L8 4 L0 8 Z" fill="#54d9f4"/></marker>
+						<marker id="arrowPink" markerWidth="8" markerHeight="8" refX="4" refY="4" orient="auto-start-reverse"><path d="M0 0 L8 4 L0 8 Z" fill="#ff78ad"/></marker>
+						<pattern id="hatch" width="8" height="8" patternTransform="rotate(45)" patternUnits="userSpaceOnUse"><line x1="0" y1="0" x2="0" y2="8" stroke="#ffffff" stroke-opacity=".12" stroke-width="3"/></pattern>
+					</defs>
+					<text class="row-title" x="28" y="42">REST FRAME</text>
+					<text class="axis-label" x="28" y="61">Rod at rest · proper length</text>
+					<line class="track" x1="80" y1="115" x2="720" y2="115"/>
+					<g id="restTicks"></g>
+					<rect x="240" y="88" width="320" height="54" rx="8" class="rod-rest"/>
+					<rect x="240" y="88" width="320" height="54" rx="8" fill="url(#hatch)"/>
+					<circle class="endpoint" cx="240" cy="115" r="5" fill="#54d9f4"/><circle class="endpoint" cx="560" cy="115" r="5" fill="#54d9f4"/>
+					<line class="measurement" x1="240" y1="165" x2="560" y2="165" stroke="#54d9f4" marker-start="url(#arrowCyan)" marker-end="url(#arrowCyan)"/>
+					<text id="properLabel" class="axis-label" x="400" y="185" text-anchor="middle">L₀ = 10.0 m</text>
+
+					<text class="row-title" x="28" y="220">LAB FRAME</text>
+					<text class="axis-label" x="28" y="239">Rod moving at v → · measured length</text>
+					<line class="track" x1="80" y1="273" x2="720" y2="273"/>
+					<g id="labTicks"></g>
+					<rect id="movingRod" x="240" y="246" width="256" height="54" rx="8" class="rod-moving"/>
+					<rect id="movingHatch" x="240" y="246" width="256" height="54" rx="8" fill="url(#hatch)"/>
+					<circle id="leftEnd" class="endpoint" cx="240" cy="273" r="5" fill="#ff78ad"/><circle id="rightEnd" class="endpoint" cx="496" cy="273" r="5" fill="#ff78ad"/>
+					<line id="contractedMeasure" class="measurement" x1="240" y1="305" x2="496" y2="305" stroke="#ff78ad" marker-start="url(#arrowPink)" marker-end="url(#arrowPink)"/>
+					<text id="contractedLabel" class="axis-label" x="368" y="303" text-anchor="middle" dy="18">L = 8.0 m</text>
+				</svg>
+			</div>
+			<div class="readout" aria-live="polite">
+				<span>Lorentz factor γ = <strong id="gammaValue">1.250</strong></span>
+				<span>Contracted length L = <strong id="lengthValue">8.00 m</strong></span>
+				<span>Motion: <strong id="motionStatus">paused</strong></span>
+			</div>
+			<div class="formula">
+				<span class="equation">L = L₀ / γ = L₀ √(1 − v²/c²)</span>
+				<span>L₀ = 10.0 m · c = speed of light</span>
+			</div>
+		</section>
+		<p class="note">Only the dimension parallel to the direction of motion contracts. The moving rod’s length is measured by recording both endpoints at the same time in the laboratory frame.</p>
+	</main>
+
+	<script>
+		const speed = document.getElementById('speed');
+		const speedValue = document.getElementById('speedValue');
+		const gammaValue = document.getElementById('gammaValue');
+		const lengthValue = document.getElementById('lengthValue');
+		const movingRod = document.getElementById('movingRod');
+		const movingHatch = document.getElementById('movingHatch');
+		const leftEnd = document.getElementById('leftEnd');
+		const rightEnd = document.getElementById('rightEnd');
+		const measure = document.getElementById('contractedMeasure');
+		const label = document.getElementById('contractedLabel');
+		const playButton = document.getElementById('playButton');
+		const motionStatus = document.getElementById('motionStatus');
+		const svgNS = 'http://www.w3.org/2000/svg';
+		const restLength = 10;
+		const diagramScale = 32;
+		const center = 400;
+		let playing = false;
+		let animationFrame = 0;
+		let lastTime = 0;
+		let offset = 0;
+
+		function addTicks(id, y) {
+			const group = document.getElementById(id);
+			for (let x = 80; x <= 720; x += 40) {
+				const tick = document.createElementNS(svgNS, 'line');
+				tick.setAttribute('x1', x); tick.setAttribute('x2', x);
+				tick.setAttribute('y1', y - 5); tick.setAttribute('y2', y + 5);
+				tick.setAttribute('class', 'tick'); group.appendChild(tick);
+			}
+		}
+		addTicks('restTicks', 115);
+		addTicks('labTicks', 273);
+
+		function update() {
+			const beta = Number(speed.value);
+			const gamma = 1 / Math.sqrt(1 - beta * beta);
+			const length = restLength / gamma;
+			const width = length * diagramScale;
+			const x = center - width / 2;
+			const y = 246;
+			speedValue.textContent = `${beta.toFixed(2)} c`;
+			gammaValue.textContent = gamma.toFixed(3);
+			lengthValue.textContent = `${length.toFixed(2)} m`;
+			document.getElementById('properLabel').textContent = `L₀ = ${restLength.toFixed(1)} m`;
+			movingRod.setAttribute('width', width); movingRod.setAttribute('x', x);
+			movingHatch.setAttribute('width', width); movingHatch.setAttribute('x', x);
+			leftEnd.setAttribute('cx', x); rightEnd.setAttribute('cx', x + width);
+			measure.setAttribute('x1', x); measure.setAttribute('x2', x + width);
+			label.setAttribute('x', center); label.textContent = `L = ${length.toFixed(2)} m`;
+		}
+
+		function animate(time) {
+			if (!playing) return;
+			if (lastTime) offset = (offset + (time - lastTime) * Number(speed.value) * 0.09) % 640;
+			lastTime = time;
+			const width = restLength * Math.sqrt(1 - Number(speed.value) ** 2) * diagramScale;
+			const x = ((center - width / 2 - 80 + offset) % 640 + 640) % 640 + 80;
+			movingRod.setAttribute('x', x); movingHatch.setAttribute('x', x);
+			leftEnd.setAttribute('cx', x); rightEnd.setAttribute('cx', x + width);
+			measure.setAttribute('x1', x); measure.setAttribute('x2', x + width);
+			label.setAttribute('x', x + width / 2);
+			animationFrame = requestAnimationFrame(animate);
+		}
+
+		speed.addEventListener('input', update);
+		playButton.addEventListener('click', () => {
+			playing = !playing;
+			playButton.textContent = playing ? '❚❚ Pause motion' : '▶ Play motion';
+			playButton.setAttribute('aria-pressed', String(playing));
+			motionStatus.textContent = playing ? 'moving →' : 'paused';
+			if (playing) { lastTime = 0; animationFrame = requestAnimationFrame(animate); }
+			else { cancelAnimationFrame(animationFrame); update(); }
+		});
+		update();
+	</script>
+</body>
+</html>

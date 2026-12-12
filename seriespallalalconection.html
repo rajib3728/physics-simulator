@@ -1,0 +1,51 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<title>RLC Circuit Simulator</title>
+<style>
+:root{color-scheme:dark;--bg:#0b1220;--panel:#121d30;--line:#293b55;--text:#eaf1fb;--muted:#9aadc6;--cyan:#51d9ed;--orange:#ffb454}*{box-sizing:border-box}body{margin:0;padding:24px;background:radial-gradient(ellipse at top,#172945,var(--bg) 65%);color:var(--text);font:15px/1.45 system-ui,sans-serif}main{max-width:1080px;margin:auto}h1{font-size:clamp(25px,4vw,36px);margin:0 0 4px}header p{margin:0 0 20px;color:var(--muted)}.layout{display:grid;grid-template-columns:290px minmax(0,1fr);gap:16px}.panel{background:var(--panel);border:1px solid var(--line);border-radius:14px;padding:19px}.panel h2{font-size:17px;margin:0 0 14px}label{display:block;color:var(--muted);font-size:13px;margin:13px 0 5px}.entry{display:flex;align-items:center;gap:8px}.entry input,select{width:100%;min-width:0;background:#0b1423;border:1px solid #344964;border-radius:8px;color:var(--text);padding:9px;font:inherit}.entry span{min-width:35px;color:var(--muted);font-size:13px}.note,.formula{font-size:12px;color:var(--muted)}.note{margin:16px 0 0}.canvas-wrap{border:1px solid var(--line);border-radius:10px;background:#0a1321;overflow:hidden}.canvas-wrap canvas{display:block;width:100%;height:auto}.legend{display:flex;gap:16px;flex-wrap:wrap;padding:10px 2px;color:var(--muted);font-size:12px}.legend i{display:inline-block;width:9px;height:9px;border-radius:50%;margin-right:5px}.metrics{display:grid;grid-template-columns:repeat(4,1fr);gap:9px}.metric{background:#0b1423;border:1px solid var(--line);border-radius:9px;padding:10px}.metric small{display:block;color:var(--muted);font-size:11px;margin-bottom:4px}.metric strong{font-size:15px;font-variant-numeric:tabular-nums}.scope{margin-top:15px}.scope h3{font-size:13px;color:#c9d7ea;margin:0 0 8px}.formula{margin-top:9px}@media(max-width:760px){body{padding:14px}.layout{grid-template-columns:1fr}.metrics{grid-template-columns:repeat(2,1fr)}}
+</style>
+</head>
+<body><main>
+<header><h1>RLC Circuit Simulator</h1><p>Adjust component values and watch the AC current and voltage response.</p></header>
+<div class="layout">
+<section class="panel" aria-label="Circuit inputs"><h2>Circuit inputs</h2>
+<label for="mode">Connection</label><select id="mode"><option value="series">Series RLC</option><option value="parallel">Parallel RLC</option></select>
+<label for="voltage">Source voltage (RMS)</label><div class="entry"><input id="voltage" type="number" min="0.1" value="12" step="1"><span>V</span></div>
+<label for="frequency">Frequency</label><div class="entry"><input id="frequency" type="number" min="0.1" value="50" step="1"><span>Hz</span></div>
+<label for="resistance">Resistance</label><div class="entry"><input id="resistance" type="number" min="0.1" value="100" step="1"><span>Ω</span></div>
+<label for="inductance">Inductance</label><div class="entry"><input id="inductance" type="number" min="0.1" value="200" step="1"><span>mH</span></div>
+<label for="capacitance">Capacitance</label><div class="entry"><input id="capacitance" type="number" min="0.1" value="100" step="1"><span>µF</span></div>
+<p class="note">Ideal AC circuit calculations. Animated dots indicate conventional current direction.</p></section>
+<section class="panel" aria-label="Circuit simulation"><h2 id="title">Series connection</h2>
+<div class="canvas-wrap"><canvas id="circuit" width="800" height="330" aria-label="Animated RLC circuit"></canvas></div>
+<div class="legend"><span><i style="background:var(--cyan)"></i>Voltage / components</span><span><i style="background:var(--orange)"></i>Current</span></div>
+<div class="metrics"><div class="metric"><small>Impedance</small><strong id="z">—</strong></div><div class="metric"><small>Source current (RMS)</small><strong id="i">—</strong></div><div class="metric"><small>Phase angle</small><strong id="phase">—</strong></div><div class="metric"><small>Resonant frequency</small><strong id="fr">—</strong></div></div>
+<div class="scope"><h3>Voltage and source-current waveforms (one cycle)</h3><div class="canvas-wrap"><canvas id="wave" width="800" height="175" aria-label="Voltage and current waveform graph"></canvas></div><div id="formula" class="formula"></div></div>
+</section></div></main>
+<script>
+(()=>{
+const $=id=>document.getElementById(id), circuit=$('circuit'),ctx=circuit.getContext('2d'),wave=$('wave'),wc=wave.getContext('2d');let s,epoch=performance.now();
+const colors={wire:'#91a5bf',cyan:'#51d9ed',orange:'#ffb454',text:'#eaf1fb',muted:'#8296b2',grid:'#1d2b40'};
+function value(id,fallback,min){const n=Number($(id).value);return Number.isFinite(n)&&n>=min?n:fallback}
+function fmt(n){if(!Number.isFinite(n))return '—';return n>=10000?n.toExponential(2):n>=100?n.toFixed(1):n>=10?n.toFixed(2):n>=1?n.toFixed(3):n.toPrecision(3)}
+function calculate(){const V=value('voltage',12,.1),f=value('frequency',50,.1),R=value('resistance',100,.1),L=value('inductance',200,.1)/1000,C=value('capacitance',100,.1)/1e6,w=2*Math.PI*f,xl=w*L,xc=1/(w*C),fr=1/(2*Math.PI*Math.sqrt(L*C)),mode=$('mode').value;let Z,phase;if(mode==='series'){Z=Math.hypot(R,xl-xc);phase=Math.atan2(xl-xc,R)}else{const G=1/R,B=1/xc-1/xl;Z=1/Math.hypot(G,B);phase=-Math.atan2(B,G)}s={V,f,R,L,C,w,xl,xc,fr,Z,phase,I:V/Z,mode};$('title').textContent=mode==='series'?'Series connection':'Parallel connection';$('z').textContent=fmt(Z)+' Ω';$('i').textContent=fmt(s.I)+' A';$('phase').textContent=(phase*180/Math.PI).toFixed(1)+'° '+(phase>.001?'(lagging)':phase<-.001?'(leading)':'(in phase)');$('fr').textContent=fmt(fr)+' Hz';$('formula').textContent=mode==='series'?`Series: Z = √(R² + (XL − XC)²); XL = ${fmt(xl)} Ω, XC = ${fmt(xc)} Ω`:`Parallel: Y = 1/R + j(1/XC − 1/XL); XL = ${fmt(xl)} Ω, XC = ${fmt(xc)} Ω`}
+function line(x1,y1,x2,y2,color=colors.wire,width=3){ctx.beginPath();ctx.moveTo(x1,y1);ctx.lineTo(x2,y2);ctx.strokeStyle=color;ctx.lineWidth=width;ctx.lineCap='round';ctx.stroke()}
+function label(t,x,y){ctx.fillStyle=colors.text;ctx.font='14px system-ui';ctx.textAlign='center';ctx.fillText(t,x,y)}
+function resistor(x1,x2,y){ctx.beginPath();ctx.moveTo(x1,y);let n=8;for(let k=1;k<n;k++)ctx.lineTo(x1+(x2-x1)*k/n,y+(k%2?-9:9));ctx.lineTo(x2,y);ctx.strokeStyle=colors.cyan;ctx.lineWidth=3;ctx.stroke()}
+function coil(x1,x2,y){let r=(x2-x1)/8;ctx.beginPath();ctx.moveTo(x1,y);for(let k=0;k<4;k++)ctx.arc(x1+r*(2*k+1),y,r,Math.PI,0);ctx.lineTo(x2,y);ctx.strokeStyle=colors.cyan;ctx.lineWidth=3;ctx.stroke()}
+function capacitor(x,y){line(x-12,y-7,x+12,y-7,colors.cyan,4);line(x-12,y+7,x+12,y+7,colors.cyan,4)}
+function source(x,y){ctx.beginPath();ctx.arc(x,y,23,0,Math.PI*2);ctx.strokeStyle=colors.cyan;ctx.lineWidth=3;ctx.stroke();ctx.fillStyle=colors.cyan;ctx.font='bold 18px system-ui';ctx.textAlign='center';ctx.fillText('~',x,y+6);label('AC source',x,y+45)}
+function dots(points,t,phase,amount){const segments=points.length-1,count=Math.min(13,Math.max(3,Math.round(3+amount*3))),sign=Math.sin(phase)<0?.5:0;for(let k=0;k<count;k++){const p=((t*.00014*(.5+Math.min(amount,3))+k/count+sign)%1)*segments,j=Math.floor(p),u=p-j,a=points[j],b=points[Math.min(j+1,segments)];ctx.beginPath();ctx.arc(a[0]+(b[0]-a[0])*u,a[1]+(b[1]-a[1])*u,3,0,Math.PI*2);ctx.fillStyle=colors.orange;ctx.fill()}}
+function drawCircuit(t){ctx.clearRect(0,0,800,330);ctx.fillStyle='#0a1321';ctx.fillRect(0,0,800,330);const ph=s.w*t/1000-s.phase;
+if(s.mode==='series'){const y=165,x0=95,x1=705,a=260,b=420,c=570;source(x0,y);line(x0,y-23,x0,75);line(x0,75,x1,75);line(x1,75,x1,y-23);line(x1,y+23,x1,255);line(x1,255,x0,255);line(x0,255,x0,y+23);line(x0,75,a-42,75);resistor(a-42,a+42,75);line(a+42,75,b-40,75);coil(b-40,b+40,75);line(b+40,75,c,75);capacitor(c,75);line(c,75,x1,75);label('R',a,49);label('L',b,49);label('C',c,49);dots([[x0,75],[a-42,75],[a+42,75],[b-40,75],[b+40,75],[c,75],[x1,75],[x1,255],[x0,255],[x0,75]],t,ph,s.I)}else{const x0=95,L=250,R=670,top=65,bot=265,branches=[355,490,605];source(x0,165);line(x0,142,x0,top);line(x0,top,L,top);line(L,top,L,bot);line(L,bot,x0,bot);line(x0,bot,x0,188);line(L,top,R,top);line(L,bot,R,bot);line(R,top,R,bot);
+// Vertical component branches connect both rails.
+for(let k=0;k<3;k++){const x=branches[k],cy=165;line(x,top,x,cy-36);line(x,cy+36,x,bot);if(k===0){resistor(x-12,x+12,cy);ctx.save();ctx.translate(x,cy);ctx.rotate(Math.PI/2);resistor(-36,36,0);ctx.restore();label('R',x,top-12)}else if(k===1){coil(x, x, cy); // draw vertical inductor separately
+ctx.beginPath();ctx.moveTo(x,cy-36);let rr=9;for(let q=0;q<4;q++)ctx.arc(x,cy-27+q*18,rr,-Math.PI/2,Math.PI/2,true);ctx.strokeStyle=colors.cyan;ctx.lineWidth=3;ctx.stroke();label('L',x,top-12)}else{line(x,cy-36,x,cy-8);line(x-12,cy-8,x+12,cy-8,colors.cyan,4);line(x-12,cy+8,x+12,cy+8,colors.cyan,4);line(x,cy+8,x,cy+36);label('C',x,top-12)}dots([[x,top],[x,bot]],t,ph+(k===1?Math.PI/2:k===2?-Math.PI/2:0),s.I)}dots([[x0,top],[R,top],[R,bot],[x0,bot],[x0,top]],t,ph,s.I)}ctx.fillStyle=colors.muted;ctx.font='12px system-ui';ctx.textAlign='left';ctx.fillText('Animated conventional current',18,315)}
+function drawWave(t){wc.clearRect(0,0,800,175);wc.fillStyle='#0a1321';wc.fillRect(0,0,800,175);const left=48,right=785,mid=88,scale=54;for(let k=0;k<=4;k++){const y=16+k*36;wc.beginPath();wc.moveTo(left,y);wc.lineTo(right,y);wc.strokeStyle=colors.grid;wc.stroke()}wc.fillStyle=colors.muted;wc.font='11px system-ui';wc.fillText('0',25,mid+4);const ph=s.w*t/1000;for(const [offset,color,name]of[[0,colors.cyan,'V'],[s.phase,colors.orange,'I']]){wc.beginPath();for(let x=left;x<=right;x++){const q=(x-left)/(right-left)*Math.PI*2,y=mid-Math.sin(q+ph-offset)*scale;x===left?wc.moveTo(x,y):wc.lineTo(x,y)}wc.strokeStyle=color;wc.lineWidth=2.5;wc.stroke();wc.fillStyle=color;wc.fillText(name,right-14,name==='V'?19:34)}}
+function frame(now){const t=now-epoch;drawCircuit(t);drawWave(t);requestAnimationFrame(frame)}
+['mode','voltage','frequency','resistance','inductance','capacitance'].forEach(id=>$(id).addEventListener('input',calculate));calculate();requestAnimationFrame(frame);
+})();
+</script>
+</body></html>

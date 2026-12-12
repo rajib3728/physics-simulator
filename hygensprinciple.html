@@ -1,0 +1,141 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>Huygens' Principle</title>
+  <style>
+    :root { --bg:#07111f; --panel:#101d31; --cyan:#47d7ff; --gold:#ffca67; }
+    * { box-sizing:border-box; }
+    body { margin:0; min-height:100vh; font-family:system-ui,Arial,sans-serif; color:#eef7ff; background:radial-gradient(circle at top,#18334f 0,#07111f 70%); }
+    .wrap { max-width:1000px; margin:auto; padding:24px; }
+    h1 { text-align:center; margin:6px 0 4px; }
+    .subtitle { text-align:center; color:#b9c9da; margin:0 0 18px; }
+    .card { background:rgba(16,29,49,.94); border:1px solid #294661; border-radius:14px; padding:14px; box-shadow:0 12px 40px #0006; }
+    canvas { width:100%; height:520px; display:block; border-radius:10px; background:#020811; }
+    .controls { display:flex; gap:12px; align-items:center; justify-content:center; flex-wrap:wrap; margin-top:14px; }
+    button { border:0; border-radius:8px; padding:9px 16px; color:#06101d; background:var(--cyan); font-weight:700; cursor:pointer; }
+    button.secondary { background:#dbe8f4; }
+    button:hover { filter:brightness(1.08); }
+    label { display:flex; align-items:center; gap:8px; }
+    input[type="range"] { width:150px; accent-color:var(--cyan); }
+    .legend { display:flex; justify-content:center; gap:18px; margin-top:10px; color:#b9c9da; font-size:.9rem; }
+    .dot { display:inline-block; width:10px; height:10px; border-radius:50%; margin-right:6px; }
+  </style>
+</head>
+<body>
+  <main class="wrap">
+    <h1>Huygens' Principle</h1>
+    <p class="subtitle">Every point on a wavefront acts as a source of secondary spherical wavelets.</p>
+    <section class="card">
+      <canvas id="canvas" aria-label="Animated Huygens principle simulation"></canvas>
+      <div class="controls">
+        <button id="toggle">Pause</button>
+        <button id="reset" class="secondary">Reset</button>
+        <label>Speed <input id="speed" type="range" min="20" max="100" value="55"></label>
+        <label><input id="sources" type="checkbox" checked> Show wavelets</label>
+      </div>
+      <div class="legend">
+        <span><i class="dot" style="background:#47d7ff"></i>Wavefront</span>
+        <span><i class="dot" style="background:#ffca67"></i>Secondary wavelets</span>
+      </div>
+    </section>
+  </main>
+
+  <script>
+    const canvas = document.getElementById('canvas');
+    const ctx = canvas.getContext('2d');
+    const toggle = document.getElementById('toggle');
+    const reset = document.getElementById('reset');
+    const speedInput = document.getElementById('speed');
+    const sourcesInput = document.getElementById('sources');
+
+    let running = true;
+    let phase = 0;
+    let last = performance.now();
+
+    function resize() {
+      const dpr = window.devicePixelRatio || 1;
+      const rect = canvas.getBoundingClientRect();
+      canvas.width = rect.width * dpr;
+      canvas.height = rect.height * dpr;
+      ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
+    }
+
+    window.addEventListener('resize', resize);
+    resize();
+
+    toggle.addEventListener('click', () => {
+      running = !running;
+      toggle.textContent = running ? 'Pause' : 'Play';
+    });
+
+    reset.addEventListener('click', () => { phase = 0; last = performance.now(); });
+
+    function draw() {
+      const w = canvas.clientWidth;
+      const h = canvas.clientHeight;
+      ctx.clearRect(0, 0, w, h);
+
+      ctx.fillStyle = '#020811';
+      ctx.fillRect(0, 0, w, h);
+
+      ctx.strokeStyle = '#19324a';
+      ctx.lineWidth = 1;
+      for (let x = 0; x < w; x += 40) { ctx.beginPath(); ctx.moveTo(x, 0); ctx.lineTo(x, h); ctx.stroke(); }
+      for (let y = 0; y < h; y += 40) { ctx.beginPath(); ctx.moveTo(0, y); ctx.lineTo(w, y); ctx.stroke(); }
+
+      const top = h * 0.13;
+      const bottom = h * 0.87;
+      const frontX = 65 + phase * 0.5;
+
+      ctx.fillStyle = '#47d7ff22';
+      ctx.beginPath();
+      ctx.arc(frontX, h / 2, 7, 0, Math.PI * 2);
+      ctx.fill();
+
+      ctx.strokeStyle = '#47d7ff';
+      ctx.lineWidth = 3;
+      ctx.beginPath();
+      ctx.moveTo(frontX, top);
+      ctx.lineTo(frontX, bottom);
+      ctx.stroke();
+
+      if (sourcesInput.checked) {
+        const spacing = 42;
+        for (let y = top + 18; y < bottom; y += spacing) {
+          const radius = 12 + ((phase * 0.5 + y) % 75);
+          ctx.strokeStyle = 'rgba(255, 202, 103, 0.85)';
+          ctx.lineWidth = 1.5;
+          ctx.beginPath();
+          ctx.arc(frontX, y, radius, 0, Math.PI * 2);
+          ctx.stroke();
+
+          ctx.fillStyle = '#ffca67';
+          ctx.beginPath();
+          ctx.arc(frontX, y, 2.5, 0, Math.PI * 2);
+          ctx.fill();
+        }
+      }
+
+      ctx.fillStyle = '#47d7ff';
+      ctx.font = '14px system-ui';
+      ctx.fillText('Secondary wavelets', 18, 26);
+
+      if (frontX > w - 30) {
+        phase = 0;
+      }
+    }
+
+    function animate(now) {
+      const dt = Math.min(32, now - last);
+      last = now;
+      if (running) phase += dt * speedInput.value / 55;
+      draw();
+      requestAnimationFrame(animate);
+    }
+
+    requestAnimationFrame(animate);
+  </script>
+</body>
+</html>

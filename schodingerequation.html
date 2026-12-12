@@ -1,0 +1,156 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+	<meta charset="UTF-8">
+	<meta name="viewport" content="width=device-width, initial-scale=1">
+	<title>Schrödinger Equation Simulation</title>
+	<style>
+		* { box-sizing: border-box; }
+		body { margin: 0; padding: 28px 16px; background: #0b1220; color: #e8eef8; font: 16px/1.5 system-ui, sans-serif; }
+		main { max-width: 960px; margin: auto; }
+		h1 { margin: 0 0 4px; font-size: clamp(1.6rem, 4vw, 2.3rem); }
+		.intro, .help { color: #aab8cd; }
+		.equation { margin: 16px 0; padding: 12px 16px; border-left: 3px solid #54d6c6; background: #121e30; font: 1.2rem Georgia, serif; }
+		.panel { padding: 16px; border: 1px solid #293951; border-radius: 12px; background: #111c2c; }
+		.controls { display: flex; flex-wrap: wrap; align-items: end; gap: 12px; margin-bottom: 14px; }
+		button, select { padding: 9px 13px; min-height: 40px; border: 1px solid #3a506d; border-radius: 7px; color: #e8eef8; background: #19283c; font: inherit; }
+		button { cursor: pointer; } button:hover, select:hover { border-color: #54d6c6; }
+		.primary { background: #12403f; border-color: #54d6c6; }
+		label { display: grid; gap: 3px; color: #aab8cd; font-size: .9rem; }
+		input { accent-color: #54d6c6; vertical-align: middle; }
+		canvas { display: block; width: 100%; height: 410px; border: 1px solid #293951; border-radius: 8px; background: #0a1422; }
+		.stats { display: flex; flex-wrap: wrap; gap: 18px; padding-top: 12px; color: #aab8cd; font-variant-numeric: tabular-nums; }
+		.stats strong { color: #f0f5ff; }
+		.help { margin: 12px 0 0; font-size: .88rem; }
+		@media (max-width: 600px) { canvas { height: 340px; } .panel { padding: 11px; } }
+	</style>
+</head>
+<body>
+	<main>
+		<h1>Schrödinger Equation Simulation</h1>
+		<p class="intro">Explore how a one-dimensional quantum wave packet changes over time.</p>
+		<div class="equation">iℏ ∂ψ/∂t = [−(ℏ²/2m) ∂²/∂x² + V(x)] ψ</div>
+		<section class="panel" aria-label="Quantum simulation controls and graph">
+			<div class="controls">
+				<button id="play" class="primary" type="button">❚❚ Pause</button>
+				<button id="reset" type="button">↺ Reset</button>
+				<label>Potential
+					<select id="potential"><option value="free">Free space</option><option value="barrier">Potential barrier</option><option value="well">Harmonic well</option></select>
+				</label>
+				<label>Speed <span><input id="speed" type="range" min="1" max="8" value="3"> <output id="speedOut">3×</output></span></label>
+			</div>
+			<canvas id="plot" aria-label="Probability density, wavefunction, and potential plotted against position"></canvas>
+			<div class="stats">
+				<span>Time: <strong id="timeOut">0.00</strong></span>
+				<span>⟨x⟩: <strong id="meanOut">−4.00</strong></span>
+				<span>Norm: <strong id="normOut">1.000</strong></span>
+			</div>
+			<p class="help">Shows |ψ|², Re(ψ), Im(ψ), and the potential V(x). Uses natural units ℏ = m = 1 and a Crank–Nicolson time step.</p>
+		</section>
+	</main>
+	<script>
+		(() => {
+			const canvas = document.querySelector('#plot'), ctx = canvas.getContext('2d');
+			const N = 241, xmin = -12, xmax = 12, dx = (xmax - xmin) / (N - 1), dt = 0.0025;
+			const gamma = dt / (4 * dx * dx), x = Array.from({ length: N }, (_, j) => xmin + j * dx);
+			let re, im, V = new Float64Array(N), time = 0, running = true;
+			const $ = id => document.getElementById(id);
+
+			function setPotential() {
+				const type = $('potential').value;
+				for (let j = 0; j < N; j++) V[j] = type === 'barrier' ? (Math.abs(x[j]) < .55 ? 7 : 0) : type === 'well' ? .045 * x[j] * x[j] : 0;
+			}
+			function reset() {
+				re = new Float64Array(N); im = new Float64Array(N);
+				let norm = 0;
+				for (let j = 0; j < N; j++) {
+					const a = Math.exp(-((x[j] + 4) ** 2) / (4 * 1.05 ** 2)), phase = 2.2 * x[j];
+					re[j] = a * Math.cos(phase); im[j] = a * Math.sin(phase);
+					norm += (re[j] ** 2 + im[j] ** 2) * dx;
+				}
+				const scale = 1 / Math.sqrt(norm);
+				for (let j = 0; j < N; j++) { re[j] *= scale; im[j] *= scale; }
+				time = 0; setPotential(); updateStats(); draw();
+			}
+			// Complex division (a + ib) / (c + id).
+			function div(a, b, c, d) {
+				const q = c * c + d * d;
+				return [(a * c + b * d) / q, (b * c - a * d) / q];
+			}
+			function step() {
+				const cr = new Float64Array(N), ci = new Float64Array(N), dr = new Float64Array(N), di = new Float64Array(N);
+				for (let j = 1; j < N - 1; j++) {
+					const beta = dt * .5 * (1 / (dx * dx) + V[j]);
+					const rr = re[j] + beta * im[j] - gamma * (im[j - 1] + im[j + 1]);
+					const ri = im[j] - beta * re[j] + gamma * (re[j - 1] + re[j + 1]);
+					const br = j === 1 ? 1 : 1 - gamma * ci[j - 1];
+					const bi = j === 1 ? beta : beta + gamma * cr[j - 1];
+					const c = div(0, -gamma, br, bi);
+					const d = div(j === 1 ? rr : rr - gamma * di[j - 1], j === 1 ? ri : ri + gamma * dr[j - 1], br, bi);
+					cr[j] = c[0]; ci[j] = c[1]; dr[j] = d[0]; di[j] = d[1];
+				}
+				const nr = new Float64Array(N), ni = new Float64Array(N);
+				for (let j = N - 2; j > 0; j--) {
+					nr[j] = dr[j] - cr[j] * nr[j + 1] + ci[j] * ni[j + 1];
+					ni[j] = di[j] - cr[j] * ni[j + 1] - ci[j] * nr[j + 1];
+				}
+				re = nr; im = ni; time += dt;
+			}
+			function updateStats() {
+				let norm = 0, mean = 0;
+				for (let j = 0; j < N; j++) { const p = re[j] ** 2 + im[j] ** 2; norm += p * dx; mean += x[j] * p * dx; }
+				$('timeOut').textContent = time.toFixed(2);
+				$('meanOut').textContent = (mean / norm).toFixed(2);
+				$('normOut').textContent = norm.toFixed(3);
+			}
+			function draw() {
+				const rect = canvas.getBoundingClientRect(), dpr = devicePixelRatio || 1;
+				const w = Math.max(1, rect.width), h = Math.max(1, rect.height);
+				if (canvas.width !== Math.round(w * dpr) || canvas.height !== Math.round(h * dpr)) {
+					canvas.width = Math.round(w * dpr); canvas.height = Math.round(h * dpr);
+				}
+				ctx.setTransform(dpr, 0, 0, dpr, 0, 0); ctx.clearRect(0, 0, w, h);
+				const L = 52, R = 15, T = 26, B = 34, pw = w - L - R, ph = h - T - B;
+				const X = j => L + (x[j] - xmin) / (xmax - xmin) * pw;
+				ctx.font = '12px system-ui'; ctx.lineWidth = 1; ctx.strokeStyle = '#263650'; ctx.fillStyle = '#aab8cd';
+				for (let k = 0; k <= 4; k++) {
+					const yy = T + ph * k / 4; ctx.beginPath(); ctx.moveTo(L, yy); ctx.lineTo(w - R, yy); ctx.stroke();
+					ctx.textAlign = 'right'; ctx.fillText((1 - k / 4).toFixed(2), L - 7, yy + 4);
+				}
+				for (let k = 0; k <= 6; k++) {
+					const xx = L + pw * k / 6; ctx.beginPath(); ctx.moveTo(xx, T); ctx.lineTo(xx, h - B); ctx.stroke();
+					ctx.textAlign = 'center'; ctx.fillText((xmin + 4 * k).toString(), xx, h - 12);
+				}
+				let maxP = 1e-8, maxV = 1e-8;
+				for (let j = 0; j < N; j++) { maxP = Math.max(maxP, re[j] ** 2 + im[j] ** 2); maxV = Math.max(maxV, Math.abs(V[j])); }
+				const base = T + ph * .78;
+				ctx.beginPath();
+				for (let j = 0; j < N; j++) { const y = base - (re[j] ** 2 + im[j] ** 2) / maxP * ph * .29; j ? ctx.lineTo(X(j), y) : ctx.moveTo(X(j), y); }
+				ctx.lineTo(X(N - 1), base); ctx.lineTo(X(0), base); ctx.closePath(); ctx.fillStyle = 'rgba(84,214,198,.15)'; ctx.fill();
+				curve(j => base - (re[j] ** 2 + im[j] ** 2) / maxP * ph * .29, '#54d6c6', 2.4);
+				const wave = T + ph * .47;
+				curve(j => wave - re[j] / Math.sqrt(maxP) * ph * .16, '#ffb454', 1.5);
+				curve(j => wave - im[j] / Math.sqrt(maxP) * ph * .16, '#b69cff', 1.5);
+				ctx.save(); ctx.setLineDash([6, 5]); curve(j => T + ph * .17 + V[j] / maxV * ph * .12, '#aab8cd', 1.4); ctx.restore();
+				const legend = [['|ψ|²', '#54d6c6'], ['Re ψ', '#ffb454'], ['Im ψ', '#b69cff'], ['V(x)', '#aab8cd']];
+				let lx = L + 5; ctx.textAlign = 'left';
+				for (const [name, color] of legend) { ctx.fillStyle = color; ctx.fillRect(lx, T + 5, 12, 3); ctx.fillText(name, lx + 16, T + 10); lx += 63; }
+				function curve(fn, color, width) {
+					ctx.beginPath(); for (let j = 0; j < N; j++) j ? ctx.lineTo(X(j), fn(j)) : ctx.moveTo(X(j), fn(j));
+					ctx.strokeStyle = color; ctx.lineWidth = width; ctx.stroke();
+				}
+			}
+			$('play').addEventListener('click', () => { running = !running; $('play').textContent = running ? '❚❚ Pause' : '▶ Play'; });
+			$('reset').addEventListener('click', reset);
+			$('potential').addEventListener('change', () => { setPotential(); draw(); });
+			$('speed').addEventListener('input', e => { $('speedOut').value = `${e.target.value}×`; });
+			window.addEventListener('resize', draw);
+			function animate() {
+				if (running) { for (let i = 0; i < Number($('speed').value) * 4; i++) step(); updateStats(); draw(); }
+				requestAnimationFrame(animate);
+			}
+			reset(); requestAnimationFrame(animate);
+		})();
+	</script>
+</body>
+</html>

@@ -1,0 +1,174 @@
+<!doctype html>
+<html lang="en">
+<head>
+	<meta charset="utf-8">
+	<meta name="viewport" content="width=device-width, initial-scale=1">
+	<title>Young’s Double-Slit Experiment</title>
+	<style>
+		:root { color-scheme: dark; --bg:#08111f; --panel:#101d2e; --line:#24364b; --text:#eaf3ff; --muted:#9bb0c8; --cyan:#5be6ff; --violet:#a88bff; }
+		* { box-sizing:border-box; }
+		body { margin:0; min-height:100vh; padding:32px 18px; color:var(--text); background:radial-gradient(ellipse at 50% -20%,#193452 0%,var(--bg) 58%); font:15px/1.5 system-ui,-apple-system,Segoe UI,sans-serif; }
+		main { width:min(1100px,100%); margin:auto; }
+		header { margin:0 0 20px; }
+		h1 { margin:0 0 5px; font-size:clamp(1.5rem,4vw,2.1rem); letter-spacing:-.03em; }
+		header p { margin:0; color:var(--muted); }
+		.card { overflow:hidden; border:1px solid var(--line); border-radius:16px; background:rgba(13,25,40,.92); box-shadow:0 18px 60px #0005; }
+		.stage { position:relative; background:#07111d; }
+		canvas { display:block; width:100%; height:clamp(300px,52vw,510px); }
+		.controls { display:grid; grid-template-columns:repeat(3,minmax(150px,1fr)) auto; gap:20px; align-items:end; padding:20px; border-top:1px solid var(--line); }
+		.control label { display:flex; justify-content:space-between; gap:10px; margin-bottom:9px; color:#c7d7e9; font-size:.88rem; }
+		output { color:var(--cyan); font-variant-numeric:tabular-nums; }
+		input[type=range] { width:100%; accent-color:var(--cyan); }
+		.buttons { display:flex; gap:9px; }
+		button { min-height:40px; padding:0 15px; border:1px solid #33516b; border-radius:9px; color:var(--text); background:#172a40; font:inherit; font-weight:650; cursor:pointer; }
+		button:hover { border-color:var(--cyan); }
+		button.primary { color:#06131d; border-color:transparent; background:linear-gradient(120deg,var(--cyan),#a1f2df); }
+		.notes { display:flex; flex-wrap:wrap; gap:10px 24px; padding:14px 20px 17px; color:var(--muted); border-top:1px solid var(--line); font-size:.85rem; }
+		.notes strong { color:#dcecff; font-weight:600; }
+		.key { display:inline-block; width:9px; height:9px; margin-right:7px; border-radius:50%; background:var(--cyan); box-shadow:0 0 10px var(--cyan); }
+		@media(max-width:760px) { .controls { grid-template-columns:1fr 1fr; } .buttons { grid-column:1/-1; } }
+		@media(max-width:440px) { body { padding:22px 10px; } .controls { gap:15px; padding:15px; } .control:last-of-type { grid-column:1/-1; } }
+	</style>
+</head>
+<body>
+	<main>
+		<header>
+			<h1>Young’s double-slit experiment</h1>
+			<p>Watch coherent waves overlap and build an interference pattern one detection at a time.</p>
+		</header>
+		<section class="card" aria-label="Interactive double-slit simulation">
+			<div class="stage"><canvas id="simulation" aria-label="Animated wave interference and detector pattern"></canvas></div>
+			<div class="controls">
+				<div class="control"><label for="wavelength">Wavelength <output id="waveValue">32 px</output></label><input id="wavelength" type="range" min="16" max="52" value="32"></div>
+				<div class="control"><label for="separation">Slit separation <output id="sepValue">72 px</output></label><input id="separation" type="range" min="40" max="130" value="72"></div>
+				<div class="control"><label for="speed">Wave speed <output id="speedValue">1.0×</output></label><input id="speed" type="range" min="4" max="20" value="10"></div>
+				<div class="buttons"><button id="toggle" class="primary" type="button">Pause</button><button id="reset" type="button">Reset</button></div>
+			</div>
+			<div class="notes"><span><i class="key"></i><strong>Wave field</strong> — color shows wave amplitude</span><span><strong>Screen</strong> — bright fringes are more likely detections</span><span id="countLabel"><strong>Detections:</strong> 0</span></div>
+		</section>
+	</main>
+	<script>
+		(() => {
+			const canvas = document.getElementById('simulation');
+			const ctx = canvas.getContext('2d');
+			const wavelengthControl = document.getElementById('wavelength');
+			const separationControl = document.getElementById('separation');
+			const speedControl = document.getElementById('speed');
+			const toggle = document.getElementById('toggle');
+			const hits = [];
+			let width = 0, height = 0, time = 0, lastFrame = 0, spawnTimer = 0, running = true;
+			let field = null;
+
+			function resize() {
+				const bounds = canvas.getBoundingClientRect();
+				const ratio = Math.min(window.devicePixelRatio || 1, 1.5);
+				width = Math.max(1, Math.round(bounds.width * ratio));
+				height = Math.max(1, Math.round(bounds.height * ratio));
+				canvas.width = width; canvas.height = height;
+				field = ctx.createImageData(width, height);
+			}
+			function params() {
+				return { lambda: Number(wavelengthControl.value) * width / 800, separation: Number(separationControl.value) * height / 440, speed: Number(speedControl.value) / 10 };
+			}
+			function drawField(p, slitTop, slitBottom, barrierX, screenX) {
+				const data = field.data, k = Math.PI * 2 / p.lambda;
+				for (let y = 0; y < height; y++) {
+					const dy1 = y - slitTop, dy2 = y - slitBottom;
+					for (let x = 0; x < width; x++) {
+						const i = (y * width + x) * 4;
+						if (x <= barrierX || x >= screenX) { data[i]=5; data[i+1]=14; data[i+2]=25; data[i+3]=255; continue; }
+						const r1 = Math.hypot(x-barrierX,dy1), r2 = Math.hypot(x-barrierX,dy2);
+						const amplitude = (Math.cos(k*r1-time*2.7)/Math.sqrt(1+r1*.035) + Math.cos(k*r2-time*2.7)/Math.sqrt(1+r2*.035));
+						const glow = Math.min(1, Math.abs(amplitude) * .67);
+						if (amplitude >= 0) { data[i]=8+18*glow; data[i+1]=22+137*glow; data[i+2]=42+205*glow; }
+						else { data[i]=31+125*glow; data[i+1]=12+39*glow; data[i+2]=49+145*glow; }
+						data[i+3]=255;
+					}
+				}
+				ctx.putImageData(field,0,0);
+			}
+			function intensityAt(y, p, barrierX, screenX) {
+				const mid=height/2, slitTop=mid-p.separation/2, slitBottom=mid+p.separation/2;
+				const r1=Math.hypot(screenX-barrierX,y-slitTop), r2=Math.hypot(screenX-barrierX,y-slitBottom);
+				const phase=2*Math.PI*(r1-r2)/p.lambda;
+				return (1+Math.cos(phase))*.5;
+			}
+			function draw() {
+				const p=params(), mid=height/2, barrierX=width*.34, screenX=width*.76;
+				const slitTop=mid-p.separation/2, slitBottom=mid+p.separation/2;
+				drawField(p,slitTop,slitBottom,barrierX,screenX);
+
+				// Expanding circular wavefronts from each slit.
+				const phase=(time*p.speed*30)%p.lambda;
+				ctx.save(); ctx.beginPath(); ctx.rect(barrierX,0,screenX-barrierX,height); ctx.clip();
+				for (const sy of [slitTop,slitBottom]) {
+					for (let radius=phase; radius<Math.hypot(width,height); radius+=p.lambda) {
+						const alpha=Math.max(0,.27-radius/(Math.hypot(width,height)*1.8));
+						ctx.beginPath(); ctx.arc(barrierX,sy,radius, -Math.PI/2,Math.PI/2);
+						ctx.strokeStyle=`rgba(122,233,255,${alpha})`; ctx.lineWidth=Math.max(1,width/900); ctx.stroke();
+					}
+				}
+				ctx.restore();
+
+				// Barrier with two narrow openings.
+				const gap=Math.max(9,height*.025);
+				ctx.fillStyle='#8095aa'; ctx.shadowColor='#65dfff'; ctx.shadowBlur=12;
+				ctx.fillRect(barrierX-2,0,4,Math.max(0,slitTop-gap/2));
+				ctx.fillRect(barrierX-2,slitTop+gap/2,4,slitBottom-slitTop-gap);
+				ctx.fillRect(barrierX-2,slitBottom+gap/2,4,height-slitBottom-gap/2);
+				ctx.shadowBlur=0;
+				ctx.fillStyle='#d9f8ff'; ctx.fillRect(barrierX-3,slitTop-gap/2,6,gap); ctx.fillRect(barrierX-3,slitBottom-gap/2,6,gap);
+
+				// Detection screen and probability profile.
+				ctx.strokeStyle='#b8d5e7'; ctx.lineWidth=2; ctx.beginPath(); ctx.moveTo(screenX,12); ctx.lineTo(screenX,height-12); ctx.stroke();
+				ctx.fillStyle='#a9bfd3'; ctx.font=`${Math.max(11,width/75)}px system-ui`; ctx.textAlign='center';
+				ctx.fillText('DETECTOR',screenX,height-15);
+				const profileWidth=width*.17;
+				ctx.globalAlpha=.72;
+				for(let y=8;y<height-8;y+=2) {
+					const intensity=intensityAt(y,p,barrierX,screenX);
+					ctx.fillStyle=`rgb(${35+60*intensity},${105+130*intensity},${145+110*intensity})`;
+					ctx.fillRect(screenX+5,y,profileWidth*intensity,2);
+				}
+				ctx.globalAlpha=1;
+
+				// Individual arrivals accumulate on the detector.
+				for(const hit of hits) {
+					ctx.beginPath(); ctx.arc(screenX,hit.y,Math.max(1.5,width/450),0,Math.PI*2);
+					ctx.fillStyle='rgba(255,244,174,.9)'; ctx.shadowColor='#fff0a0'; ctx.shadowBlur=7; ctx.fill(); ctx.shadowBlur=0;
+				}
+				ctx.fillStyle='#9bb0c8'; ctx.textAlign='left'; ctx.font=`${Math.max(11,width/85)}px system-ui`;
+				ctx.fillText('Young’s interference pattern',width*.045,24);
+			}
+			function emitDetection(p) {
+				const barrierX=width*.34, screenX=width*.76;
+				// Rejection sampling follows the calculated fringe intensity.
+				for(let n=0;n<100;n++) {
+					const y=8+Math.random()*(height-16);
+					if(Math.random()<=intensityAt(y,p,barrierX,screenX)) { hits.push({y}); break; }
+				}
+				if(hits.length>1800) hits.shift();
+				document.getElementById('countLabel').innerHTML=`<strong>Detections:</strong> ${hits.length}`;
+			}
+			function frame(now) {
+				const dt=Math.min(.05,(now-lastFrame)/1000||0); lastFrame=now;
+				if(running) {
+					time+=dt; spawnTimer+=dt;
+					const interval=Math.max(.035,.13/params().speed);
+					while(spawnTimer>=interval) { spawnTimer-=interval; emitDetection(params()); }
+				}
+				draw(); requestAnimationFrame(frame);
+			}
+			[wavelengthControl,separationControl,speedControl].forEach(control=>control.addEventListener('input',()=>{
+				document.getElementById('waveValue').textContent=`${wavelengthControl.value} px`;
+				document.getElementById('sepValue').textContent=`${separationControl.value} px`;
+				document.getElementById('speedValue').textContent=`${(speedControl.value/10).toFixed(1)}×`;
+			}));
+			toggle.addEventListener('click',()=>{ running=!running; toggle.textContent=running?'Pause':'Resume'; });
+			document.getElementById('reset').addEventListener('click',()=>{ time=0; spawnTimer=0; hits.length=0; document.getElementById('countLabel').innerHTML='<strong>Detections:</strong> 0'; });
+			new ResizeObserver(resize).observe(canvas);
+			resize(); requestAnimationFrame(frame);
+		})();
+	</script>
+</body>
+</html>

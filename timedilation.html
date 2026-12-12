@@ -1,0 +1,146 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+	<meta charset="UTF-8">
+	<meta name="viewport" content="width=device-width, initial-scale=1">
+	<title>Time Dilation Simulator</title>
+	<style>
+		:root { color-scheme: dark; --bg:#081321; --panel:#111f32; --text:#edf5ff; --muted:#9aacc2; --cyan:#5be3f4; --violet:#b59aff; --green:#77e6b5; }
+		* { box-sizing:border-box; }
+		body { margin:0; min-height:100vh; display:grid; place-items:center; padding:24px; color:var(--text); font:16px/1.5 system-ui,sans-serif; background:radial-gradient(ellipse at top,#193353,var(--bg) 68%); }
+		main { width:min(900px,100%); }
+		header { text-align:center; margin-bottom:22px; }
+		.eyebrow { color:var(--cyan); font-size:.75rem; font-weight:700; letter-spacing:.18em; text-transform:uppercase; }
+		h1 { margin:4px 0; font-size:clamp(2rem,6vw,3.2rem); letter-spacing:-.04em; }
+		header p { margin:0; color:var(--muted); }
+		.grid { display:grid; grid-template-columns:1.35fr .8fr; gap:16px; }
+		.panel { border:1px solid #ffffff20; border-radius:18px; background:#111f32ed; box-shadow:0 18px 50px #0004; }
+		.scene { padding:18px; min-height:345px; display:flex; flex-direction:column; }
+		.scene-top { display:flex; justify-content:space-between; gap:10px; color:var(--muted); font-size:.78rem; }
+		#status { color:var(--green); }
+		.space { position:relative; flex:1; min-height:230px; margin:14px 0; overflow:hidden; border-radius:13px; background:radial-gradient(1px 1px at 15% 23%,#fff 99%,transparent),radial-gradient(1px 1px at 80% 18%,#fff 99%,transparent),radial-gradient(1px 1px at 52% 76%,#fff 99%,transparent),radial-gradient(1px 1px at 90% 68%,#fff 99%,transparent),linear-gradient(#0b1b2d,#091523); }
+		.rail { position:absolute; top:50%; left:8%; right:8%; height:2px; background:#536c88; }
+		.rail:before,.rail:after { content:""; position:absolute; top:-4px; height:10px; border-left:2px solid #91a8c3; }
+		.rail:before { left:0; } .rail:after { right:0; }
+		.ship { position:absolute; z-index:1; top:calc(50% - 33px); left:12%; width:78px; height:66px; filter:drop-shadow(0 0 12px #5be3f477); }
+		.ship svg { width:100%; height:100%; }
+		.clock { position:absolute; top:8px; left:18px; width:42px; height:42px; border:2px solid #ddfbff; border-radius:50%; background:#123143; box-shadow:0 0 14px #5be3f477; }
+		.clock:before { content:""; position:absolute; top:7px; left:18px; width:2px; height:13px; background:var(--cyan); transform-origin:50% 13px; transform:rotate(var(--angle,0deg)); }
+		.label { position:absolute; top:calc(50% + 13px); color:#91a4bc; font-size:.68rem; }
+		.label.start { left:8%; } .label.end { right:8%; }
+		.readout { display:flex; justify-content:space-between; gap:12px; color:var(--muted); font-size:.8rem; }
+		.readout strong { color:var(--text); font-variant-numeric:tabular-nums; }
+		.controls { padding:20px; }
+		h2 { margin:0 0 16px; font-size:1rem; }
+		.speed { display:flex; justify-content:space-between; align-items:center; }
+		output { color:var(--cyan); font-size:1.2rem; font-weight:750; }
+		input[type=range] { width:100%; margin:12px 0 2px; accent-color:var(--cyan); }
+		.bounds { display:flex; justify-content:space-between; color:var(--muted); font-size:.72rem; }
+		.metrics { display:grid; gap:9px; margin:19px 0; }
+		.metric { padding:10px 12px; border:1px solid #ffffff1c; border-radius:11px; background:#ffffff06; }
+		.metric span { display:block; color:var(--muted); font-size:.74rem; }
+		.metric strong { display:block; margin-top:2px; font-variant-numeric:tabular-nums; }
+		#gamma { color:var(--violet); } #rate { color:var(--green); }
+		.buttons { display:flex; gap:9px; }
+		button { flex:1; min-height:42px; border:1px solid #ffffff24; border-radius:10px; color:var(--text); background:#203650; font:inherit; font-weight:650; cursor:pointer; }
+		button:hover { filter:brightness(1.2); } button.primary { color:#06131d; border:0; background:var(--cyan); }
+		button:focus-visible,input:focus-visible { outline:2px solid white; outline-offset:3px; }
+		.formula { grid-column:1/-1; padding:14px; color:var(--muted); text-align:center; font-size:.85rem; }
+		.formula strong { color:var(--text); } .equation { color:var(--cyan); font:1.05rem Georgia,serif; }
+		@media(max-width:680px) { body { padding:20px 14px; } .grid { grid-template-columns:1fr; } .scene { min-height:310px; } .formula { grid-column:auto; } .scene-top { font-size:.68rem; } }
+		@media(prefers-reduced-motion:reduce) { *,*:before,*:after { scroll-behavior:auto!important; transition:none!important; } }
+	</style>
+</head>
+<body>
+	<main>
+		<header>
+			<div class="eyebrow">Special relativity · interactive model</div>
+			<h1>Time dilation</h1>
+			<p>Compare a moving ship’s clock with a stationary observer’s clock.</p>
+		</header>
+		<div class="grid">
+			<section class="panel scene" aria-label="Animated spaceship and clock">
+				<div class="scene-top"><span>STATIONARY OBSERVER FRAME</span><span id="status">● Running</span></div>
+				<div class="space" aria-hidden="true">
+					<div class="rail"></div><span class="label start">START</span><span class="label end">DISTANCE</span>
+					<div class="ship" id="ship">
+						<svg viewBox="0 0 100 70" role="presentation"><path d="M8 36 31 28 48 10 57 11 54 28 80 32Q94 35 80 39L54 43 57 59 48 60 31 43Z" fill="#b7f5ff" stroke="#5be3f4" stroke-width="2"/><path d="m9 36 16-4-7 4 7 4Z" fill="#5be3f4"/></svg>
+						<div class="clock" id="clock"></div>
+					</div>
+				</div>
+				<div class="readout"><span>Ship clock (proper time)</span><strong id="shipTime">0.00 s</strong></div>
+				<div class="readout"><span>Observer elapsed time</span><strong id="observerTime">0.00 s</strong></div>
+			</section>
+			<section class="panel controls" aria-labelledby="controlsTitle">
+				<h2 id="controlsTitle">Simulation controls</h2>
+				<div class="speed"><label for="speed">Ship speed</label><output id="speedValue" for="speed">0.80 c</output></div>
+				<input id="speed" type="range" min="0" max="0.99" step="0.01" value="0.8" aria-label="Ship speed as a fraction of the speed of light">
+				<div class="bounds"><span>0 c</span><span>0.99 c</span></div>
+				<div class="metrics" aria-live="polite">
+					<div class="metric"><span>Lorentz factor (γ)</span><strong id="gamma">1.667</strong></div>
+					<div class="metric"><span>Moving clock rate</span><strong id="rate">60.0% of observer rate</strong></div>
+				</div>
+				<div class="buttons"><button class="primary" id="toggle" type="button">Pause</button><button id="reset" type="button">Reset</button></div>
+			</section>
+			<aside class="panel formula"><strong>Time dilation:</strong> <span class="equation">Δt = γΔτ, &nbsp; γ = 1 / √(1 − v²/c²)</span><br>At constant speed, the moving clock accumulates less proper time.</aside>
+		</div>
+	</main>
+	<script>
+		(() => {
+			const $ = id => document.getElementById(id);
+			const slider = $('speed');
+			let observerSeconds = 0;
+			let shipSeconds = 0;
+			let running = true;
+			let previousFrame = 0;
+			let frameId;
+
+			function updateSpeed() {
+				const beta = Number(slider.value);
+				const gamma = 1 / Math.sqrt(1 - beta * beta);
+				$('speedValue').value = `${beta.toFixed(2)} c`;
+				$('gamma').textContent = gamma.toFixed(3);
+				$('rate').textContent = `${(100 / gamma).toFixed(1)}% of observer rate`;
+			}
+
+			function render() {
+				$('ship').style.left = `${12 + ((observerSeconds % 12) / 12) * 72}%`;
+				$('clock').style.setProperty('--angle', `${(shipSeconds * 90) % 360}deg`);
+				$('shipTime').textContent = `${shipSeconds.toFixed(2)} s`;
+				$('observerTime').textContent = `${observerSeconds.toFixed(2)} s`;
+			}
+
+			function animate(timestamp) {
+				if (previousFrame && running) {
+					const elapsed = Math.min((timestamp - previousFrame) / 1000, 0.1);
+					const beta = Number(slider.value);
+					observerSeconds += elapsed;
+					shipSeconds += elapsed * Math.sqrt(1 - beta * beta);
+				}
+				previousFrame = timestamp;
+				render();
+				frameId = requestAnimationFrame(animate);
+			}
+
+			slider.addEventListener('input', updateSpeed);
+			$('toggle').addEventListener('click', event => {
+				running = !running;
+				event.currentTarget.textContent = running ? 'Pause' : 'Resume';
+				$('status').textContent = running ? '● Running' : '● Paused';
+				previousFrame = 0;
+			});
+			$('reset').addEventListener('click', () => {
+				observerSeconds = 0;
+				shipSeconds = 0;
+				previousFrame = 0;
+				render();
+			});
+
+			updateSpeed();
+			render();
+			frameId = requestAnimationFrame(animate);
+			window.addEventListener('pagehide', () => cancelAnimationFrame(frameId), { once:true });
+		})();
+	</script>
+</body>
+</html>

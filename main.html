@@ -4,105 +4,306 @@
 <meta charset="UTF-8">
 <meta name="viewport" content="width=device-width, initial-scale=1.0">
 <title>Physics Simulations</title>
-   
-       <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/4.7.0/css/font-awesome.min.css">
+<link rel="icon" type="image/svg+xml" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 64 64'%3E%3Crect width='64' height='64' rx='14' fill='%2308111f'/%3E%3Cg fill='none' stroke='%2362b0ff' stroke-width='3'%3E%3Ccircle cx='32' cy='32' r='22'/%3E%3Cellipse cx='32' cy='32' rx='22' ry='8' transform='rotate(60 32 32)'/%3E%3Cellipse cx='32' cy='32' rx='22' ry='8' transform='rotate(-60 32 32)'/%3E%3C/g%3E%3Ccircle cx='32' cy='32' r='4' fill='%23ffffff'/%3E%3C/svg%3E">
+<link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/4.7.0/css/font-awesome.min.css">
 <style>
-    body{
-        font-family: Arial, sans-serif;
-        background:#172337;
-        margin:0;
-        padding:20px;
-    }
-    h1{
-        text-align:center;
-        color:#333;
-    }
-    .container{
-        max-width:800px;
-        margin:auto;
-        display:grid;
-        grid-template-columns:repeat(auto-fit,minmax(220px,1fr));
-        gap:15px;
-    }
-    a{
-        display:block;
-        padding:15px;
-        text-decoration:none;
-        background:#0078d7;
-        color:white;
-        border-radius:8px;
-        text-align:center;
-        transition:.3s;
-    }
-    a:hover{
-        background:#005ea6;
-        transform:translateY(-2px);
-    }
-       @keyframes loading {
-      0% {
-        width: 0%; /* Start at 0% width */
-      }
-      100% {
-        width: 100%; /* Expand to full width */
-      }
-      /*100% {
-        width: 0%; /* Shrink back to 0%
-      }*/
+    :root {
+        --bg: #08111f;
+        --surface: rgba(20, 34, 54, 0.82);
+        --card: rgba(255, 255, 255, 0.065);
+        --card-hover: rgba(98, 176, 255, 0.16);
+        --border: rgba(255, 255, 255, 0.10);
+        --text: #edf4ff;
+        --muted: #9fb0c7;
+        --accent: #62b0ff;
     }
 
+    * { box-sizing: border-box; }
+
+    body {
+        min-height: 100vh;
+        margin: 0;
+        padding: 20px;
+        font-family: Inter, "Segoe UI", Arial, sans-serif;
+        color: var(--text);
+        background:
+            radial-gradient(circle at 15% 10%, rgba(56, 130, 246, 0.18), transparent 28rem),
+            radial-gradient(circle at 85% 90%, rgba(139, 92, 246, 0.12), transparent 26rem),
+            var(--bg);
+    }
+
+    .topbar {
+        max-width: 1180px;
+        margin: 0 auto 34px;
+        display: flex;
+        align-items: center;
+        justify-content: space-between;
+    }
+
+    .menu-button {
+        width: 46px;
+        height: 46px;
+        display: grid;
+        place-items: center;
+        color: var(--text);
+        background: var(--surface);
+        border: 1px solid var(--border);
+        border-radius: 14px;
+        cursor: pointer;
+        backdrop-filter: blur(12px);
+        transition: 0.25s ease;
+    }
+
+    .menu-button:hover { background: rgba(98, 176, 255, 0.16); transform: translateY(-2px); }
+
+    .hero {
+        max-width: 1180px;
+        margin: 0 auto 28px;
+        text-align: center;
+    }
+
+    .hero h1 {
+        margin: 0;
+        font-size: clamp(2rem, 5vw, 3.6rem);
+        letter-spacing: -0.04em;
+        background: linear-gradient(120deg, #ffffff 20%, #91c8ff 100%);
+        -webkit-background-clip: text;
+        background-clip: text;
+        color: transparent;
+    }
+
+    .hero p {
+        margin: 10px 0 18px;
+        color: var(--muted);
+    }
+
+    .simulation-count {
+        display: inline-flex;
+        align-items: center;
+        gap: 7px;
+        margin: 0 0 18px;
+        padding: 7px 12px;
+        color: #b9c9dd;
+        background: rgba(255, 255, 255, 0.055);
+        border: 1px solid var(--border);
+        border-radius: 999px;
+        font-size: 13px;
+        font-weight: 700;
+    }
+
+    .simulation-count::before {
+        content: "";
+        width: 7px;
+        height: 7px;
+        border-radius: 50%;
+        background: #68d391;
+        box-shadow: 0 0 12px rgba(104, 211, 145, 0.8);
+    }
+
+    .search-box {
+        width: min(520px, 100%);
+        margin: auto;
+        position: relative;
+    }
+
+    .search-box i {
+        position: absolute;
+        left: 18px;
+        top: 50%;
+        transform: translateY(-50%);
+        color: var(--muted);
+    }
+
+    #search {
+        width: 100%;
+        height: 52px;
+        padding: 0 18px 0 48px;
+        color: var(--text);
+        background: var(--surface);
+        border: 1px solid var(--border);
+        border-radius: 16px;
+        outline: none;
+        backdrop-filter: blur(12px);
+        transition: 0.25s ease;
+    }
+
+    #search::placeholder { color: #8394aa; }
+    #search:focus { border-color: var(--accent); box-shadow: 0 0 0 4px rgba(98, 176, 255, 0.10); }
+
+    .container {
+        max-width: 1180px;
+        margin: auto;
+        display: grid;
+        grid-template-columns: repeat(auto-fill, minmax(230px, 1fr));
+        gap: 14px;
+    }
+
+    .container a {
+        min-height: 82px;
+        display: flex;
+        align-items: center;
+        justify-content: center;
+        position: relative;
+        overflow: hidden;
+        padding: 18px 18px 18px 44px;
+        color: var(--text);
+        background: var(--card);
+        border: 1px solid var(--border);
+        border-radius: 16px;
+        text-align: center;
+        text-decoration: none;
+        font-weight: 650;
+        line-height: 1.35;
+        backdrop-filter: blur(10px);
+        box-shadow: 0 10px 28px rgba(0, 0, 0, 0.10);
+        transition: 0.25s ease;
+        animation: cardIn 0.45s ease both;
+    }
+
+    .container a .card-icon {
+        width: 26px;
+        height: 26px;
+        display: grid;
+        place-items: center;
+        flex: 0 0 26px;
+        position: absolute;
+        left: 14px;
+        color: var(--accent);
+        background: rgba(98, 176, 255, 0.10);
+        border: 1px solid rgba(98, 176, 255, 0.24);
+        border-radius: 8px;
+        box-shadow: 0 0 14px rgba(98, 176, 255, 0.18);
+        transition: 0.25s ease;
+    }
+
+    @keyframes cardIn {
+        from { opacity: 0; transform: translateY(8px); }
+        to { opacity: 1; transform: translateY(0); }
+    }
+
+    .container a:not(.coming-soon):hover {
+        background: var(--card-hover);
+        border-color: rgba(98, 176, 255, 0.48);
+        transform: translateY(-4px);
+        box-shadow: 0 16px 34px rgba(0, 0, 0, 0.22);
+    }
+
+    .container a:not(.coming-soon):hover .card-icon {
+        color: #08111f;
+        background: var(--accent);
+        transform: scale(1.08) rotate(-3deg);
+    }
+
+    .container a.hidden { display: none; }
+
+    .coming-soon {
+        color: var(--muted) !important;
+        border-style: dashed !important;
+        cursor: default;
+        padding-left: 18px !important;
+    }
+
+    .coming-soon .card-icon { display: none; }
+
+    .no-results {
+        display: none;
+        max-width: 1180px;
+        margin: 20px auto;
+        color: var(--muted);
+        text-align: center;
+    }
+
+    .menu-overlay {
+        position: fixed;
+        inset: 0;
+        z-index: 9;
+        background: rgba(2, 8, 18, 0.48);
+        backdrop-filter: blur(3px);
+        opacity: 0;
+        visibility: hidden;
+        transition: 0.35s ease;
+    }
+
+    .menu-overlay.active { opacity: 1; visibility: visible; }
 
     .sidenav {
-  height: 100%;
-  width: 0;
-  position: fixed;
-  z-index: 1;
-  top: 0;
-  left: 0;
-  background-color:#0078d7;
-  overflow-x: hidden;
-  transition: 0.5s;
-  padding-top: 60px;
-}
+        height: 100%;
+        width: 0;
+        position: fixed;
+        z-index: 10;
+        top: 0;
+        left: 0;
+        padding-top: 78px;
+        background: rgba(10, 24, 42, 0.96);
+        border-right: 1px solid var(--border);
+        overflow-x: hidden;
+        transition: 0.35s ease;
+        backdrop-filter: blur(18px);
+        box-shadow: 18px 0 50px rgba(0, 0, 0, 0.25);
+    }
 
-.sidenav a {
-  padding: 8px 8px 8px 32px;
-  text-decoration: none;
-  font-size: 25px;
-  color: white;
-  display: block;
-  transition: 0.3s;
-}
+    .sidenav a {
+        min-width: 250px;
+        display: flex;
+        gap: 12px;
+        align-items: center;
+        padding: 14px 28px;
+        color: var(--text);
+        font-size: 18px;
+        text-decoration: none;
+        transition: 0.2s;
+    }
 
-.sidenav a:hover {
-  color: #9caac0;
-}
+    .sidenav a:hover { color: var(--accent); background: rgba(98, 176, 255, 0.08); }
 
-.sidenav .closebtn {
-  position: absolute;
-  top: 0;
-  right: 25px;
-  font-size: 36px;
-  margin-left: 50px;
-}
+    .sidenav .closebtn {
+        position: absolute;
+        top: 12px;
+        right: 18px;
+        width: 42px;
+        min-width: 42px;
+        height: 42px;
+        justify-content: center;
+        padding: 0;
+        font-size: 34px;
+    }
 
-@media screen and (max-height: 450px) {
-  .sidenav {padding-top: 15px;}
-  .sidenav a {font-size: 18px;}
-}
+    @media (max-width: 600px) {
+        body { padding: 12px; }
+        .topbar { margin-bottom: 24px; }
+        .hero { margin-bottom: 20px; }
+        .hero p { margin-bottom: 16px; }
+        .container { grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 10px; }
+        .container a { min-height: 84px; padding: 12px 8px 12px 34px; font-size: 14px; }
+        .container a .card-icon { left: 7px; width: 22px; height: 22px; flex-basis: 22px; border-radius: 7px; }
+    }
 </style>
 </head>
 <body>
-     <div id="mySidenav" class="sidenav">
-  <a href="javascript:void(0)" class="closebtn" onclick="closeNav()">&times;</a>
+<div class="menu-overlay" id="menuOverlay" onclick="closeNav()"></div>
+<div id="mySidenav" class="sidenav">
+  <a href="javascript:void(0)" class="closebtn" aria-label="Close menu" onclick="closeNav()">&times;</a>
   <a href="about.html"><i class="fa fa-fw fa-user"></i>About</a>
   <a href="https://forms.gle/uaJ8FBSgvA28nTPU6"><i class="fa fa-fw fa-envelope"></i>Contact</a>
-  <a href="https://www.upilinks.in/payment-link/upi8b7678e7b779a1e5453193a9ebed2d35"><i class="fa fa-fw fa-rupee"></i>Donate </a>
+  <a href="https://www.upilinks.in/payment-link/upi8b7678e7b779a1e5453193a9ebed2d35"><i class="fa fa-fw fa-rupee"></i>Donate</a>
   <a href="https://youtube.com/@scienceandtechnology9961?si=dk1jYewfvXc929Mm"><i class="fa fa-fw fa-youtube"></i>YouTube</a>
-  <a href="https://rajib3728.github.io/physics-help/index.html"><i class="fa fa-fw fa-book"></i>Physics Help</a>
-  </div>
-     <span style="font-size:30px;cursor:pointer; color: white;" onclick="openNav()">&#9776;</span> 
+    <a href="https://rajib3728.github.io/physics-help/index.html"><i class="fa fa-fw fa-book"></i>Physics Help</a>
+</div>
 
-<h1 style="color: #dce8f8;">Physics Simulations</h1>
+<header class="topbar">
+  <button class="menu-button" aria-label="Open menu" onclick="openNav()"><i class="fa fa-bars"></i></button>
+</header>
+
+<main>
+  <section class="hero">
+    <h1>Physics Simulations</h1>
+    <p>Explore concepts through interactive experiments</p>
+    <div class="simulation-count" id="simulationCount"></div>
+    <div class="search-box">
+      <i class="fa fa-search"></i>
+      <input id="search" type="search" placeholder="Search simulations..." autocomplete="off">
+    </div>
+  </section>
 
 <div class="container">
     <a href="angularmomentumconservation.html">Angular Momentum Conservation</a>
@@ -182,20 +383,66 @@
     <a href="waterpressure.html">Water Pressure</a>
     <a href="wavespeed.html">Wave Speed</a>
     <a href="xray.html">X-Ray</a>
+    <a href="relativity.html">Relativity  </a>
+    <a href="doubleslit.html">Double Slit Experiment</a>
+    <a href="timedilation.html">Time Dilation</a>
+    <a href="lengthcontraction.html">Length Contraction</a>
+    <a href="corrieoliseffect.html">Coriolis Effect </a>
+    <a href="hygensprinciple.html">Huygens' Principle</a>
+    <a href="schodingerequation.html">Schrodinger Equation  </a>
+    <a href="seriespallalalconection.html">Series & Parallel Connection</a>
 
-    <a>more coming soon...</a>
-
+    <a class="coming-soon">More coming soon...</a>
 </div>
+
+<p class="no-results" id="noResults">No simulations found</p>
+</main>
 
 </body>
 <script>
-    function openNav() {
+function openNav() {
   document.getElementById("mySidenav").style.width = "250px";
+  document.getElementById("menuOverlay").classList.add("active");
 }
 
 function closeNav() {
   document.getElementById("mySidenav").style.width = "0";
+  document.getElementById("menuOverlay").classList.remove("active");
 }
+
+window.addEventListener("keydown", event => {
+  if (event.key === "Escape") closeNav();
+});
+
+const search = document.getElementById("search");
+const cards = Array.from(document.querySelectorAll(".container a:not(.coming-soon)"));
+const noResults = document.getElementById("noResults");
+const simulationCount = document.getElementById("simulationCount");
+simulationCount.textContent = `${cards.length} simulations`;
+
+cards.forEach(card => {
+  const icon = document.createElement("i");
+  icon.className = "fa fa-flask card-icon";
+  icon.setAttribute("aria-hidden", "true");
+  card.prepend(icon);
+});
+
+search.addEventListener("input", () => {
+  const query = search.value.toLowerCase().trim();
+  let visibleCount = 0;
+
+  cards.forEach(card => {
+    const match = card.textContent.toLowerCase().includes(query);
+    card.classList.toggle("hidden", !match);
+    if (match) visibleCount++;
+  });
+
+  noResults.style.display = visibleCount ? "none" : "block";
+  simulationCount.textContent = query ? `${visibleCount} of ${cards.length} simulations` : `${cards.length} simulations`;
+});
 </script>
 
 </html>
+
+
+
