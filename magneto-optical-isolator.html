@@ -1,0 +1,70 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+	<meta charset="UTF-8">
+	<meta name="viewport" content="width=device-width, initial-scale=1">
+	<title>Magneto-Optical Isolator Simulation</title>
+	<style>
+		:root{color-scheme:dark;--bg:#081321;--panel:#112239;--line:#29415d;--text:#edf5ff;--muted:#a9bad0;--cyan:#4de3ff;--amber:#ffb454}
+		*{box-sizing:border-box}body{margin:0;background:radial-gradient(ellipse at 50% 0,#193654,var(--bg) 65%);color:var(--text);font:15px/1.5 system-ui,sans-serif}
+		main{width:min(1080px,calc(100% - 32px));margin:30px auto}h1{font-size:clamp(1.7rem,4vw,2.4rem);margin:4px 0}.intro{color:var(--muted);margin:0 0 20px}.tag{color:var(--cyan);font-size:.75rem;letter-spacing:.15em;text-transform:uppercase;font-weight:700}
+		.layout{display:grid;grid-template-columns:minmax(0,1fr) 280px;gap:16px}.card{background:#101f32;border:1px solid var(--line);border-radius:15px;box-shadow:0 15px 40px #0003}.visual{padding:10px 10px 0;overflow:hidden}canvas{display:block;width:100%;height:370px}.legend{display:flex;gap:18px;flex-wrap:wrap;padding:4px 12px 14px;color:var(--muted);font-size:.82rem}.dot{display:inline-block;width:17px;height:3px;vertical-align:middle;margin-right:6px;background:var(--cyan);box-shadow:0 0 7px currentColor}.dot.amber{background:var(--amber)}
+		aside{padding:18px}.control{margin:0 0 17px}.row{display:flex;justify-content:space-between;gap:8px;font-size:.86rem}output{color:var(--cyan);font-weight:700}input[type=range]{width:100%;accent-color:var(--cyan);margin:9px 0 0}small{display:block;color:var(--muted);font-size:.76rem;margin-top:3px}.buttons,.directions{display:grid;grid-template-columns:1fr 1fr;gap:8px;margin:17px 0 10px}button{padding:9px 8px;border:1px solid #38516d;border-radius:8px;background:#1a3049;color:var(--text);font:inherit;font-weight:650;cursor:pointer}button:hover{background:#254361}button:focus-visible,input:focus-visible{outline:2px solid var(--cyan);outline-offset:2px}.directions button{font-size:.8rem}.directions button[aria-pressed=true]{border-color:var(--cyan);color:var(--cyan);background:#123247}.status{border:1px solid var(--line);border-radius:9px;background:#091625;padding:11px;margin-top:12px}.status span{display:block;color:var(--muted);font-size:.76rem}.status strong{display:block;margin:2px 0}.explain{margin-top:16px;padding:16px 18px;color:#c7d4e4}.explain h2{margin:0 0 5px;color:var(--text);font-size:1rem}.explain p{margin:0;font-size:.88rem}.explain b{color:var(--cyan)}
+		@media(max-width:740px){main{margin-top:20px}.layout{grid-template-columns:1fr}canvas{height:290px}.visual{padding:5px 5px 0}aside{display:grid;grid-template-columns:1fr 1fr;gap:0 15px}.card-title,.buttons,.directions,.status{grid-column:1/-1}.control{margin-bottom:12px}}
+	</style>
+</head>
+<body>
+<main>
+	<div class="tag">Interactive optics lab</div>
+	<h1>Magneto-Optical Isolator</h1>
+	<p class="intro">See how Faraday rotation transmits light forward and blocks a returning reflection.</p>
+	<section class="layout" aria-label="Isolator simulation">
+		<div class="card visual"><canvas id="scene" aria-label="Animated optical isolator diagram"></canvas><div class="legend"><span><i class="dot"></i>Forward light</span><span><i class="dot amber"></i>Reflected light</span><span>↗ Polarization axis</span></div></div>
+		<aside class="card" aria-label="Simulation controls">
+			<h2 class="card-title">Adjust the setup</h2>
+			<div class="control"><div class="row"><label for="rotation">Faraday rotation</label><output id="rotationOut">45°</output></div><input id="rotation" type="range" min="0" max="90" value="45" step="1"><small>Analyzer transmission axis is fixed at 45°.</small></div>
+			<div class="control"><div class="row"><label for="field">Magnetic field strength</label><output id="fieldOut">1.0 T</output></div><input id="field" type="range" min="0" max="2" value="1" step="0.1"><small>Rotation scales with field in this simplified model.</small></div>
+			<div class="control"><div class="row"><label for="speed">Animation speed</label><output id="speedOut">1.0×</output></div><input id="speed" type="range" min="0.3" max="2" value="1" step="0.1"></div>
+			<div class="buttons"><button id="play" type="button">❚❚ Pause</button><button id="reset" type="button">↺ Reset</button></div>
+			<div class="directions"><button id="forward" type="button" aria-pressed="true">Forward →</button><button id="reverse" type="button" aria-pressed="false">← Reflected</button></div>
+			<div class="status" aria-live="polite"><span>Current result</span><strong id="result">Forward light transmitted</strong><span id="detail">Polarization matches the output analyzer.</span></div>
+		</aside>
+	</section>
+	<section class="card explain"><h2>Why is the reverse beam blocked?</h2><p>The input polarizer prepares vertically polarized light. The magnetic field rotates its polarization by <b>45°</b>. Faraday rotation keeps the same sense when light reverses direction, so the return beam turns another 45° and reaches 90°—crossed with the input polarizer. This idealized animation omits absorption and other losses.</p></section>
+</main>
+<script>
+(()=>{
+	const canvas=document.querySelector('#scene'),ctx=canvas.getContext('2d');
+	const rotation=document.querySelector('#rotation'),field=document.querySelector('#field'),speed=document.querySelector('#speed');
+	const $=s=>document.querySelector(s);let direction='forward',playing=true,phase=0,last=0,w=0,h=0,dpr=1;
+	function resize(){const r=canvas.getBoundingClientRect();w=r.width;h=r.height;dpr=Math.min(devicePixelRatio||1,2);canvas.width=w*dpr;canvas.height=h*dpr;ctx.setTransform(dpr,0,0,dpr,0,0);draw()}
+	function update(){const a=+rotation.value,b=+field.value,angle=a*b,ideal=Math.abs(angle-45)<.6;
+		$('#rotationOut').value=`${a}°`;$('#fieldOut').value=`${b.toFixed(1)} T`;$('#speedOut').value=`${(+speed.value).toFixed(1)}×`;
+		$('#result').textContent=direction==='forward'?(ideal?'Forward light transmitted':'Forward light partly transmitted'):(ideal?'Reflected light blocked':'Some reflected light leaks through');
+		$('#detail').textContent=direction==='forward'?(ideal?'Polarization matches the output analyzer.':`Rotation is ${angle.toFixed(0)}°; analyzer is at 45°.`):(ideal?'The return beam reaches 90° and is crossed with the input polarizer.':`Return polarization is ${(2*angle).toFixed(0)}°; ideal blocking occurs at 90°.`);draw()}
+	function label(s,x,y,color='#dce9f8',size=10,align='center'){ctx.fillStyle=color;ctx.font=`600 ${size}px system-ui`;ctx.textAlign=align;ctx.fillText(s,x,y)}
+	function box(x,y,ww,hh,fill,stroke){ctx.beginPath();ctx.roundRect(x,y,ww,hh,11);ctx.fillStyle=fill;ctx.fill();ctx.strokeStyle=stroke;ctx.lineWidth=1;ctx.stroke()}
+	function pol(x,y,deg,color){ctx.save();ctx.translate(x,y);ctx.rotate(-deg*Math.PI/180);ctx.strokeStyle=color;ctx.lineWidth=2.5;ctx.shadowColor=color;ctx.shadowBlur=7;ctx.beginPath();ctx.moveTo(-9,0);ctx.lineTo(9,0);ctx.moveTo(5,-4);ctx.lineTo(9,0);ctx.lineTo(5,4);ctx.stroke();ctx.restore()}
+	function draw(){if(!w||!h)return;ctx.clearRect(0,0,w,h);const mid=h*.52,x0=w*.07,x1=w*.31,x2=w*.69,x3=w*.93,ang=+rotation.value*+field.value,ideal=Math.abs(ang-45)<.6,back=direction==='reverse',color=back?'#ffb454':'#4de3ff';
+		ctx.setLineDash([5,7]);ctx.strokeStyle='#38506a';ctx.beginPath();ctx.moveTo(x0,mid);ctx.lineTo(x3,mid);ctx.stroke();ctx.setLineDash([]);
+		box(x0+4,mid-42,x1-x0-8,84,'#152a40','#38516b');box(x1+4,mid-72,x2-x1-8,144,'#183b53','#35718a');box(x2+4,mid-42,x3-x2-8,84,'#152a40','#38516b');
+		label('INPUT POLARIZER',(x0+x1)/2,mid-52,'#b9c9dc');label('FARADAY ROTATOR',(x1+x2)/2,mid-52,'#d6f5ff');label('OUTPUT ANALYZER',(x2+x3)/2,mid-52,'#b9c9dc');
+		const ix=x0+(x1-x0)*.52,ox=x2+(x3-x2)*.48;ctx.strokeStyle='#8298af';ctx.lineWidth=2;ctx.beginPath();ctx.moveTo(ix,mid-23);ctx.lineTo(ix,mid+23);ctx.stroke();ctx.save();ctx.translate(ox,mid);ctx.rotate(-Math.PI/4);ctx.beginPath();ctx.moveTo(0,-25);ctx.lineTo(0,25);ctx.stroke();ctx.restore();
+		label('0°',(x0+x1)/2,mid+64,'#8fa5bc',10);label('45°',(x2+x3)/2,mid+64,'#8fa5bc',10);
+		for(let i=0;i<3;i++){const bx=x1+(x2-x1)*(.28+i*.22);ctx.strokeStyle='#68c9e6';ctx.lineWidth=1.5;ctx.beginPath();ctx.arc(bx,mid+9,6,0,Math.PI*2);ctx.stroke();ctx.beginPath();ctx.moveTo(bx-3,mid+6);ctx.lineTo(bx+3,mid+12);ctx.moveTo(bx+3,mid+6);ctx.lineTo(bx-3,mid+12);ctx.stroke()}label('B',(x1+x2)/2,mid+47,'#83d7ed',12);
+		const from=back?x3-10:x0+10,to=back?(ideal?x1+8:x0+10):(ideal?x3-10:x2+4),lo=Math.min(from,to),hi=Math.max(from,to);ctx.save();ctx.strokeStyle=color;ctx.lineWidth=5;ctx.globalAlpha=.16;ctx.shadowColor=color;ctx.shadowBlur=14;ctx.beginPath();ctx.moveTo(lo,mid);ctx.lineTo(hi,mid);ctx.stroke();ctx.restore();ctx.strokeStyle=color;ctx.lineWidth=2;ctx.beginPath();ctx.moveTo(lo,mid);ctx.lineTo(hi,mid);ctx.stroke();
+		const span=Math.max(1,hi-lo-12);for(let i=0;i<5;i++){let px=lo+6+((phase*.8+i*span/5)%span);if(back)px=hi-6-((phase*.8+i*span/5)%span);ctx.fillStyle=color;ctx.shadowColor=color;ctx.shadowBlur=9;ctx.beginPath();ctx.arc(px,mid,3,0,Math.PI*2);ctx.fill()}ctx.shadowBlur=0;
+		pol(back?(x2+x3)/2:(x0+x1)/2,mid-17,back?45:0,color);pol((x1+x2)/2,mid-17,back?Math.min(90,45+ang):Math.min(90,ang),color);pol(back?(x0+x1)/2:(x2+x3)/2,mid-17,back?90:45,color);
+		if(back&&ideal){ctx.strokeStyle='#ff7185';ctx.lineWidth=3;ctx.beginPath();ctx.moveTo(ix-8,mid-8);ctx.lineTo(ix+8,mid+8);ctx.moveTo(ix+8,mid-8);ctx.lineTo(ix-8,mid+8);ctx.stroke();label('BLOCKED',ix,mid+31,'#ff8797',9)}
+		label(back?'RETURNING REFLECTION':'INCIDENT LIGHT',back?x3-5:x0+5,mid+96,color,9,back?'right':'left')}
+	function animate(now){if(playing&&last)phase=(phase+(now-last)*+speed.value*.025)%10000;last=now;if(playing)draw();requestAnimationFrame(animate)}
+	[rotation,field,speed].forEach(el=>el.addEventListener('input',update));
+	$('#forward').addEventListener('click',()=>{direction='forward';$('#forward').setAttribute('aria-pressed','true');$('#reverse').setAttribute('aria-pressed','false');update()});
+	$('#reverse').addEventListener('click',()=>{direction='reverse';$('#forward').setAttribute('aria-pressed','false');$('#reverse').setAttribute('aria-pressed','true');update()});
+	$('#play').addEventListener('click',e=>{playing=!playing;e.currentTarget.textContent=playing?'❚❚ Pause':'▶ Play';if(playing)last=0;else draw()});
+	$('#reset').addEventListener('click',()=>{rotation.value=45;field.value=1;speed.value=1;direction='forward';playing=true;phase=0;last=0;$('#play').textContent='❚❚ Pause';$('#forward').setAttribute('aria-pressed','true');$('#reverse').setAttribute('aria-pressed','false');update()});
+	new ResizeObserver(resize).observe(canvas);update();requestAnimationFrame(animate)
+})();
+</script>
+</body>
+</html>

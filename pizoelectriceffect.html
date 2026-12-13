@@ -1,0 +1,211 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+	<meta charset="UTF-8">
+	<meta name="viewport" content="width=device-width, initial-scale=1.0">
+	<title>Piezoelectric Effect — Interactive Simulation</title>
+	<style>
+		:root {
+			color-scheme: dark;
+			--bg: #07111f;
+			--panel: #101e30;
+			--line: #263b52;
+			--text: #e8f2ff;
+			--muted: #a4b7ca;
+			--cyan: #54d9f4;
+			--pink: #ff7ca8;
+			--gold: #ffd873;
+		}
+		* { box-sizing: border-box; }
+		body {
+			margin: 0;
+			min-height: 100vh;
+			padding: 28px 18px 40px;
+			color: var(--text);
+			background: radial-gradient(ellipse at 50% -10%, #16304c 0, var(--bg) 62%);
+			font: 16px/1.5 system-ui, -apple-system, Segoe UI, sans-serif;
+		}
+		.wrap { max-width: 1040px; margin: auto; }
+		header { text-align: center; margin: 0 auto 24px; }
+		h1 { margin: 0 0 8px; font-size: clamp(1.8rem, 4vw, 2.7rem); letter-spacing: -.04em; }
+		header p { margin: 0; color: var(--muted); }
+		.layout { display: grid; grid-template-columns: minmax(0, 1.55fr) minmax(260px, .85fr); gap: 18px; }
+		.panel { background: linear-gradient(145deg, #13243a, var(--panel)); border: 1px solid var(--line); border-radius: 18px; box-shadow: 0 18px 55px #0003; }
+		.scene { padding: 18px; overflow: hidden; }
+		.scene-head, .readout-head { display: flex; justify-content: space-between; align-items: center; gap: 12px; }
+		.scene-head h2, .readout h2 { margin: 0; font-size: 1rem; }
+		.badge { color: #b7d9e8; background: #1d344c; border: 1px solid #33536b; border-radius: 999px; padding: 4px 10px; font-size: .75rem; }
+		.stage {
+			position: relative; min-height: 350px; margin-top: 15px; border-radius: 14px; overflow: hidden;
+			background: radial-gradient(ellipse at 50% 50%, #18314b 0, #0b1828 70%);
+			display: flex; align-items: center; justify-content: center;
+		}
+		.floor { position: absolute; width: 76%; height: 35px; bottom: 30px; border-radius: 50%; background: #0008; filter: blur(13px); }
+		.crystal-wrap { position: relative; z-index: 1; width: min(57%, 260px); min-width: 175px; transition: transform .12s ease; }
+		.crystal { display: block; width: 100%; filter: drop-shadow(0 15px 25px #0008); overflow: visible; }
+		.charge { opacity: 0; transition: opacity .18s ease; }
+		.charge.on { opacity: 1; }
+		.load { position: absolute; z-index: 2; top: 20px; right: 7%; display: grid; justify-items: center; gap: 4px; color: var(--muted); font-size: .76rem; }
+		.bulb { width: 43px; height: 43px; filter: drop-shadow(0 0 0 transparent); transition: filter .2s ease; }
+		.bulb.lit { filter: drop-shadow(0 0 20px #ffd45c); }
+		.force-arrow { position: absolute; top: 22px; left: 50%; transform: translateX(-50%); color: var(--gold); font-size: 1.7rem; opacity: .15; transition: opacity .2s, transform .2s; }
+		.force-arrow.active { opacity: 1; transform: translate(-50%, 12px); }
+		.axis { position: absolute; left: 16px; bottom: 14px; color: #9eb4c9; font-size: .72rem; }
+		.axis b { color: var(--cyan); }
+		.caption { margin: 13px 3px 0; color: var(--muted); font-size: .88rem; }
+		.side { display: grid; gap: 18px; align-content: start; }
+		.readout, .controls { padding: 18px; }
+		.meter { margin: 18px 0 14px; padding: 15px; text-align: center; border: 1px solid #29415a; border-radius: 12px; background: #091625; }
+		.meter-label { color: var(--muted); font-size: .78rem; }
+		.voltage { font: 700 2.25rem/1.2 ui-monospace, SFMono-Regular, Consolas, monospace; color: var(--cyan); text-shadow: 0 0 18px #54d9f455; }
+		.unit { font-size: 1rem; color: #b7d9e8; }
+		.meter-track { height: 7px; background: #203246; border-radius: 99px; overflow: hidden; margin-top: 10px; }
+		.meter-fill { width: 0; height: 100%; background: linear-gradient(90deg, #50d7f0, #ffd873); border-radius: inherit; transition: width .15s ease; }
+		.polarity { display: flex; justify-content: space-between; color: var(--muted); font: .75rem ui-monospace, monospace; }
+		.polarity span:first-child { color: var(--cyan); }
+		.polarity span:last-child { color: var(--pink); }
+		.small-note { margin: 14px 0 0; color: var(--muted); font-size: .82rem; }
+		.controls h2 { margin: 0 0 14px; font-size: 1rem; }
+		.control-row { display: flex; justify-content: space-between; gap: 10px; align-items: center; margin-bottom: 7px; font-size: .88rem; }
+		output { color: var(--gold); font-variant-numeric: tabular-nums; }
+		input[type="range"] { width: 100%; accent-color: var(--cyan); cursor: pointer; }
+		.buttons { display: flex; gap: 9px; margin-top: 15px; }
+		button { flex: 1; min-height: 42px; border: 1px solid #3a6179; border-radius: 10px; color: var(--text); background: #1a3850; font: 600 .88rem inherit; cursor: pointer; transition: background .15s, transform .15s; }
+		button:hover { background: #24516b; }
+		button:active { transform: scale(.98); }
+		button.primary { color: #07131d; background: var(--cyan); border-color: var(--cyan); }
+		button.primary:hover { background: #8beafa; }
+		button:focus-visible, input:focus-visible { outline: 3px solid #ffd873; outline-offset: 3px; }
+		.explain { margin-top: 18px; padding: 17px 20px; display: grid; grid-template-columns: 1fr 1fr; gap: 14px 25px; }
+		.explain h2 { margin: 0 0 5px; font-size: .95rem; }
+		.explain p { margin: 0; color: var(--muted); font-size: .86rem; }
+		.key { display: inline-flex; gap: 7px; align-items: center; margin-top: 8px; color: var(--muted); font-size: .76rem; }
+		.dot { width: 10px; height: 10px; border-radius: 50%; display: inline-block; }
+		.dot.pos { background: var(--pink); } .dot.neg { background: var(--cyan); }
+		@media (max-width: 720px) { .layout { grid-template-columns: 1fr; } .stage { min-height: 310px; } .explain { grid-template-columns: 1fr; } }
+		@media (prefers-reduced-motion: reduce) { *, *::before, *::after { scroll-behavior: auto !important; transition-duration: .01ms !important; } }
+	</style>
+</head>
+<body>
+	<main class="wrap">
+		<header>
+			<h1>The Piezoelectric Effect</h1>
+			<p>Apply pressure to a crystal and watch mechanical energy become electrical energy.</p>
+		</header>
+
+		<div class="layout">
+			<section class="panel scene" aria-labelledby="scene-title">
+				<div class="scene-head"><h2 id="scene-title">Crystal and circuit</h2><span class="badge">Interactive model</span></div>
+				<div class="stage" id="stage">
+					<div class="force-arrow" id="arrow" aria-hidden="true">↓</div>
+					<div class="load" aria-label="Circuit indicator lamp">
+						<svg class="bulb" id="bulb" viewBox="0 0 48 48" role="img" aria-label="Lamp off">
+							<path d="M16 31c0-3.5-6-6.2-6-14a14 14 0 1 1 28 0c0 7.8-6 10.5-6 14" fill="#ffd873" fill-opacity=".2" stroke="#ffd873" stroke-width="2.5"/>
+							<path d="M17 33h14m-13 5h12m-9 5h6" stroke="#ffd873" stroke-width="2.5" stroke-linecap="round"/>
+						</svg>
+						<span>LED load</span>
+					</div>
+					<div class="crystal-wrap" id="crystalWrap">
+						<svg class="crystal" viewBox="0 0 260 250" role="img" aria-label="Quartz crystal under compression">
+							<defs>
+								<linearGradient id="face" x1="0" y1="0" x2="1" y2="1"><stop stop-color="#51d5e8" stop-opacity=".8"/><stop offset="1" stop-color="#2567a5" stop-opacity=".7"/></linearGradient>
+								<linearGradient id="side" x1="0" y1="0" x2="1" y2="1"><stop stop-color="#327bb0"/><stop offset="1" stop-color="#193d70"/></linearGradient>
+							</defs>
+							<polygon points="50,65 130,28 210,65 210,180 130,219 50,180" fill="url(#face)" stroke="#9cebf4" stroke-width="2"/>
+							<polygon points="50,65 130,102 130,219 50,180" fill="#27729d" fill-opacity=".78" stroke="#86dfec" stroke-width="1.5"/>
+							<polygon points="130,102 210,65 210,180 130,219" fill="url(#side)" fill-opacity=".9" stroke="#76c8e8" stroke-width="1.5"/>
+							<path d="M50 65l80 37 80-37M130 102v117" fill="none" stroke="#b2f6fa" stroke-opacity=".75" stroke-width="1.5"/>
+							<g id="charges">
+								<circle class="charge" cx="130" cy="47" r="8" fill="#ff7ca8"/><text class="charge" x="130" y="51" text-anchor="middle" fill="#35101d" font-size="12" font-weight="bold">+</text>
+								<circle class="charge" cx="130" cy="202" r="8" fill="#54d9f4"/><text class="charge" x="130" y="206" text-anchor="middle" fill="#08252d" font-size="13" font-weight="bold">−</text>
+							</g>
+							<text x="130" y="128" text-anchor="middle" fill="#e9fbff" fill-opacity=".75" font-size="13" font-weight="600">PIEZOELECTRIC</text>
+							<text x="130" y="146" text-anchor="middle" fill="#e9fbff" fill-opacity=".65" font-size="11">CRYSTAL</text>
+						</svg>
+					</div>
+					<div class="floor"></div>
+					<div class="axis"><b>+ / −</b> surface charge separation</div>
+				</div>
+				<p class="caption" id="caption" aria-live="polite">No force applied: the crystal's charges balance and the output is near zero.</p>
+			</section>
+
+			<aside class="side">
+				<section class="panel readout" aria-labelledby="readout-title">
+					<div class="readout-head"><h2 id="readout-title">Voltage output</h2><span class="badge">Illustrative</span></div>
+					<div class="meter" aria-live="polite">
+						<div class="meter-label">OPEN-CIRCUIT VOLTAGE</div>
+						<div class="voltage"><span id="voltage">0.00</span><span class="unit"> V</span></div>
+						<div class="meter-track" aria-hidden="true"><div class="meter-fill" id="meterFill"></div></div>
+					</div>
+					<div class="polarity"><span>− negative face</span><span>positive face +</span></div>
+					<p class="small-note">This simplified model shows the effect qualitatively. Real output depends on the material, shape, and applied force.</p>
+				</section>
+
+				<section class="panel controls" aria-labelledby="controls-title">
+					<h2 id="controls-title">Apply a force</h2>
+					<label class="control-row" for="force"><span>Compression</span><output id="forceValue" for="force">0%</output></label>
+					<input id="force" type="range" min="0" max="100" value="0" aria-label="Compression force">
+					<div class="buttons">
+						<button type="button" class="primary" id="pulse">Tap crystal</button>
+						<button type="button" id="reset">Reset</button>
+					</div>
+				</section>
+			</aside>
+		</div>
+
+		<section class="panel explain" aria-label="How the effect works">
+			<div><h2>1. Mechanical stress</h2><p>Pressing the crystal slightly shifts its internal positive and negative charge centers.</p></div>
+			<div><h2>2. Electrical response</h2><p>The shift creates opposite charges on its surfaces and a voltage across the crystal.</p><div class="key"><span class="dot pos"></span> positive <span class="dot neg"></span> negative</div></div>
+		</section>
+	</main>
+	<script>
+		(() => {
+			const slider = document.getElementById('force');
+			const forceValue = document.getElementById('forceValue');
+			const voltage = document.getElementById('voltage');
+			const meterFill = document.getElementById('meterFill');
+			const crystal = document.getElementById('crystalWrap');
+			const arrow = document.getElementById('arrow');
+			const bulb = document.getElementById('bulb');
+			const caption = document.getElementById('caption');
+			const charges = document.querySelectorAll('.charge');
+			let pulseTimer;
+
+			function setForce(rawValue) {
+				const force = Math.max(0, Math.min(100, Number(rawValue) || 0));
+				const volts = force * 0.08;
+				slider.value = force;
+				forceValue.value = `${Math.round(force)}%`;
+				forceValue.textContent = `${Math.round(force)}%`;
+				voltage.textContent = volts.toFixed(2);
+				meterFill.style.width = `${force}%`;
+				crystal.style.transform = `scaleY(${1 - force * 0.0015})`;
+				arrow.classList.toggle('active', force > 2);
+				charges.forEach(charge => charge.classList.toggle('on', force > 4));
+				bulb.classList.toggle('lit', force > 35);
+				bulb.setAttribute('aria-label', force > 35 ? 'Lamp glowing' : 'Lamp off');
+				if (force < 2) caption.textContent = 'No force applied: the crystal\'s charges balance and the output is near zero.';
+				else if (force < 35) caption.textContent = 'Compression shifts charge centers, creating a small voltage across the crystal.';
+				else caption.textContent = 'Stronger compression creates a larger voltage; the indicator lamp now glows.';
+			}
+
+			slider.addEventListener('input', event => setForce(event.target.value));
+			document.getElementById('pulse').addEventListener('click', () => {
+				clearInterval(pulseTimer);
+				let start = performance.now();
+				pulseTimer = setInterval(() => {
+					const elapsed = (performance.now() - start) / 1000;
+					const force = Math.max(0, Math.sin(elapsed * Math.PI * 2) * 72);
+					setForce(force);
+					if (elapsed >= 1.8) { clearInterval(pulseTimer); setForce(0); }
+				}, 30);
+			});
+			document.getElementById('reset').addEventListener('click', () => {
+				clearInterval(pulseTimer);
+				setForce(0);
+			});
+			setForce(0);
+		})();
+	</script>
+</body>
+</html>

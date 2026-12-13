@@ -1,0 +1,63 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Magneto-Optical Modulation Simulation</title>
+<style>
+:root{color-scheme:dark;--bg:#081321;--panel:#101f30;--edge:#263c52;--muted:#a1b2c5;--cyan:#53ddff;--violet:#c293ff;--green:#68efbd}*{box-sizing:border-box}body{margin:0;background:radial-gradient(ellipse at 50% 0,#19334b,var(--bg) 65%);color:#eff7ff;font:15px/1.5 system-ui,sans-serif}.wrap{width:min(1100px,calc(100% - 28px));margin:28px auto}header{margin-bottom:18px}.tag{color:var(--cyan);font-size:.75rem;letter-spacing:.15em;text-transform:uppercase;font-weight:700}h1{font-size:clamp(1.7rem,4vw,2.4rem);line-height:1.15;margin:5px 0}header p{max-width:760px;margin:0;color:var(--muted)}.layout{display:grid;grid-template-columns:minmax(0,1fr) 290px;gap:15px}.visuals{display:grid;gap:15px;min-width:0}.panel{border:1px solid var(--edge);border-radius:13px;background:linear-gradient(145deg,#12243a,#0c1928);overflow:hidden;box-shadow:0 12px 35px #0003}.title{display:flex;justify-content:space-between;align-items:baseline;gap:8px;padding:13px 16px 0}.title h2,aside h2{font-size:1rem;margin:0}.title span{font-size:.75rem;color:var(--muted)}canvas{display:block;width:100%}#scene{height:325px}#chart{height:190px}.legend{display:flex;gap:15px;flex-wrap:wrap;padding:0 16px 12px;color:var(--muted);font-size:.75rem}.dot{display:inline-block;width:8px;height:8px;border-radius:50%;background:var(--cyan);margin-right:5px}.purple{background:var(--violet)}.green{background:var(--green)}aside{padding:16px}.control{margin:17px 0}.row{display:flex;justify-content:space-between;gap:8px;font-size:.85rem;margin-bottom:5px}output{color:var(--cyan);font-weight:700;font-variant-numeric:tabular-nums}input{width:100%;accent-color:var(--cyan)}.ends{display:flex;justify-content:space-between;color:#8094aa;font-size:.7rem}.buttons{display:flex;gap:8px;margin:17px 0}button{border:1px solid #34516b;border-radius:8px;padding:9px 12px;background:#172b40;color:#eff7ff;font:inherit;cursor:pointer}button:hover{border-color:var(--cyan)}#toggle{flex:1;background:#0b526a;border-color:#32a9c8}.readout{display:grid;grid-template-columns:1fr auto;gap:7px;padding:11px;border:1px solid #263c52;border-radius:8px;background:#091522;font-size:.82rem}.readout span{color:var(--muted)}.readout strong{font-variant-numeric:tabular-nums}.formula{font-size:.76rem;color:var(--muted);margin:13px 0 0}.formula b{color:#fff}footer{color:#91a4b8;font-size:.75rem;margin-top:12px}@media(max-width:780px){.layout{grid-template-columns:1fr}aside{order:-1}.controls{display:grid;grid-template-columns:1fr 1fr;gap:0 18px}.buttons,.readout,.formula{grid-column:1/-1}}@media(max-width:520px){.wrap{width:calc(100% - 18px);margin:18px auto}.controls{grid-template-columns:1fr}#scene{height:290px}#chart{height:170px}.buttons,.readout,.formula{grid-column:auto}.title span{font-size:.65rem}}
+</style>
+</head>
+<body><main class="wrap">
+<header><div class="tag">Interactive physics simulation</div><h1>Magneto-Optical Modulation</h1><p>A sinusoidal magnetic field rotates light polarization in a magneto-optic sample. The analyzer converts that rotation into a changing detected intensity.</p></header>
+<div class="layout"><section class="visuals" aria-label="Simulation visualization">
+<div class="panel"><div class="title"><h2>Optical path</h2><span>Faraday rotation · schematic, not to scale</span></div><canvas id="scene" aria-label="Animated light passing through a magneto-optic sample"></canvas><div class="legend"><span><i class="dot"></i>Input polarization</span><span><i class="dot purple"></i>Rotated polarization</span><span><i class="dot green"></i>Detected beam</span></div></div>
+<div class="panel"><div class="title"><h2>Detected intensity</h2><span>Live signal · normalized</span></div><canvas id="chart" aria-label="Graph of detected intensity versus time"></canvas></div>
+</section>
+<aside class="panel"><h2>Field &amp; analyzer controls</h2><div class="controls">
+<div class="control"><div class="row"><label for="freq">Modulation frequency</label><output id="freqOut">0.50 Hz</output></div><input id="freq" type="range" min="0.1" max="2" step="0.05" value="0.5"><div class="ends"><span>0.1 Hz</span><span>2.0 Hz</span></div></div>
+<div class="control"><div class="row"><label for="amp">Magnetic-field amplitude</label><output id="ampOut">1.00 T</output></div><input id="amp" type="range" min="0" max="2" step="0.05" value="1"><div class="ends"><span>0 T</span><span>2 T</span></div></div>
+<div class="control"><div class="row"><label for="angle">Analyzer angle</label><output id="angleOut">45°</output></div><input id="angle" type="range" min="0" max="180" step="1" value="45"><div class="ends"><span>0°</span><span>180°</span></div></div>
+<div class="buttons"><button id="toggle" type="button">❚❚ Pause</button><button id="reset" type="button">↺ Reset</button></div>
+<div class="readout" aria-live="polite"><span>Instantaneous field</span><strong id="fieldNow">+0.00 T</strong><span>Faraday rotation</span><strong id="rotationNow">+0.00°</strong><span>Transmitted intensity</span><strong id="intensityNow">0.500</strong></div>
+<p class="formula"><b>Idealized model:</b> θ = VBL; I/I₀ = cos²(θ − α). For this visualization, V·L is scaled so ±2 T gives ±45° rotation.</p>
+</div></aside></div><footer>Idealized Faraday-effect model; actual material response depends on wavelength, temperature, and material properties.</footer>
+</main>
+<script>
+(()=>{
+const scene=document.querySelector('#scene'),chart=document.querySelector('#chart'),s=scene.getContext('2d'),g=chart.getContext('2d');
+const freq=document.querySelector('#freq'),amp=document.querySelector('#amp'),angle=document.querySelector('#angle');
+let t=0,last=0,running=true,data=[];
+const rad=x=>x*Math.PI/180,fmt=x=>(x>=0?'+':'')+x.toFixed(2);
+function fit(c,ctx){const r=c.getBoundingClientRect(),d=Math.min(devicePixelRatio||1,2),w=Math.max(1,Math.round(r.width*d)),h=Math.max(1,Math.round(r.height*d));if(c.width!==w||c.height!==h){c.width=w;c.height=h}ctx.setTransform(d,0,0,d,0,0);return [r.width,r.height]}
+function state(){const B=+amp.value*Math.sin(2*Math.PI*(+freq.value)*t),theta=22.5*B,a=+angle.value,I=Math.cos(rad(theta-a))**2;return{B,theta,a,I}}
+function line(ctx,x1,y1,x2,y2,color,width=2){ctx.beginPath();ctx.moveTo(x1,y1);ctx.lineTo(x2,y2);ctx.strokeStyle=color;ctx.lineWidth=width;ctx.stroke()}
+function polarizer(ctx,x,y,degrees,label,color){ctx.save();ctx.translate(x,y);ctx.rotate(-rad(degrees));ctx.strokeStyle=color;ctx.lineWidth=3;ctx.beginPath();ctx.moveTo(0,-22);ctx.lineTo(0,22);ctx.moveTo(-6,-22);ctx.lineTo(-6,22);ctx.stroke();ctx.restore();ctx.fillStyle='#bdcad8';ctx.font='12px system-ui';ctx.textAlign='center';ctx.fillText(label,x,y+43)}
+function drawScene(v){const [w,h]=fit(scene,s);s.clearRect(0,0,w,h);const y=h*.53,x0=w*.10,sx=w*.40,sw=w*.23,ax=w*.77,dx=w*.91;
+ s.setLineDash([4,7]);line(s,x0,y,dx+8,y,'#2c435a',1.5);s.setLineDash([]);
+ s.save();s.shadowBlur=14;s.shadowColor='#53ddff';line(s,x0,y,sx,y,'#53ddff',2.5);s.restore();
+ s.save();s.shadowBlur=12;s.shadowColor='#c293ff';line(s,sx+sw,y,ax,y,'#c293ff',2.5);s.restore();
+ s.save();s.globalAlpha=.22+.78*v.I;line(s,ax,y,dx,y,'#68efbd',3);s.restore();
+ const grad=s.createLinearGradient(sx,0,sx+sw,0);grad.addColorStop(0,'#614397aa');grad.addColorStop(.5,'#b67df0bb');grad.addColorStop(1,'#614397aa');s.fillStyle=grad;s.strokeStyle='#c293ff';s.lineWidth=1.3;s.beginPath();s.roundRect(sx,y-61,sw,122,8);s.fill();s.stroke();
+ // Field coils and direction arrow
+ s.strokeStyle='#d2b5ff88';s.lineWidth=1;for(let i=0;i<5;i++){const x=sx+10+i*(sw-20)/4;s.beginPath();s.ellipse(x,y,7,72,0,0,Math.PI*2);s.stroke()}
+ const dir=v.B>=0?-1:1,cx=sx+sw/2;s.strokeStyle='#f0e2ff';s.fillStyle='#f0e2ff';line(s,cx,y+dir*54,cx,y-dir*54,'#f0e2ff',1.5);s.beginPath();s.moveTo(cx,y-dir*54);s.lineTo(cx-4,y-dir*45);s.lineTo(cx+4,y-dir*45);s.closePath();s.fill();
+ s.textAlign='center';s.fillStyle='#f2eaff';s.font='600 12px system-ui';s.fillText('MAGNETO-OPTIC',cx,y-26);s.font='12px system-ui';s.fillText('sample',cx,y-8);s.fillStyle='#e2d0ff';s.fillText(`B = ${fmt(v.B)} T`,cx,y+37);
+ polarizer(s,x0+20,y,0,'Input polarizer','#53ddff');polarizer(s,ax,y,v.a,`Analyzer · ${v.a}°`,'#68efbd');
+ // Detector
+ s.fillStyle='#142d3c';s.strokeStyle='#68efbd';s.lineWidth=1.5;s.beginPath();s.roundRect(dx-10,y-22,22,44,5);s.fill();s.stroke();s.globalAlpha=.25+.75*v.I;s.fillStyle='#68efbd';s.beginPath();s.arc(dx+1,y,5+7*v.I,0,Math.PI*2);s.fill();s.globalAlpha=1;
+ s.fillStyle='#bdcad8';s.font='12px system-ui';s.fillText('Detector',dx+1,y+42);
+ // Polarization arrows at input and sample output
+ function vector(x,a,color){s.save();s.translate(x,y);s.rotate(-rad(a));line(s,-14,0,14,0,color,2.5);s.beginPath();s.moveTo(14,0);s.lineTo(8,-4);s.lineTo(8,4);s.closePath();s.fillStyle=color;s.fill();s.restore()}
+ vector(x0+20,0,'#53ddff');vector(sx+sw+24,v.theta,'#c293ff');s.fillStyle='#e0cfff';s.textAlign='left';s.font='12px system-ui';s.fillText(`θ = ${fmt(v.theta)}°`,sx+sw+43,y-33);
+ // Moving light pulses
+ for(let i=0;i<5;i++){const p=(t*(.22+.07*(+freq.value))+i/5)%1,x=x0+p*(dx-x0);s.globalAlpha=.4+.6*Math.sin(p*Math.PI);s.fillStyle=x>sx&&x<sx+sw?'#ecd9ff':'#c6f7ff';s.beginPath();s.arc(x,y,2.5,0,Math.PI*2);s.fill()}s.globalAlpha=1;
+}
+function drawChart(v){const [w,h]=fit(chart,g);g.clearRect(0,0,w,h);const p={l:43,r:14,t:13,b:27},gw=w-p.l-p.r,gh=h-p.t-p.b;g.font='10px system-ui';for(let i=0;i<=4;i++){const y=p.t+gh*i/4;line(g,p.l,y,w-p.r,y,'#263b50',1);g.fillStyle='#9aacc0';g.textAlign='right';g.fillText((1-i/4).toFixed(2),p.l-7,y+3)}g.fillStyle='#9aacc0';g.textAlign='center';g.fillText('time →',p.l+gw/2,h-5);if(data.length>1){g.beginPath();data.forEach((value,i)=>{const x=p.l+i/(Math.max(1,359))*gw,y=p.t+(1-value)*gh;i?g.lineTo(x,y):g.moveTo(x,y)});g.strokeStyle='#68efbd';g.lineWidth=2;g.stroke()}g.fillStyle='#adffdc';g.beginPath();g.arc(w-p.r,p.t+(1-v.I)*gh,4,0,Math.PI*2);g.fill()}
+function update(v){document.querySelector('#freqOut').value=(+freq.value).toFixed(2)+' Hz';document.querySelector('#ampOut').value=(+amp.value).toFixed(2)+' T';document.querySelector('#angleOut').value=v.a+'°';document.querySelector('#fieldNow').textContent=fmt(v.B)+' T';document.querySelector('#rotationNow').textContent=fmt(v.theta)+'°';document.querySelector('#intensityNow').textContent=v.I.toFixed(3)}
+function frame(ms){if(!last)last=ms;const dt=Math.min((ms-last)/1000,.05);last=ms;if(running)t+=dt;const v=state();if(running){data.push(v.I);if(data.length>360)data.shift()}update(v);drawScene(v);drawChart(v);requestAnimationFrame(frame)}
+document.querySelector('#toggle').addEventListener('click',e=>{running=!running;e.currentTarget.textContent=running?'❚❚ Pause':'▶ Resume'});
+document.querySelector('#reset').addEventListener('click',()=>{t=0;data=[]});
+[freq,amp,angle].forEach(el=>el.addEventListener('input',()=>{const v=state();update(v);drawScene(v);drawChart(v)}));
+window.addEventListener('resize',()=>{drawScene(state());drawChart(state())});requestAnimationFrame(frame);
+})();
+</script></body></html>

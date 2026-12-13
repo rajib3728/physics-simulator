@@ -1,0 +1,163 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+	<meta charset="UTF-8">
+	<meta name="viewport" content="width=device-width, initial-scale=1">
+	<title>Jacob’s Ladder Simulation</title>
+	<style>
+		* { box-sizing: border-box; }
+		body {
+			margin: 0; min-height: 100vh; display: grid; place-items: center; padding: 24px;
+			color: #eaf4ff; background: radial-gradient(ellipse at top, #172b45, #07111e 70%);
+			font: 15px/1.5 system-ui, sans-serif;
+		}
+		main { width: min(940px, 100%); }
+		header { margin-bottom: 18px; }
+		.kicker { color: #70dcff; font-size: .75rem; font-weight: 700; letter-spacing: .15em; text-transform: uppercase; }
+		h1 { margin: 4px 0; font-size: clamp(1.8rem, 5vw, 2.5rem); }
+		header p { margin: 0; color: #a7b9cc; }
+		.grid { display: grid; grid-template-columns: minmax(0, 1fr) 250px; gap: 15px; }
+		.scene, .panel { border: 1px solid #ffffff20; border-radius: 14px; background: #101f32e8; box-shadow: 0 16px 45px #0005; }
+		.scene { position: relative; overflow: hidden; min-height: 430px; }
+		canvas { display: block; width: 100%; height: 100%; min-height: 430px; }
+		.badge { position: absolute; top: 14px; left: 15px; color: #b7c8da; font-size: .75rem; letter-spacing: .08em; text-transform: uppercase; }
+		.status { position: absolute; top: 14px; right: 15px; display: flex; align-items: center; gap: 7px; color: #b7c8da; font-size: .78rem; }
+		.dot { width: 8px; height: 8px; border-radius: 50%; background: #72e6ff; box-shadow: 0 0 10px #72e6ff; }
+		.panel { padding: 17px; }
+		h2 { margin: 0 0 15px; font-size: 1rem; }
+		.control { margin-bottom: 18px; }
+		.label { display: flex; justify-content: space-between; gap: 8px; margin-bottom: 7px; font-size: .84rem; }
+		output { color: #72e6ff; font-variant-numeric: tabular-nums; }
+		input { width: 100%; accent-color: #72e6ff; }
+		.buttons { display: flex; gap: 8px; }
+		button { flex: 1; padding: 9px; border: 1px solid #38536d; border-radius: 8px; color: #eaf4ff; background: #172c43; font: inherit; cursor: pointer; }
+		button:hover { border-color: #72e6ff; }
+		button:focus-visible, input:focus-visible { outline: 2px solid #72e6ff; outline-offset: 3px; }
+		.explain { margin-top: 14px; }
+		.explain p { margin: 0; color: #a7b9cc; font-size: .82rem; }
+		.warning { margin-top: 10px !important; color: #ffd58a !important; }
+		@media (max-width: 700px) { .grid { grid-template-columns: 1fr; } .scene, canvas { min-height: 370px; } }
+	</style>
+</head>
+<body>
+	<main>
+		<header>
+			<div class="kicker">Interactive physics</div>
+			<h1>Jacob’s Ladder</h1>
+			<p>A visual simulation of an electric arc climbing between diverging electrodes.</p>
+		</header>
+		<section class="grid" aria-label="Jacob’s ladder simulation">
+			<div class="scene">
+				<canvas id="canvas" aria-label="Animated glowing arc climbing between two rods"></canvas>
+				<span class="badge">Arc discharge · visual model</span>
+				<span class="status"><i class="dot" id="dot"></i><span id="status">Arc active</span></span>
+			</div>
+			<div>
+				<section class="panel" aria-labelledby="controls-title">
+					<h2 id="controls-title">Controls</h2>
+					<div class="control">
+						<div class="label"><label for="strength">Field strength</label><output id="strength-value">70%</output></div>
+						<input id="strength" type="range" min="30" max="100" value="70">
+					</div>
+					<div class="control">
+						<div class="label"><label for="speed">Rise speed</label><output id="speed-value">1.0×</output></div>
+						<input id="speed" type="range" min="40" max="180" value="100">
+					</div>
+					<div class="buttons"><button id="toggle" type="button">Pause</button><button id="restart" type="button">Restart</button></div>
+				</section>
+				<section class="panel explain">
+					<h2>How it works</h2>
+					<p>The arc heats and ionizes the air. Hot gas rises, carrying the discharge upward as the gap widens. The arc eventually breaks and restarts near the narrow base.</p>
+					<p class="warning">Illustrative animation only. Real high-voltage equipment can cause severe injury or death.</p>
+				</section>
+			</div>
+		</section>
+	</main>
+	<script>
+		(() => {
+			const canvas = document.getElementById('canvas');
+			const ctx = canvas.getContext('2d');
+			const strength = document.getElementById('strength');
+			const speed = document.getElementById('speed');
+			const toggle = document.getElementById('toggle');
+			const status = document.getElementById('status');
+			const dot = document.getElementById('dot');
+			let w = 0, h = 0, dpr = 1, progress = 0.04, cycle = 0, previous = 0;
+			let paused = matchMedia('(prefers-reduced-motion: reduce)').matches;
+
+			function resize() {
+				const rect = canvas.getBoundingClientRect();
+				dpr = Math.min(devicePixelRatio || 1, 2);
+				w = rect.width; h = rect.height;
+				canvas.width = Math.round(w * dpr); canvas.height = Math.round(h * dpr);
+				ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
+				draw(0);
+			}
+			function rodX(y, side) {
+				return w / 2 + side * (Math.min(w * .12, 48) + Math.min(w * .29, 125) * y / h);
+			}
+			function draw(now) {
+				if (!w || !h) return;
+				const bg = ctx.createLinearGradient(0, 0, 0, h);
+				bg.addColorStop(0, '#0c1a2b'); bg.addColorStop(1, '#07111d');
+				ctx.fillStyle = bg; ctx.fillRect(0, 0, w, h);
+				ctx.strokeStyle = 'rgba(125,165,205,.055)'; ctx.lineWidth = 1;
+				for (let x = 0; x < w; x += 32) { ctx.beginPath(); ctx.moveTo(x, 0); ctx.lineTo(x, h); ctx.stroke(); }
+				for (let y = 0; y < h; y += 32) { ctx.beginPath(); ctx.moveTo(0, y); ctx.lineTo(w, y); ctx.stroke(); }
+
+				const top = h * .13, bottom = h * .84;
+				for (const side of [-1, 1]) {
+					ctx.beginPath(); ctx.moveTo(rodX(bottom, side), bottom); ctx.lineTo(rodX(top, side), top);
+					ctx.lineCap = 'round'; ctx.strokeStyle = '#a9bdcf'; ctx.lineWidth = 7;
+					ctx.shadowColor = '#7da5c8'; ctx.shadowBlur = 12; ctx.stroke(); ctx.shadowBlur = 0;
+					ctx.beginPath(); ctx.arc(rodX(bottom, side), bottom, 5, 0, Math.PI * 2); ctx.fillStyle = '#e0edfa'; ctx.fill();
+				}
+				ctx.fillStyle = '#91a9bf'; ctx.font = '12px system-ui'; ctx.textAlign = 'center'; ctx.fillText('NARROW GAP', w / 2, h * .9);
+
+				const y = bottom - (bottom - top) * progress;
+				const left = rodX(y, -1), right = rodX(y, 1), points = [];
+				const phase = now * .012 + cycle * 8, wobble = 3 + Number(strength.value) * .065;
+				for (let i = 0; i <= 30; i++) {
+					const t = i / 30, envelope = Math.sin(Math.PI * t);
+					points.push({ x: left + (right - left) * t + (Math.sin(t * 27 + phase) * wobble + Math.sin(t * 61 - phase * 1.4) * wobble * .38) * envelope,
+						y: y + Math.sin(t * 39 + phase) * 2.5 * envelope });
+				}
+				ctx.beginPath();
+				points.forEach((p, i) => i ? ctx.lineTo(p.x, p.y) : ctx.moveTo(p.x, p.y));
+				ctx.lineCap = 'round'; ctx.lineJoin = 'round';
+				ctx.strokeStyle = 'rgba(53,142,255,.75)'; ctx.lineWidth = 15; ctx.shadowColor = '#398dff'; ctx.shadowBlur = 24; ctx.stroke();
+				ctx.strokeStyle = '#70dbff'; ctx.lineWidth = 6; ctx.shadowColor = '#50cfff'; ctx.shadowBlur = 17; ctx.stroke();
+				ctx.strokeStyle = '#f2fcff'; ctx.lineWidth = 2; ctx.shadowColor = '#fff'; ctx.shadowBlur = 8; ctx.stroke();
+				ctx.shadowBlur = 0;
+				for (const x of [left, right]) {
+					const glow = ctx.createRadialGradient(x, y, 1, x, y, 18);
+					glow.addColorStop(0, 'rgba(188,239,255,.85)'); glow.addColorStop(1, 'rgba(76,171,255,0)');
+					ctx.fillStyle = glow; ctx.beginPath(); ctx.arc(x, y, 18, 0, Math.PI * 2); ctx.fill();
+				}
+			}
+			function animate(now) {
+				if (!paused) {
+					const dt = previous ? Math.min((now - previous) / 1000, .05) : 0;
+					progress += dt * .22 * (Number(speed.value) / 100) * (.45 + Number(strength.value) / 100);
+					if (progress >= 1) { progress = .035; cycle++; }
+				}
+				previous = now; draw(now); requestAnimationFrame(animate);
+			}
+			strength.addEventListener('input', () => { document.getElementById('strength-value').value = `${strength.value}%`; });
+			speed.addEventListener('input', () => { document.getElementById('speed-value').value = `${(speed.value / 100).toFixed(1)}×`; });
+			toggle.addEventListener('click', () => {
+				paused = !paused; toggle.textContent = paused ? 'Resume' : 'Pause';
+				status.textContent = paused ? 'Paused' : 'Arc active'; dot.style.opacity = paused ? '.35' : '1';
+			});
+			document.getElementById('restart').addEventListener('click', () => {
+				progress = .035; cycle = 0; previous = 0;
+				if (paused) { paused = false; toggle.textContent = 'Pause'; status.textContent = 'Arc active'; dot.style.opacity = '1'; }
+			});
+			addEventListener('resize', resize);
+			resize(); toggle.textContent = paused ? 'Resume' : 'Pause';
+			if (paused) { status.textContent = 'Paused'; dot.style.opacity = '.35'; }
+			requestAnimationFrame(animate);
+		})();
+	</script>
+</body>
+</html>

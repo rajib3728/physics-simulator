@@ -1,0 +1,299 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+	<meta charset="UTF-8">
+	<meta name="viewport" content="width=device-width, initial-scale=1.0">
+	<title>Magneto-Optical Storage — Interactive Simulation</title>
+	<style>
+		:root {
+			color-scheme: dark;
+			--bg: #080d18;
+			--panel: #111a2b;
+			--line: #25334b;
+			--muted: #9cacc4;
+			--text: #edf4ff;
+			--cyan: #62d9ff;
+			--pink: #ff6dba;
+			--green: #67e6b1;
+			--amber: #ffca72;
+		}
+		* { box-sizing: border-box; }
+		body {
+			margin: 0;
+			min-height: 100vh;
+			background: radial-gradient(ellipse at 50% -20%, #1b2b48 0, var(--bg) 62%);
+			color: var(--text);
+			font: 15px/1.5 system-ui, -apple-system, Segoe UI, sans-serif;
+		}
+		.page { width: min(1120px, calc(100% - 32px)); margin: 0 auto; padding: 38px 0 30px; }
+		header { margin-bottom: 22px; }
+		.eyebrow { color: var(--cyan); text-transform: uppercase; letter-spacing: .16em; font-size: .73rem; font-weight: 750; }
+		h1 { margin: 6px 0 7px; font-size: clamp(1.7rem, 4vw, 2.55rem); letter-spacing: -.04em; line-height: 1.15; }
+		header p { margin: 0; max-width: 720px; color: var(--muted); }
+		.layout { display: grid; grid-template-columns: minmax(0, 1.55fr) minmax(280px, .85fr); gap: 18px; align-items: stretch; }
+		.card { background: linear-gradient(145deg, rgba(20,31,50,.96), rgba(13,21,36,.96)); border: 1px solid var(--line); border-radius: 16px; box-shadow: 0 18px 50px #0005; overflow: hidden; }
+		.stage { display: flex; flex-direction: column; min-height: 520px; }
+		.stage-top { display: flex; justify-content: space-between; align-items: center; padding: 15px 18px; border-bottom: 1px solid var(--line); }
+		.stage-top strong { font-size: .93rem; }
+		.badge { display: inline-flex; gap: 8px; align-items: center; color: var(--green); font-size: .76rem; font-weight: 700; }
+		.dot { width: 7px; height: 7px; background: currentColor; border-radius: 50%; box-shadow: 0 0 10px currentColor; }
+		.canvas-wrap { position: relative; flex: 1; min-height: 390px; padding: 8px; }
+		canvas { width: 100%; height: 100%; min-height: 380px; display: block; }
+		.legend { display: flex; flex-wrap: wrap; gap: 15px; padding: 11px 18px 15px; border-top: 1px solid var(--line); color: var(--muted); font-size: .76rem; }
+		.legend span { display: inline-flex; align-items: center; gap: 7px; }
+		.swatch { width: 9px; height: 9px; border-radius: 50%; background: var(--cyan); box-shadow: 0 0 9px currentColor; }
+		.swatch.pink { background: var(--pink); }
+		.swatch.gold { background: var(--amber); }
+		.controls { padding: 18px; }
+		.controls h2 { margin: 0 0 14px; font-size: 1rem; }
+		.mode-grid { display: grid; grid-template-columns: repeat(3, 1fr); gap: 7px; margin-bottom: 17px; }
+		button { font: inherit; cursor: pointer; }
+		.mode, .action { border: 1px solid #33425d; border-radius: 9px; color: #c4d2e7; background: #10192a; transition: .18s ease; }
+		.mode { min-height: 40px; font-size: .8rem; }
+		.mode:hover, .action:hover { border-color: #7085a8; transform: translateY(-1px); }
+		.mode.active { color: #07121e; border-color: transparent; background: var(--cyan); font-weight: 750; box-shadow: 0 0 18px #62d9ff35; }
+		.mode[data-mode="write"].active { background: var(--pink); }
+		.mode[data-mode="erase"].active { background: var(--amber); }
+		.control-row { margin: 15px 0; }
+		.label-row { display: flex; justify-content: space-between; gap: 10px; margin-bottom: 7px; color: #dce7f7; font-size: .83rem; }
+		.value { color: var(--cyan); font-variant-numeric: tabular-nums; }
+		input[type="range"] { width: 100%; accent-color: var(--cyan); cursor: pointer; }
+		.actions { display: grid; grid-template-columns: 1fr 1fr; gap: 8px; margin-top: 19px; }
+		.action { min-height: 40px; font-size: .84rem; }
+		.action.primary { color: #07121e; border-color: transparent; background: var(--green); font-weight: 750; }
+		.readout { margin-top: 17px; padding: 12px; border: 1px solid var(--line); border-radius: 10px; background: #0a1220; }
+		.readout-title { display: flex; justify-content: space-between; color: var(--muted); font-size: .75rem; }
+		.readout strong { color: var(--text); font-size: .9rem; }
+		.bitline { display: flex; gap: 3px; margin-top: 10px; }
+		.bit { flex: 1; height: 19px; display: grid; place-items: center; border-radius: 3px; color: #07121e; background: #44536a; font: 700 .66rem ui-monospace, monospace; }
+		.bit.one { background: var(--pink); }
+		.bit.zero { background: #55c6e8; }
+		.explanation { margin-top: 18px; padding: 17px 19px; }
+		.explanation h2 { margin: 0 0 6px; font-size: .98rem; }
+		.explanation p { margin: 0; color: var(--muted); font-size: .86rem; }
+		.explanation b { color: #dce8f8; }
+		@media (max-width: 760px) {
+			.page { width: min(100% - 22px, 600px); padding-top: 24px; }
+			.layout { grid-template-columns: 1fr; }
+			.stage { min-height: 440px; }
+			.canvas-wrap { min-height: 330px; }
+			canvas { min-height: 320px; }
+		}
+		@media (prefers-reduced-motion: reduce) { *, *::before, *::after { scroll-behavior: auto !important; } }
+	</style>
+</head>
+<body>
+	<main class="page">
+		<header>
+			<div class="eyebrow">Interactive physics lab</div>
+			<h1>Magneto-optical storage</h1>
+			<p>Explore how a laser and magnetic field work together to write, read, and erase data on a rotating disk.</p>
+		</header>
+
+		<section class="layout" aria-label="Magneto-optical disk simulation">
+			<div class="card stage">
+				<div class="stage-top">
+					<strong>Disk and read/write head</strong>
+					<span class="badge" id="status"><i class="dot"></i><span>SIMULATION RUNNING</span></span>
+				</div>
+				<div class="canvas-wrap"><canvas id="scene" aria-label="Animated magneto-optical disk, laser, and magnetic field"></canvas></div>
+				<div class="legend">
+					<span><i class="swatch"></i> Laser beam</span>
+					<span><i class="swatch pink"></i> Magnetic domains</span>
+					<span><i class="swatch gold"></i> Magnetic field</span>
+				</div>
+			</div>
+
+			<aside class="card controls">
+				<h2>Simulation controls</h2>
+				<div class="mode-grid" role="group" aria-label="Operation mode">
+					<button class="mode" data-mode="read" aria-pressed="false">Read</button>
+					<button class="mode active" data-mode="write" aria-pressed="true">Write</button>
+					<button class="mode" data-mode="erase" aria-pressed="false">Erase</button>
+				</div>
+				<div class="control-row">
+					<div class="label-row"><label for="speed">Disk speed</label><span class="value" id="speedValue">1.0×</span></div>
+					<input id="speed" type="range" min="0" max="2.5" step="0.1" value="1" aria-label="Disk rotation speed">
+				</div>
+				<div class="control-row">
+					<div class="label-row"><label for="power">Laser power</label><span class="value" id="powerValue">70%</span></div>
+					<input id="power" type="range" min="20" max="100" step="1" value="70" aria-label="Laser power">
+				</div>
+				<div class="actions">
+					<button class="action primary" id="runButton">Pause animation</button>
+					<button class="action" id="resetButton">Reset disk</button>
+				</div>
+				<div class="readout" aria-live="polite">
+					<div class="readout-title"><span>Read head output</span><strong id="outputLabel">DATA STREAM</strong></div>
+					<div class="bitline" id="bitline" aria-label="Simulated data bits"></div>
+				</div>
+			</aside>
+		</section>
+
+		<section class="card explanation">
+			<h2>What is happening?</h2>
+			<p><b>Write:</b> the laser heats a tiny spot near its Curie temperature, allowing the head's magnetic field to set its domain direction as the spot cools. <b>Read:</b> a lower-power polarized beam reflects differently from opposite domain directions (the Kerr effect). <b>Erase:</b> heating and a uniform field reset the domains. The disk and head are schematic; the animation is not to scale.</p>
+		</section>
+	</main>
+
+	<script>
+		(() => {
+			const canvas = document.getElementById('scene');
+			const ctx = canvas.getContext('2d');
+			const speedInput = document.getElementById('speed');
+			const powerInput = document.getElementById('power');
+			const modes = [...document.querySelectorAll('.mode')];
+			const bits = Array.from({ length: 12 }, (_, i) => (i * 7 + 3) % 2);
+			let mode = 'write';
+			let running = true;
+			let angle = 0;
+			let lastTime = 0;
+			let dpr = 1;
+
+			function sizeCanvas() {
+				const rect = canvas.getBoundingClientRect();
+				dpr = Math.min(window.devicePixelRatio || 1, 2);
+				canvas.width = Math.max(1, Math.round(rect.width * dpr));
+				canvas.height = Math.max(1, Math.round(rect.height * dpr));
+				ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
+			}
+
+			function roundedRect(x, y, w, h, r) {
+				ctx.beginPath();
+				ctx.roundRect(x, y, w, h, r);
+			}
+
+			function draw(timestamp) {
+				const w = canvas.clientWidth;
+				const h = canvas.clientHeight;
+				if (!w || !h) { requestAnimationFrame(draw); return; }
+				const dt = lastTime ? Math.min((timestamp - lastTime) / 1000, 0.05) : 0;
+				lastTime = timestamp;
+				if (running) angle += dt * Number(speedInput.value) * 0.65;
+
+				ctx.clearRect(0, 0, w, h);
+				const cx = w * 0.49;
+				const cy = h * 0.57;
+				const radius = Math.min(w * 0.34, h * 0.39, 195);
+				const track = radius * 0.70;
+
+				// Soft instrument-table glow.
+				const glow = ctx.createRadialGradient(cx, cy, radius * .15, cx, cy, radius * 1.8);
+				glow.addColorStop(0, '#1a345350'); glow.addColorStop(1, '#10192a00');
+				ctx.fillStyle = glow; ctx.fillRect(0, 0, w, h);
+
+				// Head arm and optical pickup.
+				ctx.save();
+				ctx.strokeStyle = '#8193ad'; ctx.lineWidth = 9; ctx.lineCap = 'round';
+				ctx.beginPath(); ctx.moveTo(w * .86, h * .16); ctx.lineTo(cx + radius * .17, cy - track); ctx.stroke();
+				ctx.strokeStyle = '#c2d0e3'; ctx.lineWidth = 2;
+				ctx.beginPath(); ctx.moveTo(w * .86, h * .16); ctx.lineTo(cx + radius * .17, cy - track); ctx.stroke();
+				ctx.restore();
+
+				// Disk body and animated concentric tracks.
+				const disk = ctx.createRadialGradient(cx - radius * .28, cy - radius * .35, radius * .04, cx, cy, radius);
+				disk.addColorStop(0, '#536985'); disk.addColorStop(.35, '#263b58'); disk.addColorStop(.75, '#14243b'); disk.addColorStop(1, '#263b54');
+				ctx.beginPath(); ctx.arc(cx, cy, radius, 0, Math.PI * 2); ctx.fillStyle = disk; ctx.fill();
+				ctx.save(); ctx.beginPath(); ctx.arc(cx, cy, radius - 1, 0, Math.PI * 2); ctx.clip();
+				for (let r = radius * .3; r < radius; r += radius * .105) {
+					ctx.beginPath(); ctx.arc(cx, cy, r, 0, Math.PI * 2);
+					ctx.strokeStyle = r === track ? '#8bb3d45a' : '#aec4dc16'; ctx.lineWidth = r === track ? 2 : 1; ctx.stroke();
+				}
+				// Small sector marks rotate with the platter.
+				for (let i = 0; i < 32; i++) {
+					const a = angle + i * Math.PI * 2 / 32;
+					const inner = radius * .89, outer = radius * (i % 4 === 0 ? .98 : .94);
+					ctx.beginPath(); ctx.moveTo(cx + Math.cos(a) * inner, cy + Math.sin(a) * inner);
+					ctx.lineTo(cx + Math.cos(a) * outer, cy + Math.sin(a) * outer);
+					ctx.strokeStyle = '#c8d8eb70'; ctx.lineWidth = i % 4 === 0 ? 2 : 1; ctx.stroke();
+				}
+				// Magnetic domains: orientation encodes the stored bit.
+				for (let i = 0; i < 12; i++) {
+					const a = angle + i * Math.PI * 2 / 12;
+					const x = cx + Math.cos(a) * track;
+					const y = cy + Math.sin(a) * track;
+					const isOne = bits[i] === 1;
+					ctx.save(); ctx.translate(x, y); ctx.rotate(a + (isOne ? Math.PI / 2 : -Math.PI / 2));
+					ctx.strokeStyle = isOne ? '#ff70bc' : '#62d9ff'; ctx.lineWidth = 3; ctx.lineCap = 'round';
+					ctx.shadowColor = ctx.strokeStyle; ctx.shadowBlur = 7;
+					ctx.beginPath(); ctx.moveTo(-6, 0); ctx.lineTo(6, 0); ctx.stroke();
+					ctx.beginPath(); ctx.moveTo(isOne ? 3 : -3, -3); ctx.lineTo(isOne ? 6 : -6, 0); ctx.lineTo(isOne ? 3 : -3, 3); ctx.stroke();
+					ctx.restore();
+				}
+				ctx.restore();
+
+				// Center hub.
+				const hub = ctx.createLinearGradient(cx - 18, cy - 18, cx + 18, cy + 18);
+				hub.addColorStop(0, '#afc5da'); hub.addColorStop(.5, '#465c76'); hub.addColorStop(1, '#19283e');
+				ctx.beginPath(); ctx.arc(cx, cy, radius * .16, 0, Math.PI * 2); ctx.fillStyle = hub; ctx.fill();
+				ctx.beginPath(); ctx.arc(cx, cy, radius * .07, 0, Math.PI * 2); ctx.fillStyle = '#101b2c'; ctx.fill();
+
+				// Fixed laser spot and beam at the read/write location.
+				const tx = cx + radius * .17;
+				const ty = cy - track;
+				const beamColor = mode === 'erase' ? '#ffca72' : mode === 'write' ? '#ff6dba' : '#62d9ff';
+				const beam = ctx.createLinearGradient(tx, h * .14, tx, ty);
+				beam.addColorStop(0, beamColor + '00'); beam.addColorStop(.8, beamColor + '18'); beam.addColorStop(1, beamColor + 'bb');
+				ctx.beginPath(); ctx.moveTo(tx - 9, h * .15); ctx.lineTo(tx + 9, h * .15); ctx.lineTo(tx + 3, ty); ctx.lineTo(tx - 3, ty); ctx.closePath();
+				ctx.fillStyle = beam; ctx.fill();
+				const pulse = .8 + Math.sin(timestamp * .008) * .16;
+				const spot = ctx.createRadialGradient(tx, ty, 1, tx, ty, 17 * pulse);
+				spot.addColorStop(0, '#ffffff'); spot.addColorStop(.18, beamColor); spot.addColorStop(1, beamColor + '00');
+				ctx.fillStyle = spot; ctx.beginPath(); ctx.arc(tx, ty, 18, 0, Math.PI * 2); ctx.fill();
+
+				// Magnetic field marker around the head.
+				if (mode !== 'read') {
+					ctx.save(); ctx.strokeStyle = '#ffca72b8'; ctx.lineWidth = 1.5; ctx.setLineDash([4, 4]);
+					ctx.beginPath(); ctx.ellipse(tx, ty - 12, 21, 12, 0, Math.PI, Math.PI * 2); ctx.stroke();
+					ctx.setLineDash([]); ctx.fillStyle = '#ffca72'; ctx.font = '12px system-ui'; ctx.textAlign = 'center';
+					ctx.fillText(mode === 'write' ? 'N ↓' : 'N ↑', tx, ty - 27); ctx.restore();
+				}
+
+				// Labels and direction indicator.
+				ctx.textAlign = 'left'; ctx.font = '12px system-ui'; ctx.fillStyle = '#bdcce0';
+				ctx.fillText(mode === 'read' ? 'Polarized read beam' : mode === 'write' ? 'Write field + laser heating' : 'Erase field + laser heating', 14, 24);
+				ctx.fillStyle = '#90a3bd'; ctx.font = '11px system-ui'; ctx.fillText('ROTATION', 15, h - 24);
+				ctx.strokeStyle = '#90a3bd'; ctx.lineWidth = 1.5; ctx.beginPath(); ctx.arc(72, h - 29, 13, -.8, 1.6); ctx.stroke();
+				ctx.beginPath(); ctx.moveTo(61, h - 25); ctx.lineTo(61, h - 19); ctx.lineTo(67, h - 21); ctx.stroke();
+				requestAnimationFrame(draw);
+			}
+
+			function updateBits() {
+				const line = document.getElementById('bitline');
+				line.replaceChildren(...bits.map(bit => {
+					const cell = document.createElement('span');
+					cell.className = `bit ${bit ? 'one' : 'zero'}`;
+					cell.textContent = bit;
+					return cell;
+				}));
+				document.getElementById('outputLabel').textContent = mode === 'read' ? 'KERR SIGNAL' : mode === 'write' ? 'DATA STREAM' : 'ERASED DATA';
+			}
+
+			modes.forEach(button => button.addEventListener('click', () => {
+				mode = button.dataset.mode;
+				modes.forEach(item => { const active = item === button; item.classList.toggle('active', active); item.setAttribute('aria-pressed', String(active)); });
+				updateBits();
+			}));
+			speedInput.addEventListener('input', () => document.getElementById('speedValue').textContent = `${Number(speedInput.value).toFixed(1)}×`);
+			powerInput.addEventListener('input', () => document.getElementById('powerValue').textContent = `${powerInput.value}%`);
+			document.getElementById('runButton').addEventListener('click', event => {
+				running = !running;
+				event.currentTarget.textContent = running ? 'Pause animation' : 'Resume animation';
+				document.querySelector('#status span').textContent = running ? 'SIMULATION RUNNING' : 'SIMULATION PAUSED';
+				document.querySelector('#status').style.color = running ? 'var(--green)' : 'var(--amber)';
+			});
+			document.getElementById('resetButton').addEventListener('click', () => {
+				angle = 0;
+				bits.splice(0, bits.length, 1,0,1,1,0,0,1,0,1,1,0,1);
+				speedInput.value = 1; powerInput.value = 70;
+				document.getElementById('speedValue').textContent = '1.0×';
+				document.getElementById('powerValue').textContent = '70%';
+				updateBits();
+			});
+			if ('ResizeObserver' in window) new ResizeObserver(sizeCanvas).observe(canvas);
+			else window.addEventListener('resize', sizeCanvas);
+			sizeCanvas(); updateBits(); requestAnimationFrame(draw);
+		})();
+	</script>
+</body>
+</html>

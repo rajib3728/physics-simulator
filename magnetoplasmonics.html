@@ -1,0 +1,102 @@
+<!doctype html>
+<html lang="en">
+<head>
+	<meta charset="utf-8">
+	<meta name="viewport" content="width=device-width, initial-scale=1">
+	<title>Magnetoplasmonics Simulation</title>
+	<style>
+		:root{color-scheme:dark;--bg:#08121e;--panel:#101f2e;--line:#26394a;--text:#e7f2fa;--muted:#9bb0c0;--cyan:#54e5ef;--pink:#ff70a9;--gold:#ffca70}
+		*{box-sizing:border-box}body{margin:0;background:radial-gradient(ellipse at 60% -20%,#19334a,transparent 55%),var(--bg);color:var(--text);font:14px/1.5 system-ui,-apple-system,"Segoe UI",sans-serif}
+		main{width:min(1120px,calc(100% - 32px));margin:34px auto}header{margin-bottom:20px}.tag{color:var(--cyan);font-size:10px;font-weight:700;letter-spacing:.18em;text-transform:uppercase}h1{font-size:clamp(28px,5vw,40px);letter-spacing:-.04em;margin:5px 0}.lead{color:var(--muted);max-width:720px;margin:0}
+		.layout{display:grid;grid-template-columns:minmax(0,1fr) 290px;gap:15px}.visuals{display:grid;gap:15px;min-width:0}.card{background:linear-gradient(145deg,#102131,#0b1723);border:1px solid var(--line);border-radius:14px;overflow:hidden}.head{padding:13px 16px;border-bottom:1px solid var(--line);display:flex;justify-content:space-between;align-items:center;gap:12px}.title{font-weight:700;font-size:13px}.sub{color:var(--muted);font-size:11px}.legend{display:flex;gap:13px;color:var(--muted);font-size:10px}.legend i{display:inline-block;width:7px;height:7px;border-radius:50%;background:var(--cyan);margin-right:5px}.legend .pink{background:var(--pink)}canvas{display:block;width:100%}#scene{height:360px;background:radial-gradient(ellipse at center,#10283a,#091521 73%)}#plot{height:190px}.foot{padding:8px 15px;color:var(--muted);font-size:10px;border-top:1px solid var(--line);display:flex;justify-content:space-between;gap:8px}
+		aside{padding:16px}aside .head{margin:-16px -16px 3px;padding:14px 16px}.control{padding:14px 0 12px;border-bottom:1px solid var(--line)}.row{display:flex;justify-content:space-between;gap:8px;margin-bottom:9px}label{font-size:12px;font-weight:600}output{color:var(--cyan);font-variant-numeric:tabular-nums;font-size:12px}input[type=range]{width:100%;accent-color:var(--cyan)}.ends{display:flex;justify-content:space-between;color:#8097a9;font-size:10px}.toggle{display:flex;justify-content:space-between;align-items:center;padding:13px 0;border-bottom:1px solid var(--line);font-size:12px}.toggle input{accent-color:var(--cyan);width:16px;height:16px}.buttons{display:flex;gap:8px;margin-top:14px}button{border:1px solid var(--line);border-radius:8px;background:#172b3d;color:var(--text);padding:9px 12px;cursor:pointer}button:hover{border-color:var(--cyan)}#play{flex:1;color:var(--cyan);background:#12303a}.readout{margin-top:14px;padding:12px;background:#091621;border:1px solid var(--line);border-radius:9px}.small{color:var(--muted);font-size:10px;text-transform:uppercase;letter-spacing:.1em}.value{display:flex;justify-content:space-between;align-items:baseline;margin-top:4px}.value strong{font-size:20px}.value span{color:var(--pink);font-size:11px}.note{font-size:10px;color:#8298a9;margin:13px 0 0}
+		@media(max-width:800px){.layout{grid-template-columns:1fr}aside{display:grid;grid-template-columns:1fr 1fr;column-gap:20px}aside>.head,.buttons,.readout,.note{grid-column:1/-1}}@media(max-width:540px){main{width:calc(100% - 20px);margin:23px auto}.legend{display:none}#scene{height:300px}#plot{height:170px}aside{display:block}.foot{display:block}.foot span{display:block}}
+	</style>
+</head>
+<body>
+<main>
+	<header><div class="tag">Interactive physics lab</div><h1>Magnetoplasmonics</h1><p class="lead">See how an applied magnetic field shifts the optical resonance of a plasmonic nanostructure. Adjust the controls to explore a simplified, qualitative model.</p></header>
+	<div class="layout">
+		<div class="visuals">
+			<section class="card">
+				<div class="head"><div><div class="title">Light–matter interaction</div><div class="sub">Animated schematic · not to scale</div></div><div class="legend"><span><i></i>light</span><span><i class="pink"></i>plasmon</span></div></div>
+				<canvas id="scene" aria-label="Animated schematic of light interacting with a magnetized plasmonic nanoparticle"></canvas>
+				<div class="foot"><span>Surface charge oscillation around a metal nanoparticle</span><span>Magnetic bias: <b id="direction">+z</b></span></div>
+			</section>
+			<section class="card">
+				<div class="head"><div><div class="title">Illustrative extinction spectrum</div><div class="sub">Magnetic field shifts the resonance peak</div></div><div class="legend"><span><i></i>zero field</span><span><i class="pink"></i>current field</span></div></div>
+				<canvas id="plot" aria-label="Illustrative extinction spectrum with zero-field and applied-field curves"></canvas>
+				<div class="foot"><span>Wavelength (nm)</span><span>Normalized extinction (a.u.)</span></div>
+			</section>
+		</div>
+		<aside class="card" aria-label="Simulation controls">
+			<div class="head"><div><div class="title">Experiment controls</div><div class="sub">Adjust model parameters</div></div></div>
+			<div class="control"><div class="row"><label for="field">Magnetic field, B</label><output id="fieldValue">+0.60 T</output></div><input id="field" type="range" min="-2" max="2" step="0.05" value="0.6"><div class="ends"><span>−2 T</span><span>+2 T</span></div></div>
+			<div class="control"><div class="row"><label for="wave">Illumination wavelength</label><output id="waveValue">650 nm</output></div><input id="wave" type="range" min="450" max="850" step="1" value="650"><div class="ends"><span>450 nm</span><span>850 nm</span></div></div>
+			<div class="control"><div class="row"><label for="damping">Material damping</label><output id="dampValue">0.35</output></div><input id="damping" type="range" min="0.15" max="0.9" step="0.01" value="0.35"><div class="ends"><span>Low</span><span>High</span></div></div>
+			<div class="toggle"><label for="fieldLines">Show magnetic field symbols</label><input id="fieldLines" type="checkbox" checked></div>
+			<div class="buttons"><button id="play" type="button">❚❚ Pause</button><button id="reset" type="button">Reset</button></div>
+			<div class="readout"><div class="small">Estimated resonance</div><div class="value"><strong id="resonance">664 nm</strong><span id="shift">Δλ +14 nm</span></div></div>
+			<p class="note">For learning and visualization only. Real magneto-optic spectra depend on material, geometry, and experimental conditions.</p>
+		</aside>
+	</div>
+</main>
+<script>
+(() => {
+	const $ = id => document.getElementById(id);
+	const scene = $('scene'), sc = scene.getContext('2d'), plot = $('plot'), pc = plot.getContext('2d');
+	const field = $('field'), wave = $('wave'), damping = $('damping');
+	let t = 0, running = true, showFields = true, previous = 0;
+	const base = 650, resonance = b => base + 24 * b;
+
+	function fit(canvas, ctx) {
+		const r = canvas.getBoundingClientRect(), dpr = Math.min(devicePixelRatio || 1, 2);
+		const width = Math.max(1, Math.round(r.width*dpr)), height = Math.max(1, Math.round(r.height*dpr));
+		if (canvas.width !== width || canvas.height !== height) { canvas.width=width; canvas.height=height; }
+		ctx.setTransform(dpr,0,0,dpr,0,0); return {w:r.width,h:r.height};
+	}
+	function drawScene() {
+		const {w,h}=fit(scene,sc), c=sc, b=+field.value, cx=w*.52, cy=h*.47, r=Math.min(w*.16,h*.26);
+		c.clearRect(0,0,w,h);
+		// Incident wavefronts
+		c.lineWidth=1.5;
+		for(let i=0;i<5;i++){const x=w*.1+i*17;c.beginPath();c.moveTo(x,20);c.lineTo(x,cy-r*.78);c.strokeStyle=`rgba(84,229,239,${.35+.2*Math.sin(t*2-i)})`;c.stroke();}
+		c.fillStyle='#54e5ef';c.font='11px system-ui';c.fillText('incident light',w*.08,17);
+		// Magnetic-field symbols: dots for +z, crosses for -z
+		if(showFields){const sign=b<0?-1:1;c.font='12px system-ui';c.textAlign='center';c.textBaseline='middle';c.fillStyle='#86aaff';
+			for(let y=-1;y<=1;y++)for(let x=-1;x<=1;x++){const px=cx+x*r*.48,py=cy+y*r*.48;c.beginPath();c.arc(px,py,8,0,Math.PI*2);c.strokeStyle='rgba(108,156,255,.55)';c.lineWidth=1;c.stroke();c.fillText(sign>0?'•':'×',px,py);}
+			c.textAlign='start';c.textBaseline='alphabetic';c.fillStyle='#91b1ff';c.fillText(`B ${sign>0?'+':'−'}z`,cx+r*.85,cy-r*.62);
+		}
+		// Glowing particle and metal core
+		const glow=c.createRadialGradient(cx,cy,r*.45,cx,cy,r*1.35);glow.addColorStop(0,'rgba(255,112,169,.02)');glow.addColorStop(.7,'rgba(255,112,169,.18)');glow.addColorStop(1,'rgba(255,112,169,0)');c.fillStyle=glow;c.beginPath();c.arc(cx,cy,r*1.35,0,Math.PI*2);c.fill();
+		const metal=c.createLinearGradient(cx-r,cy-r,cx+r,cy+r);metal.addColorStop(0,'#426276');metal.addColorStop(.5,'#c1d5dc');metal.addColorStop(1,'#365267');c.fillStyle=metal;c.strokeStyle='#d9f4f8';c.lineWidth=1.4;c.beginPath();c.arc(cx,cy,r*.66,0,Math.PI*2);c.fill();c.stroke();
+		c.fillStyle='#0c1a28';c.beginPath();c.arc(cx,cy,r*.35,0,Math.PI*2);c.fill();c.fillStyle='#effaff';c.textAlign='center';c.font='600 11px system-ui';c.fillText('Au',cx,cy+4);c.textAlign='start';
+		// Surface plasmon travelling along the particle boundary
+		c.save();c.beginPath();c.rect(0,cy+r*.7,w,h-cy-r*.7);c.clip();
+		for(let lane=0;lane<5;lane++){c.beginPath();for(let x=0;x<=w;x+=3){const dist=Math.max(0,Math.abs(x-cx)-r*.6),env=Math.exp(-dist/(w*.42));const y=cy+r*.76+lane*11+Math.sin(dist*.065-t*2+lane*.8+Math.sign(x-cx)*b*.25)*(8+Math.abs(b))*env;x===0?c.moveTo(x,y):c.lineTo(x,y);}c.strokeStyle=`rgba(255,112,169,${.7-lane*.1})`;c.lineWidth=1.4;c.stroke();}c.restore();
+		for(let i=0;i<20;i++){const a=i/20*Math.PI*2,q=Math.sin(t*2.5+a*2+b*.4);c.beginPath();c.arc(cx+Math.cos(a)*r*.7,cy+Math.sin(a)*r*.7,2.4,0,Math.PI*2);c.fillStyle=q>0?'#ff70a9':'#54e5ef';c.globalAlpha=.5+Math.abs(q)*.5;c.fill();c.globalAlpha=1;}
+		c.fillStyle='#c9dce8';c.font='11px system-ui';c.fillText('metal nanoparticle',cx+r*.82,cy+r*.72);
+	}
+	function drawPlot() {
+		const {w,h}=fit(plot,pc),c=pc,p={l:42,r:16,t:14,b:27},pw=w-p.l-p.r,ph=h-p.t-p.b;
+		c.clearRect(0,0,w,h);const X=n=>p.l+(n-450)/400*pw,Y=v=>p.t+(1-v)*ph;
+		c.font='10px system-ui';c.textAlign='right';c.textBaseline='middle';
+		for(let i=0;i<=4;i++){let y=Y(i/4);c.strokeStyle='rgba(160,190,210,.13)';c.beginPath();c.moveTo(p.l,y);c.lineTo(w-p.r,y);c.stroke();c.fillStyle='#8198a8';c.fillText((i/4).toFixed(1),p.l-7,y);}
+		c.textAlign='center';c.textBaseline='top';[450,550,650,750,850].forEach(n=>{let x=X(n);c.strokeStyle='rgba(160,190,210,.08)';c.beginPath();c.moveTo(x,p.t);c.lineTo(x,h-p.b);c.stroke();c.fillStyle='#8198a8';c.fillText(n,x,h-p.b+6);});
+		const width=22+(+damping.value)*44;
+		function curve(center,color){c.beginPath();for(let n=450;n<=850;n+=2){const z=(n-center)/width,v=.06+.78/(1+z*z)+.12/(1+Math.pow((n-center-65)/(width*1.6),2)),x=X(n),y=Y(v);n===450?c.moveTo(x,y):c.lineTo(x,y);}c.strokeStyle=color;c.lineWidth=2;c.stroke();}
+		curve(base,'#54e5ef');curve(resonance(+field.value),'#ff70a9');
+		const marker=X(+wave.value);c.setLineDash([4,4]);c.strokeStyle='#ffca70';c.beginPath();c.moveTo(marker,p.t);c.lineTo(marker,h-p.b);c.stroke();c.setLineDash([]);c.fillStyle='#ffca70';c.textAlign='center';c.fillText('λ',marker,p.t+8);
+	}
+	function update(){const b=+field.value,shift=Math.round(resonance(b)-base);$('fieldValue').value=`${b>=0?'+':''}${b.toFixed(2)} T`;$('fieldValue').textContent=$('fieldValue').value;$('waveValue').textContent=`${wave.value} nm`;$('dampValue').textContent=(+damping.value).toFixed(2);$('resonance').textContent=`${Math.round(resonance(b))} nm`;$('shift').textContent=`Δλ ${shift>=0?'+':''}${shift} nm`;$('direction').textContent=b<0?'−z':'+z';drawPlot();}
+	function frame(now){if(!running)return;t+=Math.min((now-previous)/1000||0,.05);previous=now;drawScene();requestAnimationFrame(frame);}
+	[field,wave,damping].forEach(el=>el.addEventListener('input',()=>{update();if(!running)drawScene();}));
+	$('fieldLines').addEventListener('change',e=>{showFields=e.target.checked;if(!running)drawScene();});
+	$('play').addEventListener('click',()=>{running=!running;$('play').textContent=running?'❚❚ Pause':'▶ Play';if(running){previous=0;requestAnimationFrame(frame);}});
+	$('reset').addEventListener('click',()=>{field.value=.6;wave.value=650;damping.value=.35;$('fieldLines').checked=true;showFields=true;t=0;update();drawScene();});
+	new ResizeObserver(()=>{drawScene();drawPlot();}).observe(scene);new ResizeObserver(()=>{drawPlot();}).observe(plot);
+	update();drawScene();requestAnimationFrame(frame);
+})();
+</script>
+</body>
+</html>

@@ -1,0 +1,102 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+	<meta charset="UTF-8">
+	<meta name="viewport" content="width=device-width, initial-scale=1">
+	<title>Magneto-Optical Switch Simulation</title>
+	<style>
+		:root{color-scheme:dark;--bg:#081321;--panel:#102036;--line:#29415b;--text:#edf5ff;--muted:#9aadc2;--cyan:#62e5ee;--violet:#b39aff;--amber:#ffd078}
+		*{box-sizing:border-box}body{margin:0;padding:28px 16px;background:radial-gradient(ellipse at 50% 0,#1b3450 0,transparent 58%),var(--bg);color:var(--text);font:15px/1.5 system-ui,-apple-system,Segoe UI,sans-serif}main{max-width:1080px;margin:auto}.kicker{color:var(--cyan);font-size:.76rem;font-weight:700;letter-spacing:.15em;text-transform:uppercase}h1{font-size:clamp(1.9rem,4vw,2.7rem);margin:7px 0}.intro{max-width:720px;color:var(--muted);margin:0 0 22px}.layout{display:grid;grid-template-columns:minmax(0,1.8fr) minmax(270px,.9fr);gap:16px}.card{background:linear-gradient(145deg,#12243b,#0d1929);border:1px solid var(--line);border-radius:16px;box-shadow:0 16px 42px #0003}.scene{padding:14px;display:flex;align-items:center;min-height:360px}.scene-inner{width:100%}.scene-label{display:flex;justify-content:space-between;color:var(--muted);font-size:.72rem;padding:0 4px 8px}canvas{display:block;width:100%;height:auto;aspect-ratio:760/390;border-radius:10px}.controls{padding:21px}.controls h2{font-size:1rem;margin:0 0 20px}.control{margin-bottom:20px}.control-head{display:flex;justify-content:space-between;gap:12px;margin-bottom:8px}.control-head label{font-weight:600}.value{color:var(--cyan);font-variant-numeric:tabular-nums;font-weight:700}.range{width:100%;accent-color:var(--cyan);cursor:pointer}.ends{display:flex;justify-content:space-between;color:var(--muted);font-size:.74rem;margin-top:3px}.buttons{display:flex;gap:8px}.buttons button{flex:1;padding:9px 10px;border-radius:9px;border:1px solid var(--line);background:#152a42;color:var(--text);font:inherit;cursor:pointer}.buttons button:hover,.buttons button.active{border-color:var(--cyan);background:#123544}.readout{border-top:1px solid var(--line);padding-top:15px;display:grid;grid-template-columns:1fr 1fr;gap:12px}.metric small{display:block;color:var(--muted);font-size:.75rem}.metric strong{font-size:1.15rem;font-variant-numeric:tabular-nums}.status{grid-column:1/-1;padding:9px 11px;border-radius:9px;background:#31243d;color:#d9c4ff;font-size:.85rem}.status.on{background:#123a3a;color:#9af0d6}.note{font-size:.82rem;color:var(--muted);margin:14px 3px 0}.note strong{color:#e4effb}@media(max-width:740px){body{padding:22px 12px}.layout{grid-template-columns:1fr}.scene{min-height:0}.controls{padding:18px}}
+	</style>
+</head>
+<body>
+	<main>
+		<div class="kicker">Interactive physics lab</div>
+		<h1>Magneto-optical switch</h1>
+		<p class="intro">Adjust the magnetic field and watch the polarization of light rotate inside a Faraday medium. A crossed analyzer controls how much light reaches the output.</p>
+		<section class="layout" aria-label="Magneto-optical switch simulation">
+			<div class="card scene">
+				<div class="scene-inner">
+					<div class="scene-label"><span>LIGHT PATH · SIDE VIEW</span><span id="fieldDirection">B out of screen</span></div>
+					<canvas id="simulation" role="img" aria-label="Animated light travels through a polarizer, a magnetized Faraday medium, and a crossed analyzer"></canvas>
+				</div>
+			</div>
+			<section class="card controls" aria-labelledby="controls-title">
+				<h2 id="controls-title">Switch controls</h2>
+				<div class="control">
+					<div class="control-head"><label for="field">Magnetic field, B</label><span class="value"><span id="fieldValue">+50</span> mT</span></div>
+					<input class="range" id="field" type="range" min="-100" max="100" value="50" step="1" aria-label="Magnetic field strength">
+					<div class="ends"><span>−100 mT</span><span>+100 mT</span></div>
+				</div>
+				<div class="control">
+					<div class="control-head"><label for="inputIntensity">Input light</label><span class="value"><span id="intensityValue">100</span>%</span></div>
+					<input class="range" id="inputIntensity" type="range" min="0" max="100" value="100" aria-label="Input light intensity">
+					<div class="ends"><span>Off</span><span>Full intensity</span></div>
+				</div>
+				<div class="control">
+					<div class="control-head"><label>Animation</label></div>
+					<div class="buttons"><button id="play" type="button" class="active">Ⅱ &nbsp; Pause</button><button id="reset" type="button">↺ &nbsp; Reset</button></div>
+				</div>
+				<div class="readout" aria-live="polite">
+					<div class="metric"><small>Faraday rotation</small><strong id="rotation">+45.0°</strong></div>
+					<div class="metric"><small>Transmitted light</small><strong id="output">50%</strong></div>
+					<div id="status" class="status on">● &nbsp; PARTIALLY ON</div>
+				</div>
+			</section>
+		</section>
+		<p class="note"><strong>Simulation model:</strong> θ = VBL, represented here by θ = 0.9° per mT × B (capped at ±90°). With crossed polarizers, Malus’s law gives I<sub>out</sub> = I<sub>in</sub> sin²(θ).</p>
+	</main>
+	<script>
+		(()=>{
+			const canvas=document.getElementById('simulation'),ctx=canvas.getContext('2d');
+			const field=document.getElementById('field'),input=document.getElementById('inputIntensity');
+			const $=id=>document.getElementById(id);
+			let angle=45,intensity=1,transmission=.5,paused=false,elapsed=0,lastTime=0;
+			const clamp=(n,min,max)=>Math.max(min,Math.min(max,n));
+
+			function update(){
+				const b=Number(field.value);intensity=Number(input.value)/100;
+				angle=clamp(.9*b,-90,90);transmission=Math.sin(angle*Math.PI/180)**2*intensity;
+				$('fieldValue').textContent=(b>0?'+':'')+b;$('intensityValue').textContent=input.value;
+				$('rotation').textContent=(angle>0?'+':'')+angle.toFixed(1)+'°';$('output').textContent=Math.round(transmission*100)+'%';
+				$('fieldDirection').textContent=b>0?'B out of screen':b<0?'B into screen':'B = 0';
+				const status=$('status');status.className='status'+(transmission>.72?' on':'');
+				status.textContent=transmission>.72?'●  SWITCH ON':transmission>.04?'●  PARTIALLY ON':'●  SWITCH OFF';
+			}
+			function box(x,y,w,h,r,fill,stroke){ctx.beginPath();ctx.roundRect(x,y,w,h,r);ctx.fillStyle=fill;ctx.fill();if(stroke){ctx.strokeStyle=stroke;ctx.lineWidth=1.5;ctx.stroke()}}
+			function arrow(x1,y1,x2,y2,color,width=2){ctx.strokeStyle=color;ctx.fillStyle=color;ctx.lineWidth=width;ctx.beginPath();ctx.moveTo(x1,y1);ctx.lineTo(x2,y2);ctx.stroke();const a=Math.atan2(y2-y1,x2-x1),s=7;ctx.beginPath();ctx.moveTo(x2,y2);ctx.lineTo(x2-s*Math.cos(a-.45),y2-s*Math.sin(a-.45));ctx.lineTo(x2-s*Math.cos(a+.45),y2-s*Math.sin(a+.45));ctx.closePath();ctx.fill()}
+			function polarization(x,y,degrees,color){const a=degrees*Math.PI/180,L=13;arrow(x-Math.cos(a)*L,y-Math.sin(a)*L,x+Math.cos(a)*L,y+Math.sin(a)*L,color,2)}
+			function draw(now){
+				const dpr=Math.min(window.devicePixelRatio||1,2),w=760,h=390;
+				if(canvas.width!==w*dpr||canvas.height!==h*dpr){canvas.width=w*dpr;canvas.height=h*dpr}
+				ctx.setTransform(dpr,0,0,dpr,0,0);ctx.clearRect(0,0,w,h);ctx.fillStyle='#091624';ctx.fillRect(0,0,w,h);
+				const y=195;
+				// Beam guide and transmitted-light glow.
+				const beam=ctx.createLinearGradient(65,0,710,0);beam.addColorStop(0,'rgba(98,229,238,.18)');beam.addColorStop(.76,'rgba(179,154,255,.14)');beam.addColorStop(1,`rgba(98,229,238,${.04+.35*transmission})`);ctx.fillStyle=beam;ctx.fillRect(65,y-17,645,34);
+				ctx.strokeStyle='#294158';ctx.setLineDash([5,7]);ctx.beginPath();ctx.moveTo(65,y);ctx.lineTo(710,y);ctx.stroke();ctx.setLineDash([]);
+				// Source.
+				ctx.shadowColor='#62e5ee';ctx.shadowBlur=16;box(20,y-35,65,70,11,'#102d40','#34718a');ctx.shadowBlur=0;ctx.fillStyle='#62e5ee';ctx.beginPath();ctx.arc(52,y,9,0,Math.PI*2);ctx.fill();ctx.fillStyle='#a9bfd4';ctx.font='11px system-ui';ctx.textAlign='center';ctx.fillText('LIGHT',52,y+53);
+				// Polarizer and crossed analyzer.
+				box(153,y-83,16,166,5,'#193247','#42637a');polarization(161,y,0,'#62e5ee');ctx.fillStyle='#c1d8e8';ctx.fillText('POLARIZER',161,y+103);
+				box(589,y-83,16,166,5,'#193247','#42637a');polarization(597,y,90,'#ffd078');ctx.fillStyle='#c1d8e8';ctx.fillText('ANALYZER',597,y+103);
+				// Faraday medium and field symbols (dot = out, cross = in).
+				const material=ctx.createLinearGradient(0,y-65,0,y+65);material.addColorStop(0,'#2a2250');material.addColorStop(1,'#172a49');box(333,y-68,96,136,12,material,'#7662b8');ctx.fillStyle='#e0d8ff';ctx.font='bold 11px system-ui';ctx.fillText('FARADAY',381,y-5);ctx.fillText('MEDIUM',381,y+11);
+				ctx.fillStyle='#c0adff';ctx.font='11px system-ui';ctx.fillText('Magnetic field  B',381,91);
+				for(let i=0;i<3;i++){const x=351+i*30,fy=116;ctx.strokeStyle='#a990ff';ctx.lineWidth=1.5;ctx.beginPath();ctx.arc(x,fy,7,0,Math.PI*2);ctx.stroke();ctx.beginPath();if(Number(field.value)>=0){ctx.moveTo(x-3,fy);ctx.lineTo(x+3,fy);ctx.moveTo(x,fy-3);ctx.lineTo(x,fy+3)}else{ctx.moveTo(x-3,fy-3);ctx.lineTo(x+3,fy+3);ctx.moveTo(x+3,fy-3);ctx.lineTo(x-3,fy+3)}ctx.stroke()}
+				polarization(381,y,angle,'#c7b2ff');
+				// Moving photons; output photons are attenuated by Malus's law.
+				const travel=paused?0:now*.000075;
+				for(let i=0;i<13;i++){const p=(i/13+travel)%1,x=88+p*490,visibleIntensity=x<589?intensity:intensity*transmission;if(visibleIntensity<.015)continue;const yy=y+Math.sin(p*18+elapsed*.003)*3;ctx.globalAlpha=clamp(visibleIntensity,.08,1);ctx.fillStyle=x<589?'#aaf4ff':'#a2ffe4';ctx.shadowColor=x<589?'#62e5ee':'#75ffd8';ctx.shadowBlur=9;ctx.beginPath();ctx.arc(x,yy,2.6,0,Math.PI*2);ctx.fill();ctx.shadowBlur=0;ctx.globalAlpha=1;if(i===2&&x>215&&x<320)polarization(x,yy,angle,'#c8faff')}
+				// Detector.
+				box(657,y-43,48,86,9,'#122238','#3c536d');ctx.fillStyle='#9aadc2';ctx.font='10px system-ui';ctx.fillText('OUTPUT',681,y-53);ctx.fillStyle=`rgba(98,229,238,${.12+.88*transmission})`;ctx.shadowColor='#62e5ee';ctx.shadowBlur=transmission*18;ctx.beginPath();ctx.arc(681,y,12,0,Math.PI*2);ctx.fill();ctx.shadowBlur=0;ctx.fillStyle='#e0f0fb';ctx.font='11px system-ui';ctx.fillText(Math.round(transmission*100)+'%',681,y+31);
+				ctx.strokeStyle='rgba(195,173,255,.72)';ctx.lineWidth=1;ctx.beginPath();ctx.arc(490,y,25,-Math.PI/2,-Math.PI/2+angle*Math.PI/180,angle<0);ctx.stroke();ctx.fillStyle='#c7b2ff';ctx.fillText('θ',490,y-33);
+				if(!paused)elapsed+=Math.min(now-lastTime,40);lastTime=now;requestAnimationFrame(draw);
+			}
+			field.addEventListener('input',update);input.addEventListener('input',update);
+			$('play').addEventListener('click',()=>{paused=!paused;$('play').textContent=paused?'▶  Play':'Ⅱ  Pause';$('play').classList.toggle('active',!paused)});
+			$('reset').addEventListener('click',()=>{field.value=50;input.value=100;paused=false;$('play').textContent='Ⅱ  Pause';$('play').classList.add('active');update()});
+			update();requestAnimationFrame(draw);
+		})();
+	</script>
+</body>
+</html>

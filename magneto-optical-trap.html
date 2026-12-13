@@ -1,0 +1,56 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Magneto-Optical Trap Simulation</title>
+<style>
+*{box-sizing:border-box}body{margin:0;background:#08111f;color:#e8f2ff;font:15px system-ui,sans-serif}main{max-width:1050px;margin:auto;padding:28px 18px}h1{margin:4px 0;font-size:clamp(1.7rem,4vw,2.4rem)}p{color:#a9bad0;margin:6px 0 20px}.tag{color:#62dff3;text-transform:uppercase;letter-spacing:.15em;font-size:.75rem;font-weight:700}.grid{display:grid;grid-template-columns:minmax(0,1fr) 270px;gap:15px}.panel{background:#101d30;border:1px solid #293b55;border-radius:12px;overflow:hidden}.stage{height:470px;position:relative}canvas{width:100%;height:100%;display:block}.label,.legend{position:absolute;color:#adbed3;font-size:.76rem;pointer-events:none}.label{top:12px;left:14px}.legend{bottom:12px;left:14px}.bar{padding:11px 14px;border-top:1px solid #293b55;display:flex;align-items:center;gap:9px}button{background:#172a43;color:#e8f2ff;border:1px solid #405977;border-radius:7px;padding:8px 13px;font:inherit;cursor:pointer}button:hover{border-color:#62dff3}.status{margin-left:auto;color:#a9bad0;font-size:.8rem}.controls{padding:18px}.controls h2{font-size:1rem;margin:0 0 16px}.control{margin:0 0 20px}.control label{display:flex;justify-content:space-between;font-size:.83rem;margin-bottom:6px}output{color:#62dff3}input{width:100%;accent-color:#62dff3}.note{border-top:1px solid #293b55;padding-top:13px;color:#a9bad0;font-size:.79rem;line-height:1.55}.equation{text-align:center;background:#091525;padding:9px;margin:10px 0;color:#c5e8f0;font:italic 1.1rem Georgia,serif}@media(max-width:720px){.grid{grid-template-columns:1fr}.stage{height:390px}}
+</style>
+</head>
+<body>
+<main>
+	<div class="tag">Interactive physics</div>
+	<h1>Magneto-Optical Trap</h1>
+	<p>Watch atoms cool and gather near the zero-field center under the influence of red-detuned counter-propagating laser beams and a magnetic-field gradient.</p>
+	<section class="grid">
+		<div class="panel">
+			<div class="stage"><canvas id="scene" aria-label="Animated magneto-optical trap showing atoms and laser beams"></canvas><div class="label">2D schematic · not to scale</div><div class="legend">● atoms &nbsp; ━ counter-propagating laser beams</div></div>
+			<div class="bar"><button id="pause" type="button">Pause</button><button id="reset" type="button">Reset atoms</button><span class="status" id="status" aria-live="polite">120 atoms</span></div>
+		</div>
+		<aside class="panel controls">
+			<h2>Trap parameters</h2>
+			<div class="control"><label for="detuning">Detuning <output id="detuneOut">−2.0 Γ</output></label><input id="detuning" type="range" min="-5" max="-0.5" step="0.1" value="-2"></div>
+			<div class="control"><label for="gradient">Field gradient <output id="gradientOut">12 G/cm</output></label><input id="gradient" type="range" min="2" max="25" step="1" value="12"></div>
+			<div class="control"><label for="intensity">Laser intensity <output id="intensityOut">0.60 Isat</output></label><input id="intensity" type="range" min="0.1" max="1.5" step="0.05" value="0.6"></div>
+			<div class="note"><strong>Illustrative model</strong><div class="equation">a ≈ −κr − βv</div>Restoring force pulls atoms toward the trap center; damping represents laser cooling. This simplified 2D visualization is qualitative, not a quantitative atomic-physics calculation.</div>
+		</aside>
+	</section>
+</main>
+<script>
+(()=>{
+	const canvas=document.getElementById('scene'),ctx=canvas.getContext('2d');
+	const det=document.getElementById('detuning'),grad=document.getElementById('gradient'),inten=document.getElementById('intensity');
+	let atoms=[],w=0,h=0,playing=true,last=0;
+	function reset(){atoms=Array.from({length:120},()=>({x:(Math.random()*2-1)*.9,y:(Math.random()*2-1)*.8,vx:(Math.random()-.5)*.8,vy:(Math.random()-.5)*.8,r:1.2+Math.random()*1.4}));document.getElementById('status').textContent=atoms.length+' atoms'}
+	function resize(){const r=canvas.getBoundingClientRect(),d=Math.min(devicePixelRatio||1,2);w=r.width;h=r.height;canvas.width=w*d;canvas.height=h*d;ctx.setTransform(d,0,0,d,0,0)}
+	function render(dt,time){if(!w||!h)return;const cx=w/2,cy=h/2,s=Math.min(w*.41,h*.38),k=(+grad.value/12)*Math.min(1.4,Math.abs(+det.value)/2)*(+inten.value/.6),beta=(.7+Math.abs(+det.value)*.15)*(+inten.value/.6);
+		ctx.clearRect(0,0,w,h);let bg=ctx.createRadialGradient(cx,cy,4,cx,cy,s*1.5);bg.addColorStop(0,'#142944');bg.addColorStop(1,'#091322');ctx.fillStyle=bg;ctx.fillRect(0,0,w,h);
+		// Anti-Helmholtz coil outline and field guide lines.
+		for(const side of [-1,1]){const x=cx+side*s*.91;ctx.strokeStyle='#ff718766';ctx.lineWidth=2;for(let i=0;i<5;i++){ctx.beginPath();ctx.ellipse(x,cy,s*.12*(1+i*.12),s*.27*(1+i*.1),0,0,Math.PI*2);ctx.stroke()}}
+		ctx.strokeStyle='#8ba3c322';ctx.lineWidth=1;for(let i=-2;i<=2;i++){ctx.beginPath();ctx.moveTo(cx-s*.8,cy+i*25);ctx.lineTo(cx+s*.8,cy+i*25);ctx.stroke()}
+		// Opposing beams and arrows point toward the trap center.
+		const left=cx-s*.94,right=cx+s*.94;ctx.strokeStyle='#ff6e8266';ctx.lineWidth=5;ctx.beginPath();ctx.moveTo(left,cy);ctx.lineTo(right,cy);ctx.stroke();ctx.fillStyle='#ff899a';let offset=(time*.045)%45;
+		for(let x=left+20+offset;x<cx-8;x+=45){ctx.beginPath();ctx.moveTo(x+6,cy);ctx.lineTo(x-1,cy-4);ctx.lineTo(x-1,cy+4);ctx.fill()}
+		for(let x=right-20-offset;x>cx+8;x-=45){ctx.beginPath();ctx.moveTo(x-6,cy);ctx.lineTo(x+1,cy-4);ctx.lineTo(x+1,cy+4);ctx.fill()}
+		ctx.setLineDash([3,5]);ctx.strokeStyle='#a7bdd044';ctx.beginPath();ctx.moveTo(cx,cy-s*.7);ctx.lineTo(cx,cy+s*.7);ctx.stroke();ctx.setLineDash([]);ctx.fillStyle='#a9bad0';ctx.font='12px system-ui';ctx.textAlign='center';ctx.fillText('B = 0',cx,cy+s*.7+17);
+		const step=Math.min(dt,.035);for(const a of atoms){if(playing&&step>0){const noise=.13+(+inten.value)*.1;a.vx+=(-k*a.x-beta*a.vx)*step+(Math.random()-.5)*noise*Math.sqrt(step);a.vy+=(-k*a.y-beta*a.vy)*step+(Math.random()-.5)*noise*Math.sqrt(step);a.x+=a.vx*step;a.y+=a.vy*step;if(Math.abs(a.x)>1.12){a.x=Math.sign(a.x)*1.12;a.vx*=-.5}if(Math.abs(a.y)>1){a.y=Math.sign(a.y);a.vy*=-.5}}
+			const x=cx+a.x*s,y=cy+a.y*s,g=ctx.createRadialGradient(x,y,0,x,y,a.r*3.2);g.addColorStop(0,'#e1fcff');g.addColorStop(.35,'#53dcffcc');g.addColorStop(1,'#53dcff00');ctx.fillStyle=g;ctx.beginPath();ctx.arc(x,y,a.r*3.2,0,Math.PI*2);ctx.fill();ctx.fillStyle='#d9fbff';ctx.beginPath();ctx.arc(x,y,a.r,0,Math.PI*2);ctx.fill()}
+	}
+	function frame(t){render(last?(t-last)/1000:0,t);last=t;requestAnimationFrame(frame)}
+	function labels(){document.getElementById('detuneOut').textContent='−'+Math.abs(+det.value).toFixed(1)+' Γ';document.getElementById('gradientOut').textContent=grad.value+' G/cm';document.getElementById('intensityOut').textContent=(+inten.value).toFixed(2)+' Isat'}
+	[det,grad,inten].forEach(el=>el.addEventListener('input',labels));document.getElementById('pause').addEventListener('click',e=>{playing=!playing;e.currentTarget.textContent=playing?'Pause':'Resume'});document.getElementById('reset').addEventListener('click',reset);window.addEventListener('resize',resize);labels();reset();resize();requestAnimationFrame(frame);
+})();
+</script>
+</body>
+</html>

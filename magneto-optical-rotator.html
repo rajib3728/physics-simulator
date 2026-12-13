@@ -1,0 +1,280 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+	<meta charset="UTF-8">
+	<meta name="viewport" content="width=device-width, initial-scale=1.0">
+	<meta name="theme-color" content="#07111e">
+	<title>Magneto-Optical Rotator — Faraday Effect</title>
+	<style>
+		:root {
+			color-scheme: dark;
+			--bg: #07111e;
+			--panel: #0e1c2c;
+			--line: #20364c;
+			--muted: #91a5ba;
+			--text: #edf6ff;
+			--cyan: #66e4ff;
+			--violet: #ad9bff;
+		}
+		* { box-sizing: border-box; }
+		body {
+			margin: 0;
+			min-height: 100vh;
+			padding: 28px 18px;
+			color: var(--text);
+			background: radial-gradient(ellipse at 50% -20%, #17324a 0, var(--bg) 58%);
+			font: 15px/1.5 system-ui, -apple-system, Segoe UI, sans-serif;
+		}
+		main { width: min(1120px, 100%); margin: auto; }
+		header { margin: 0 0 20px; }
+		.eyebrow { color: var(--cyan); font-size: .75rem; font-weight: 750; letter-spacing: .16em; text-transform: uppercase; }
+		h1 { margin: 5px 0 4px; font-size: clamp(1.65rem, 4vw, 2.45rem); letter-spacing: -.035em; }
+		header p { margin: 0; color: var(--muted); }
+		.layout { display: grid; grid-template-columns: minmax(0, 1.65fr) minmax(270px, .85fr); gap: 16px; }
+		.card { overflow: hidden; border: 1px solid var(--line); border-radius: 16px; background: linear-gradient(145deg, #102237, #0b1725 70%); box-shadow: 0 18px 55px #0004; }
+		.canvas-wrap { position: relative; min-height: 350px; }
+		canvas { display: block; width: 100%; height: 390px; }
+		.canvas-caption { position: absolute; bottom: 12px; left: 16px; color: #b6c8d9; font-size: .75rem; pointer-events: none; }
+		.side { padding: 20px; }
+		h2 { margin: 0 0 16px; font-size: 1.05rem; }
+		.control { margin: 0 0 18px; }
+		.control-top { display: flex; justify-content: space-between; gap: 12px; margin-bottom: 7px; color: #dce9f5; font-size: .88rem; }
+		output { color: var(--cyan); font-variant-numeric: tabular-nums; font-weight: 700; }
+		input[type="range"] { display: block; width: 100%; accent-color: var(--cyan); cursor: pointer; }
+		.range-limits { display: flex; justify-content: space-between; color: #71879d; font-size: .72rem; }
+		.readout { display: grid; grid-template-columns: 1fr 1fr; gap: 10px; padding: 14px; border: 1px solid #24415a; border-radius: 12px; background: #071522a8; }
+		.metric small { display: block; color: var(--muted); font-size: .73rem; }
+		.metric strong { display: block; margin-top: 2px; color: #fff; font-size: 1.18rem; font-variant-numeric: tabular-nums; }
+		.formula { margin: 13px 0 0; color: #afc0d0; font-size: .88rem; }
+		.formula b { color: var(--violet); font-weight: 600; }
+		.actions { display: flex; gap: 9px; margin-top: 17px; }
+		button { border: 1px solid #31516a; border-radius: 9px; padding: 9px 13px; color: var(--text); background: #14283b; font: inherit; font-size: .85rem; cursor: pointer; transition: background .2s, transform .2s; }
+		button:hover { background: #203c54; }
+		button:active { transform: scale(.97); }
+		button.primary { border-color: #3aabbf; color: #071820; background: var(--cyan); font-weight: 750; }
+		button.primary:hover { background: #9af0ff; }
+		.note { margin: 14px 0 0; color: #8297aa; font-size: .76rem; }
+		@media (max-width: 760px) {
+			body { padding: 20px 12px; }
+			.layout { grid-template-columns: 1fr; }
+			canvas { height: 330px; }
+			.canvas-wrap { min-height: 300px; }
+		}
+		@media (prefers-reduced-motion: reduce) { *, *::before, *::after { scroll-behavior: auto !important; } }
+	</style>
+</head>
+<body>
+	<main>
+		<header>
+			<div class="eyebrow">Interactive physics simulation</div>
+			<h1>Magneto-optical rotator</h1>
+			<p>Explore how a magnetic field rotates the polarization of light through the Faraday effect.</p>
+		</header>
+
+		<section class="layout" aria-label="Faraday effect simulation">
+			<div class="card canvas-wrap">
+				<canvas id="scene" aria-label="Animated light beam passing through a magnetized optical material"></canvas>
+				<div class="canvas-caption">Light travels left to right · polarization orientation is shown along the beam</div>
+			</div>
+			<aside class="card side">
+				<h2>Simulation controls</h2>
+				<div class="control">
+					<div class="control-top"><label for="field">Magnetic field, B</label><output id="fieldOut">0.80 T</output></div>
+					<input id="field" type="range" min="-1.5" max="1.5" step="0.01" value="0.8">
+					<div class="range-limits"><span>−1.5 T</span><span>+1.5 T</span></div>
+				</div>
+				<div class="control">
+					<div class="control-top"><label for="length">Material length, L</label><output id="lengthOut">5.0 cm</output></div>
+					<input id="length" type="range" min="1" max="10" step="0.1" value="5">
+					<div class="range-limits"><span>1 cm</span><span>10 cm</span></div>
+				</div>
+				<div class="control">
+					<div class="control-top"><label for="verdet">Verdet constant, V</label><output id="verdetOut">180 rad/(T·m)</output></div>
+					<input id="verdet" type="range" min="20" max="300" step="1" value="180">
+					<div class="range-limits"><span>20</span><span>300 rad/(T·m)</span></div>
+				</div>
+				<div class="control">
+					<div class="control-top"><label for="wavelength">Light wavelength</label><output id="wavelengthOut">520 nm</output></div>
+					<input id="wavelength" type="range" min="380" max="700" step="1" value="520">
+					<div class="range-limits"><span>380 nm</span><span>700 nm</span></div>
+				</div>
+				<div class="readout" aria-live="polite">
+					<div class="metric"><small>Rotation, θ = VBL</small><strong id="angleOut">41.3°</strong></div>
+					<div class="metric"><small>Output polarization</small><strong id="directionOut">41.3°</strong></div>
+				</div>
+				<p class="formula"><b>Faraday rotation:</b> θ = V × B × L</p>
+				<div class="actions">
+					<button class="primary" id="playButton" type="button">❚❚ Pause animation</button>
+					<button id="resetButton" type="button">Reset</button>
+				</div>
+				<p class="note">A positive field rotates polarization counterclockwise; reversing the field reverses the rotation.</p>
+			</aside>
+		</section>
+	</main>
+	<script>
+		(() => {
+			const canvas = document.getElementById('scene');
+			const ctx = canvas.getContext('2d');
+			const controls = {
+				field: document.getElementById('field'),
+				length: document.getElementById('length'),
+				verdet: document.getElementById('verdet'),
+				wavelength: document.getElementById('wavelength')
+			};
+			const initial = { field: '0.8', length: '5', verdet: '180', wavelength: '520' };
+			let running = true;
+			let startedAt = performance.now();
+			let angle = 0;
+			let beamColor = '#54e4ff';
+
+			function wavelengthColor(nm) {
+				let r = 0, g = 0, b = 0;
+				if (nm < 440) { r = (440 - nm) / 60; b = 1; }
+				else if (nm < 490) { g = (nm - 440) / 50; b = 1; }
+				else if (nm < 510) { g = 1; b = (510 - nm) / 20; }
+				else if (nm < 580) { r = (nm - 510) / 70; g = 1; }
+				else if (nm < 645) { r = 1; g = (645 - nm) / 65; }
+				else { r = 1; }
+				const factor = nm < 420 ? 0.35 + 0.65 * (nm - 380) / 40 : nm > 645 ? 0.35 + 0.65 * (700 - nm) / 55 : 1;
+				return `rgb(${Math.round(255 * r * factor)},${Math.round(255 * g * factor)},${Math.round(255 * b * factor)})`;
+			}
+
+			function updateValues() {
+				const B = Number(controls.field.value);
+				const L = Number(controls.length.value) / 100;
+				const V = Number(controls.verdet.value);
+				const theta = V * B * L;
+				angle = theta;
+				beamColor = wavelengthColor(Number(controls.wavelength.value));
+				document.getElementById('fieldOut').textContent = `${B.toFixed(2)} T`;
+				document.getElementById('lengthOut').textContent = `${(L * 100).toFixed(1)} cm`;
+				document.getElementById('verdetOut').textContent = `${V} rad/(T·m)`;
+				document.getElementById('wavelengthOut').textContent = `${controls.wavelength.value} nm`;
+				document.getElementById('angleOut').textContent = `${(theta * 180 / Math.PI).toFixed(1)}°`;
+				let direction = (theta * 180 / Math.PI) % 180;
+				if (direction < 0) direction += 180;
+				document.getElementById('directionOut').textContent = `${direction.toFixed(1)}°`;
+				draw(performance.now());
+			}
+
+			function resize() {
+				const rect = canvas.getBoundingClientRect();
+				const dpr = Math.min(window.devicePixelRatio || 1, 2);
+				canvas.width = Math.round(rect.width * dpr);
+				canvas.height = Math.round(rect.height * dpr);
+				ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
+				draw(performance.now());
+			}
+
+			function draw(now) {
+				const w = canvas.clientWidth;
+				const h = canvas.clientHeight;
+				if (!w || !h) return;
+				ctx.clearRect(0, 0, w, h);
+				const mid = h * 0.53;
+				const x0 = w * 0.11;
+				const x1 = w * 0.86;
+				const crystalStart = w * 0.37;
+				const crystalEnd = w * 0.72;
+				const elapsed = running ? (now - startedAt) / 1000 : 0;
+
+				// Subtle background grid
+				ctx.save();
+				ctx.strokeStyle = '#ffffff08'; ctx.lineWidth = 1;
+				for (let x = 20; x < w; x += 32) { ctx.beginPath(); ctx.moveTo(x, 0); ctx.lineTo(x, h); ctx.stroke(); }
+				for (let y = 16; y < h; y += 32) { ctx.beginPath(); ctx.moveTo(0, y); ctx.lineTo(w, y); ctx.stroke(); }
+				ctx.restore();
+
+				// Magnet poles and field direction
+				const coilX = (crystalStart + crystalEnd) / 2;
+				const fieldSign = Number(controls.field.value) < 0 ? -1 : 1;
+				ctx.fillStyle = '#223d55';
+				ctx.fillRect(crystalStart + 12, mid - 112, crystalEnd - crystalStart - 24, 18);
+				ctx.fillRect(crystalStart + 12, mid + 94, crystalEnd - crystalStart - 24, 18);
+				ctx.fillStyle = '#adc2d4'; ctx.font = '700 11px system-ui'; ctx.textAlign = 'center';
+				ctx.fillText(fieldSign > 0 ? 'N' : 'S', coilX, mid - 98);
+				ctx.fillText(fieldSign > 0 ? 'S' : 'N', coilX, mid + 107);
+				ctx.strokeStyle = '#9b8cff'; ctx.fillStyle = '#9b8cff'; ctx.lineWidth = 1.6;
+				for (let i = -1; i <= 1; i++) {
+					const x = coilX + i * 36;
+					const top = mid - 78, bottom = mid + 77;
+					ctx.beginPath(); ctx.moveTo(x, fieldSign > 0 ? bottom : top); ctx.lineTo(x, fieldSign > 0 ? top : bottom); ctx.stroke();
+					const tipY = fieldSign > 0 ? top : bottom;
+					ctx.beginPath(); ctx.moveTo(x, tipY); ctx.lineTo(x - 4, tipY + fieldSign * 7); ctx.lineTo(x + 4, tipY + fieldSign * 7); ctx.closePath(); ctx.fill();
+				}
+				ctx.fillStyle = '#b7aaff'; ctx.font = '12px system-ui';
+				ctx.fillText('B', coilX + 58, mid - 58);
+
+				// Optical material
+				const glass = ctx.createLinearGradient(crystalStart, mid, crystalEnd, mid);
+				glass.addColorStop(0, '#64dfff16'); glass.addColorStop(.5, '#8e8bff28'); glass.addColorStop(1, '#64dfff16');
+				ctx.fillStyle = glass; ctx.strokeStyle = '#6bdcfb75'; ctx.lineWidth = 1.4;
+				ctx.beginPath(); ctx.roundRect(crystalStart, mid - 63, crystalEnd - crystalStart, 126, 8); ctx.fill(); ctx.stroke();
+				ctx.fillStyle = '#bfefff'; ctx.font = '12px system-ui'; ctx.textAlign = 'center';
+				ctx.fillText('magneto-optic material', coilX, mid + 83);
+
+				// Beam and glow
+				ctx.save(); ctx.shadowBlur = 17; ctx.shadowColor = beamColor;
+				ctx.strokeStyle = beamColor; ctx.globalAlpha = .25; ctx.lineWidth = 12;
+				ctx.beginPath(); ctx.moveTo(x0, mid); ctx.lineTo(x1, mid); ctx.stroke();
+				ctx.globalAlpha = .95; ctx.lineWidth = 2.2;
+				ctx.beginPath(); ctx.moveTo(x0, mid); ctx.lineTo(x1, mid); ctx.stroke(); ctx.restore();
+
+				// Source and detector
+				ctx.fillStyle = '#193149'; ctx.strokeStyle = '#4b718e'; ctx.lineWidth = 1;
+				ctx.beginPath(); ctx.roundRect(x0 - 27, mid - 30, 30, 60, 7); ctx.fill(); ctx.stroke();
+				ctx.beginPath(); ctx.roundRect(x1 - 2, mid - 30, 30, 60, 7); ctx.fill(); ctx.stroke();
+				ctx.fillStyle = '#c4d6e5'; ctx.font = '10px system-ui'; ctx.textAlign = 'center';
+				ctx.fillText('SOURCE', x0 - 12, mid + 48); ctx.fillText('ANALYZER', x1 + 12, mid + 48);
+
+				// Polarization indicators at successive positions through the sample
+				const steps = 6;
+				for (let i = 0; i <= steps; i++) {
+					const t = i / steps;
+					const x = crystalStart + 18 + t * (crystalEnd - crystalStart - 36);
+					const a = angle * t;
+					const radius = 16;
+					ctx.strokeStyle = '#d6e6f255'; ctx.lineWidth = 1;
+					ctx.beginPath(); ctx.arc(x, mid, radius, 0, Math.PI * 2); ctx.stroke();
+					ctx.save(); ctx.translate(x, mid); ctx.rotate(-a);
+					ctx.strokeStyle = beamColor; ctx.fillStyle = beamColor; ctx.lineWidth = 2.5;
+					ctx.beginPath(); ctx.moveTo(-radius + 2, 0); ctx.lineTo(radius - 3, 0); ctx.stroke();
+					ctx.beginPath(); ctx.moveTo(radius - 3, 0); ctx.lineTo(radius - 9, -4); ctx.lineTo(radius - 9, 4); ctx.closePath(); ctx.fill();
+					ctx.restore();
+				}
+
+				// Traveling light pulse
+				const pulseX = x0 + ((elapsed * 105) % (x1 - x0));
+				ctx.save(); ctx.shadowBlur = 18; ctx.shadowColor = beamColor; ctx.fillStyle = '#ffffff';
+				ctx.beginPath(); ctx.arc(pulseX, mid, 4, 0, Math.PI * 2); ctx.fill(); ctx.restore();
+
+				// Polarization angle annotation
+				ctx.fillStyle = '#d6e6f2'; ctx.font = '11px system-ui'; ctx.textAlign = 'left';
+				ctx.fillText('input: 0°', x0 + 5, mid - 42);
+				ctx.fillText(`output: ${(angle * 180 / Math.PI).toFixed(1)}°`, crystalEnd + 5, mid - 43);
+			}
+
+			Object.values(controls).forEach(input => input.addEventListener('input', updateValues));
+			document.getElementById('playButton').addEventListener('click', event => {
+				running = !running;
+				if (running) startedAt = performance.now();
+				event.currentTarget.textContent = running ? '❚❚ Pause animation' : '▶ Resume animation';
+				draw(performance.now());
+			});
+			document.getElementById('resetButton').addEventListener('click', () => {
+				Object.entries(initial).forEach(([key, value]) => { controls[key].value = value; });
+				running = true; startedAt = performance.now();
+				document.getElementById('playButton').textContent = '❚❚ Pause animation';
+				updateValues();
+			});
+
+			function animate(now) {
+				if (running) draw(now);
+				requestAnimationFrame(animate);
+			}
+			window.addEventListener('resize', resize);
+			resize(); updateValues(); requestAnimationFrame(animate);
+		})();
+	</script>
+</body>
+</html>

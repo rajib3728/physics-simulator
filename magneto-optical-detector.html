@@ -1,0 +1,71 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+	<meta charset="UTF-8">
+	<meta name="viewport" content="width=device-width, initial-scale=1.0">
+	<title>Magneto-Optical Detector Simulation</title>
+	<style>
+		:root{color-scheme:dark;--bg:#081321;--panel:#112238;--line:#29415b;--text:#e7f2ff;--muted:#9aadc2;--cyan:#5be0ff;--green:#73e8b9}
+		*{box-sizing:border-box}body{margin:0;min-height:100vh;background:radial-gradient(ellipse at 50% 0,#18304d,var(--bg) 65%);color:var(--text);font:15px/1.5 system-ui,Segoe UI,sans-serif}
+		main{width:min(1100px,calc(100% - 32px));margin:30px auto}header{margin-bottom:18px}.tag{color:var(--cyan);font-size:11px;font-weight:750;letter-spacing:.16em;text-transform:uppercase}h1{margin:4px 0;font-size:clamp(25px,4vw,36px);letter-spacing:-.03em}.intro{margin:0;color:var(--muted)}
+		.layout{display:grid;grid-template-columns:minmax(0,1.65fr) minmax(270px,.85fr);gap:15px}.card{border:1px solid var(--line);border-radius:16px;background:linear-gradient(145deg,#142940,#0c1a2b);box-shadow:0 16px 40px #0003;overflow:hidden}.visual{padding:10px}canvas{display:block;width:100%;height:auto;border-radius:10px;background:#081522}.caption{display:flex;justify-content:space-between;padding:9px 5px 1px;color:var(--muted);font-size:12px}.controls{padding:18px}.controls h2{margin:0 0 16px;font-size:16px}.control{margin-bottom:19px}.label-row{display:flex;justify-content:space-between;gap:8px;margin-bottom:6px}label{font-size:13px;font-weight:650}output{color:var(--cyan);font-size:13px;font-variant-numeric:tabular-nums}input[type=range]{width:100%;accent-color:var(--cyan);cursor:pointer}.scale{display:flex;justify-content:space-between;color:#8095ad;font-size:11px}.metrics{display:grid;grid-template-columns:1fr 1fr;gap:9px}.metric{padding:11px;border:1px solid var(--line);border-radius:10px;background:#091827}.metric span{display:block;color:var(--muted);font-size:11px}.metric strong{display:block;margin-top:3px;font-size:19px;font-variant-numeric:tabular-nums}.meter{height:6px;margin-top:8px;border-radius:8px;background:#263b51;overflow:hidden}.fill{height:100%;width:0;background:linear-gradient(90deg,#548aff,#62e3ff);transition:width .15s}.formula{margin-top:13px;padding:11px;border-radius:9px;background:#091827;color:#b8c9dc;font-size:12px}.formula b{color:var(--green)}.note{margin:12px 1px 0;color:#8da2b9;font-size:12px}@media(max-width:740px){main{margin:20px auto}.layout{grid-template-columns:1fr}.controls{padding:15px}}
+	</style>
+</head>
+<body>
+	<main>
+		<header><div class="tag">Interactive physics simulation</div><h1>Magneto-Optical Detector</h1><p class="intro">See how a magnetic field rotates polarized light through the Faraday effect.</p></header>
+		<section class="layout" aria-label="Detector simulation">
+			<div class="card visual"><canvas id="scene" width="900" height="470" aria-label="Animated light source, polarizer, magnetic sample, analyzer, and photodiode"></canvas><div class="caption"><span>Optical path through the detector</span><span>Light travels →</span></div></div>
+			<aside class="card controls">
+				<h2>Detector controls</h2>
+				<div class="control"><div class="label-row"><label for="field">Magnetic field, B</label><output id="fieldValue">+0.50 T</output></div><input id="field" type="range" min="-1" max="1" step="0.01" value="0.5"><div class="scale"><span>−1 T</span><span>0</span><span>+1 T</span></div></div>
+				<div class="control"><div class="label-row"><label for="angle">Analyzer angle</label><output id="angleValue">45°</output></div><input id="angle" type="range" min="0" max="180" step="1" value="45"><div class="scale"><span>0°</span><span>90°</span><span>180°</span></div></div>
+				<div class="metrics"><div class="metric"><span>Faraday rotation</span><strong id="rotation">+6.0°</strong></div><div class="metric"><span>Detected intensity</span><strong id="intensity">0%</strong><div class="meter"><div class="fill" id="fill"></div></div></div></div>
+				<div class="formula"><b>Model</b><br>θ = VBL &nbsp;·&nbsp; I = I₀ cos²(α − θ)<br><span style="color:#8095ad">Illustration: V = 120°/(T·m), L = 0.10 m</span></div>
+				<p class="note">Adjust B to rotate the polarization. Detector brightness follows the light transmitted by the analyzer.</p>
+			</aside>
+		</section>
+	</main>
+	<script>
+		(()=>{
+			const canvas=document.getElementById('scene'),ctx=canvas.getContext('2d');
+			const field=document.getElementById('field'),angle=document.getElementById('angle');
+			const state={b:.5,a:45,theta:6,intensity:1};let start=performance.now();
+			function update(){
+				state.b=+field.value;state.a=+angle.value;state.theta=12*state.b;
+				state.intensity=Math.cos((state.a-state.theta)*Math.PI/180)**2;
+				document.getElementById('fieldValue').value=`${state.b>=0?'+':''}${state.b.toFixed(2)} T`;
+				document.getElementById('angleValue').value=`${state.a}°`;
+				document.getElementById('rotation').textContent=`${state.theta>=0?'+':''}${state.theta.toFixed(1)}°`;
+				document.getElementById('intensity').textContent=`${Math.round(state.intensity*100)}%`;
+				document.getElementById('fill').style.width=`${state.intensity*100}%`;
+			}
+			field.addEventListener('input',update);angle.addEventListener('input',update);
+			function box(x,y,w,h,r,fill,stroke){ctx.beginPath();ctx.roundRect(x,y,w,h,r);if(fill){ctx.fillStyle=fill;ctx.fill()}if(stroke){ctx.strokeStyle=stroke;ctx.lineWidth=1.5;ctx.stroke()}}
+			function polarizer(x,y,title,degrees,isAnalyzer=false){
+				box(x-23,y-76,46,152,10,'#12283c','#45627e');ctx.save();ctx.beginPath();ctx.rect(x-21,y-74,42,148);ctx.clip();ctx.translate(x,y);ctx.rotate(-degrees*Math.PI/180);
+				for(let i=-85;i<=85;i+=11){ctx.beginPath();ctx.moveTo(i,-100);ctx.lineTo(i,100);ctx.strokeStyle=isAnalyzer?`rgba(171,197,222,${.2+.35*state.intensity})`:'rgba(91,224,255,.48)';ctx.lineWidth=2;ctx.stroke()}ctx.restore();
+				ctx.textAlign='center';ctx.fillStyle='#dce9f7';ctx.font='600 13px system-ui';ctx.fillText(title,x,y+105);ctx.fillStyle='#91a7be';ctx.font='12px system-ui';ctx.fillText(`${Math.round(degrees)}°`,x,y+123)
+			}
+			function magnet(x,y,top){const h=60,yy=top?y-h-27:y+27;box(x-28,yy,56,h,8,top?'#78394a':'#344f83',top?'#df7787':'#7599ed');ctx.textAlign='center';ctx.fillStyle='#fff';ctx.font='700 16px system-ui';ctx.fillText(top?'N':'S',x,yy+h/2+6)}
+			function render(now){
+				const w=canvas.width,h=canvas.height,cy=h*.52,t=(now-start)/1000;ctx.clearRect(0,0,w,h);
+				const bg=ctx.createLinearGradient(0,0,0,h);bg.addColorStop(0,'#0d1d30');bg.addColorStop(1,'#081421');ctx.fillStyle=bg;ctx.fillRect(0,0,w,h);
+				ctx.strokeStyle='rgba(113,153,190,.065)';ctx.lineWidth=1;for(let x=0;x<w;x+=30){ctx.beginPath();ctx.moveTo(x,0);ctx.lineTo(x,h);ctx.stroke()}for(let y=0;y<h;y+=30){ctx.beginPath();ctx.moveTo(0,y);ctx.lineTo(w,y);ctx.stroke()}
+				const xs=[w*.09,w*.29,w*.56,w*.76,w*.91],[x0,x1,x2,x3,x4]=xs;
+				const beam=ctx.createLinearGradient(x0,0,x4,0);beam.addColorStop(0,'rgba(91,224,255,.04)');beam.addColorStop(.3,'rgba(91,224,255,.28)');beam.addColorStop(.65,`rgba(91,224,255,${.08+.24*state.intensity})`);beam.addColorStop(1,`rgba(91,224,255,${.04+.2*state.intensity})`);ctx.fillStyle=beam;ctx.fillRect(x0,cy-13,x4-x0,26);
+				ctx.setLineDash([5,8]);ctx.strokeStyle='rgba(143,177,208,.25)';ctx.beginPath();ctx.moveTo(x0,cy);ctx.lineTo(x4,cy);ctx.stroke();ctx.setLineDash([]);
+				ctx.save();ctx.shadowColor='#5be0ff';ctx.shadowBlur=20;box(x0-29,cy-27,58,54,10,'#143c55','#54cce8');ctx.restore();ctx.textAlign='center';ctx.fillStyle='#dffaff';ctx.font='700 19px system-ui';ctx.fillText('✦',x0,cy+7);ctx.fillStyle='#dce9f7';ctx.font='600 13px system-ui';ctx.fillText('Light source',x0,cy+56);
+				polarizer(x1,cy,'Polarizer',0);
+				ctx.save();ctx.shadowColor='#55cde8';ctx.shadowBlur=16;box(x2-48,cy-59,96,118,13,'rgba(40,127,157,.2)','#55b8cd');ctx.restore();box(x2-40,cy-51,80,102,9,'rgba(29,88,111,.3)','rgba(139,220,237,.4)');magnet(x2,cy,true);magnet(x2,cy,false);
+				ctx.save();ctx.translate(x2,cy);ctx.rotate(-state.theta*Math.PI/180);ctx.strokeStyle='#6be5ff';ctx.lineWidth=3;ctx.beginPath();ctx.moveTo(-24,0);ctx.lineTo(24,0);ctx.lineTo(16,-6);ctx.moveTo(24,0);ctx.lineTo(16,6);ctx.stroke();ctx.restore();
+				ctx.fillStyle='#dce9f7';ctx.textAlign='center';ctx.font='600 12px system-ui';ctx.fillText('Magneto-optic sample',x2,cy+88);polarizer(x3,cy,'Analyzer',state.a,true);
+				const glow=ctx.createRadialGradient(x4,cy,4,x4,cy,58);glow.addColorStop(0,`rgba(115,232,185,${.08+.65*state.intensity})`);glow.addColorStop(1,'rgba(115,232,185,0)');ctx.fillStyle=glow;ctx.fillRect(x4-60,cy-60,120,120);box(x4-27,cy-33,54,66,10,'#122c36','#5c9b8d');ctx.beginPath();ctx.arc(x4,cy,13,0,Math.PI*2);ctx.fillStyle=`rgba(115,232,185,${.16+.84*state.intensity})`;ctx.fill();ctx.strokeStyle='#a1f3d5';ctx.lineWidth=2;ctx.stroke();ctx.fillStyle='#dce9f7';ctx.font='600 13px system-ui';ctx.fillText('Photodiode',x4,cy+57);
+				for(let i=0;i<14;i++){const p=(t*.32+i/14)%1,x=x0+33+p*(x4-x0-65),after=x>x3,alpha=after?.12+.88*state.intensity:.9;ctx.beginPath();ctx.arc(x,cy+Math.sin(t*3+i)*2,3,0,Math.PI*2);ctx.fillStyle=`rgba(100,226,255,${alpha*(.7+.3*Math.sin(t*7+i))})`;ctx.shadowColor='#5be0ff';ctx.shadowBlur=10;ctx.fill();ctx.shadowBlur=0}
+				ctx.textAlign='left';ctx.fillStyle='#a5bad0';ctx.font='12px system-ui';ctx.fillText(`B ${state.b>=0?'↑':'↓'}  ${Math.abs(state.b).toFixed(2)} T`,x2+40,cy-83);requestAnimationFrame(render)
+			}
+			update();requestAnimationFrame(render)
+		})();
+	</script>
+</body>
+</html>

@@ -1,0 +1,335 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+	<meta charset="UTF-8">
+	<meta name="viewport" content="width=device-width, initial-scale=1.0">
+	<meta name="theme-color" content="#07111d">
+	<title>Magneto-Optical Modulator | Interactive Simulation</title>
+	<style>
+		:root {
+			color-scheme: dark;
+			--bg: #07111d;
+			--panel: #0c1928;
+			--panel-2: #101f30;
+			--line: #20354a;
+			--muted: #91a6b9;
+			--text: #e8f2fa;
+			--cyan: #62ddf3;
+			--violet: #ba9aff;
+			--orange: #ffbd76;
+			--green: #67e2b2;
+		}
+		* { box-sizing: border-box; }
+		body {
+			margin: 0;
+			min-height: 100vh;
+			background: radial-gradient(ellipse at 50% -20%, #18314b 0, var(--bg) 58%);
+			color: var(--text);
+			font: 15px/1.5 Inter, ui-sans-serif, system-ui, -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif;
+		}
+		.shell { max-width: 1180px; margin: auto; padding: 34px 22px 40px; }
+		header { margin-bottom: 24px; }
+		.eyebrow { color: var(--cyan); font-size: 11px; font-weight: 800; letter-spacing: .19em; text-transform: uppercase; }
+		h1 { margin: 7px 0 6px; font-size: clamp(26px, 4vw, 39px); line-height: 1.12; letter-spacing: -.035em; }
+		.intro { margin: 0; color: var(--muted); max-width: 690px; }
+		.layout { display: grid; grid-template-columns: minmax(0, 1.65fr) minmax(290px, .85fr); gap: 18px; align-items: start; }
+		.card { border: 1px solid var(--line); border-radius: 15px; background: linear-gradient(145deg, rgba(16,31,48,.97), rgba(10,22,35,.97)); box-shadow: 0 18px 50px #0003; overflow: hidden; }
+		.card-heading { display: flex; justify-content: space-between; align-items: center; gap: 12px; padding: 16px 18px 13px; border-bottom: 1px solid #20354a; }
+		.card-heading h2 { margin: 0; font-size: 14px; letter-spacing: .02em; }
+		.live { display: inline-flex; gap: 7px; align-items: center; color: #b7c8d6; font-size: 11px; }
+		.dot { width: 7px; height: 7px; border-radius: 50%; background: var(--green); box-shadow: 0 0 10px var(--green); }
+		canvas { display: block; width: 100%; }
+		#scene { height: 375px; }
+		.legend { display: flex; flex-wrap: wrap; gap: 15px; padding: 0 18px 16px; color: var(--muted); font-size: 11px; }
+		.legend span { display: inline-flex; align-items: center; gap: 7px; }
+		.swatch { width: 14px; height: 3px; border-radius: 4px; background: var(--cyan); }
+		.swatch.violet { background: var(--violet); }
+		.swatch.orange { background: var(--orange); }
+		.side { display: grid; gap: 18px; }
+		.controls { padding: 17px 18px 18px; }
+		.control { margin-bottom: 17px; }
+		.control:last-of-type { margin-bottom: 18px; }
+		.label-row { display: flex; justify-content: space-between; gap: 10px; align-items: baseline; margin-bottom: 8px; }
+		label { color: #d7e4ee; font-size: 12px; }
+		output { color: var(--cyan); font-variant-numeric: tabular-nums; font-size: 12px; font-weight: 700; }
+		input[type="range"] { width: 100%; height: 4px; margin: 0; accent-color: var(--cyan); cursor: pointer; }
+		.range-limits { display: flex; justify-content: space-between; margin-top: 4px; color: #71879b; font-size: 10px; }
+		.actions { display: flex; gap: 9px; }
+		button { border: 1px solid #2b4962; border-radius: 8px; padding: 9px 13px; color: var(--text); background: #14283b; font: inherit; font-size: 12px; font-weight: 700; cursor: pointer; transition: background .2s, border-color .2s; }
+		button:hover { background: #1b3851; border-color: #46718e; }
+		button.primary { flex: 1; background: #123849; border-color: #26758a; color: #a7f2ff; }
+		button:focus-visible, input:focus-visible { outline: 2px solid var(--cyan); outline-offset: 3px; }
+		.readouts { display: grid; grid-template-columns: 1fr 1fr; gap: 9px; padding: 0 18px 17px; }
+		.metric { padding: 11px 12px; border: 1px solid #1e3448; border-radius: 9px; background: #0a1724; }
+		.metric span { display: block; color: var(--muted); font-size: 10px; }
+		.metric strong { display: block; margin-top: 2px; color: #f0f7fc; font-size: 17px; font-variant-numeric: tabular-nums; }
+		.metric strong.cyan { color: var(--cyan); }
+		.graph-card .card-heading { padding-bottom: 10px; }
+		#graph { height: 150px; }
+		.graph-caption { margin: -4px 17px 14px; color: var(--muted); font-size: 10px; }
+		.theory { padding: 16px 18px 17px; }
+		.theory h2 { margin: 0 0 9px; font-size: 13px; }
+		.theory p { margin: 0; color: #a7bac9; font-size: 12px; }
+		.equation { margin: 11px 0; padding: 9px 11px; border-left: 2px solid var(--violet); background: #111d2b; color: #e5dcff; font-family: Georgia, serif; font-size: 15px; }
+		.note { color: #71879b !important; font-size: 10px !important; }
+		@media (max-width: 790px) { .layout { grid-template-columns: 1fr; } .side { grid-template-columns: 1fr 1fr; } .theory { grid-column: 1 / -1; } }
+		@media (max-width: 540px) { .shell { padding: 24px 13px 30px; } .side { grid-template-columns: 1fr; } .theory { grid-column: auto; } #scene { height: 320px; } .card-heading { padding-left: 14px; padding-right: 14px; } }
+		@media (prefers-reduced-motion: reduce) { *, *::before, *::after { scroll-behavior: auto !important; } }
+	</style>
+</head>
+<body>
+	<main class="shell">
+		<header>
+			<div class="eyebrow">Interactive optics laboratory</div>
+			<h1>Magneto-optical modulator</h1>
+			<p class="intro">Explore how a changing magnetic field rotates light polarization and controls the intensity passing through an analyzer.</p>
+		</header>
+
+		<div class="layout">
+			<section class="card" aria-labelledby="scene-title">
+				<div class="card-heading">
+					<h2 id="scene-title">Optical path &amp; polarization</h2>
+					<div class="live"><i class="dot" aria-hidden="true"></i><span id="status">Running</span></div>
+				</div>
+				<canvas id="scene" aria-label="Animated light beam through a magneto-optic material and analyzer"></canvas>
+				<div class="legend" aria-label="Diagram legend">
+					<span><i class="swatch"></i>Input polarization</span>
+					<span><i class="swatch violet"></i>Rotated polarization</span>
+					<span><i class="swatch orange"></i>Magnetic field</span>
+				</div>
+			</section>
+
+			<aside class="side">
+				<section class="card" aria-labelledby="controls-title">
+					<div class="card-heading"><h2 id="controls-title">Modulator controls</h2></div>
+					<div class="controls">
+						<div class="control">
+							<div class="label-row"><label for="field">Peak magnetic field, B₀</label><output id="fieldOut" for="field">0.80 T</output></div>
+							<input id="field" type="range" min="0" max="1.5" step="0.01" value="0.8"><div class="range-limits"><span>0 T</span><span>1.5 T</span></div>
+						</div>
+						<div class="control">
+							<div class="label-row"><label for="frequency">Modulation frequency</label><output id="frequencyOut" for="frequency">0.50 Hz</output></div>
+							<input id="frequency" type="range" min="0.1" max="1.5" step="0.01" value="0.5"><div class="range-limits"><span>0.1 Hz</span><span>1.5 Hz</span></div>
+						</div>
+						<div class="control">
+							<div class="label-row"><label for="verdet">Verdet constant, V</label><output id="verdetOut" for="verdet">3.00 rad/(T·m)</output></div>
+							<input id="verdet" type="range" min="0.5" max="6" step="0.1" value="3"><div class="range-limits"><span>0.5</span><span>6 rad/(T·m)</span></div>
+						</div>
+						<div class="control">
+							<div class="label-row"><label for="analyzer">Analyzer angle, α</label><output id="analyzerOut" for="analyzer">45°</output></div>
+							<input id="analyzer" type="range" min="0" max="180" step="1" value="45"><div class="range-limits"><span>0°</span><span>180°</span></div>
+						</div>
+						<div class="actions"><button class="primary" id="playBtn" type="button">❚❚ Pause</button><button id="resetBtn" type="button">↺ Reset</button></div>
+					</div>
+					<div class="readouts" aria-live="polite">
+						<div class="metric"><span>Instantaneous field</span><strong id="fieldNow" class="cyan">0.00 T</strong></div>
+						<div class="metric"><span>Polarization rotation</span><strong id="rotationNow">0.0°</strong></div>
+						<div class="metric"><span>Output intensity</span><strong id="intensityNow">0%</strong></div>
+						<div class="metric"><span>Time</span><strong id="timeNow">0.00 s</strong></div>
+					</div>
+				</section>
+				<section class="card graph-card" aria-labelledby="graph-title">
+					<div class="card-heading"><h2 id="graph-title">Transmitted intensity</h2><span class="live">I / I₀</span></div>
+					<canvas id="graph" aria-label="Graph of transmitted intensity over time"></canvas>
+					<p class="graph-caption">Intensity varies as the magnetic field modulates polarization.</p>
+				</section>
+				<section class="card theory">
+					<h2>Faraday effect</h2>
+					<p>In a magneto-optic medium, a magnetic field along the direction of light propagation rotates its plane of polarization.</p>
+					<div class="equation">θ = V B L &nbsp;&nbsp;·&nbsp;&nbsp; I = I₀ cos²(θ − α)</div>
+					<p class="note">Illustration uses a 0.10 m sample. The diagram is schematic; the beam width represents relative transmitted intensity.</p>
+				</section>
+			</aside>
+		</div>
+	</main>
+	<script>
+		(() => {
+			const $ = (id) => document.getElementById(id);
+			const scene = $('scene'), graph = $('graph');
+			const ctx = scene.getContext('2d'), gx = graph.getContext('2d');
+			const controls = { field: $('field'), frequency: $('frequency'), verdet: $('verdet'), analyzer: $('analyzer') };
+			const history = [];
+			const sampleLength = 0.10;
+			let elapsed = 0, lastFrame = 0, running = true, lastGraphAt = 0;
+
+			function values(t = elapsed) {
+				const B0 = +controls.field.value;
+				const f = +controls.frequency.value;
+				const B = B0 * Math.sin(2 * Math.PI * f * t);
+				const theta = +controls.verdet.value * B * sampleLength;
+				const alpha = (+controls.analyzer.value) * Math.PI / 180;
+				const transmission = Math.max(0, Math.min(1, Math.cos(theta - alpha) ** 2));
+				return { B, theta, alpha, transmission };
+			}
+
+			function fitCanvas(canvas, context) {
+				const dpr = Math.min(window.devicePixelRatio || 1, 2);
+				const rect = canvas.getBoundingClientRect();
+				const w = Math.max(1, rect.width), h = Math.max(1, rect.height);
+				if (canvas.width !== Math.round(w * dpr) || canvas.height !== Math.round(h * dpr)) {
+					canvas.width = Math.round(w * dpr); canvas.height = Math.round(h * dpr);
+				}
+				context.setTransform(dpr, 0, 0, dpr, 0, 0);
+				return { w, h };
+			}
+
+			function line(context, x1, y1, x2, y2, color, width = 2, dash = []) {
+				context.beginPath(); context.setLineDash(dash); context.moveTo(x1, y1); context.lineTo(x2, y2);
+				context.strokeStyle = color; context.lineWidth = width; context.stroke(); context.setLineDash([]);
+			}
+
+			function drawScene(t) {
+				const { w, h } = fitCanvas(scene, ctx);
+				ctx.clearRect(0, 0, w, h);
+				const { B, theta, alpha, transmission } = values(t);
+				const cy = h * 0.49, x0 = w * 0.08, x1 = w * 0.91;
+				const crystalX = w * 0.43, crystalW = w * 0.20;
+				const analyzerX = w * 0.77;
+				const beamHalf = 16;
+
+				// Subtle optical bench axis
+				line(ctx, x0, cy, x1, cy, '#253b4f', 1, [4, 7]);
+				// Material block
+				const grad = ctx.createLinearGradient(crystalX, 0, crystalX + crystalW, 0);
+				grad.addColorStop(0, '#17364caa'); grad.addColorStop(.5, '#23516aaa'); grad.addColorStop(1, '#17364caa');
+				ctx.fillStyle = grad; ctx.strokeStyle = '#43809a'; ctx.lineWidth = 1;
+				ctx.beginPath(); ctx.roundRect(crystalX, cy - 55, crystalW, 110, 9); ctx.fill(); ctx.stroke();
+				ctx.fillStyle = '#b7d9e8'; ctx.font = '11px system-ui'; ctx.textAlign = 'center';
+				ctx.fillText('MAGNETO-OPTIC', crystalX + crystalW / 2, cy - 36);
+				ctx.fillStyle = '#82a5b8'; ctx.font = '10px system-ui'; ctx.fillText('sample · L = 0.10 m', crystalX + crystalW / 2, cy - 21);
+
+				// Magnet poles and field direction
+				const poleY = cy - 82;
+				ctx.fillStyle = '#22384c'; ctx.strokeStyle = '#496176'; ctx.lineWidth = 1;
+				ctx.beginPath(); ctx.roundRect(crystalX + 20, poleY, crystalW - 40, 16, 4); ctx.fill(); ctx.stroke();
+				ctx.beginPath(); ctx.roundRect(crystalX + 20, cy + 66, crystalW - 40, 16, 4); ctx.fill(); ctx.stroke();
+				ctx.fillStyle = '#ffbd76'; ctx.font = 'bold 11px system-ui';
+				ctx.fillText('N', crystalX + crystalW / 2, poleY + 12); ctx.fillText('S', crystalX + crystalW / 2, cy + 78);
+				const fieldAlpha = Math.min(.95, .18 + Math.abs(B) * .45);
+				ctx.strokeStyle = `rgba(255,189,118,${fieldAlpha})`; ctx.fillStyle = ctx.strokeStyle;
+				for (let i = -1; i <= 1; i++) {
+					const xx = crystalX + crystalW * (.3 + .2 * (i + 1));
+					ctx.beginPath(); ctx.moveTo(xx, cy + (B >= 0 ? 57 : -57)); ctx.lineTo(xx, cy + (B >= 0 ? -57 : 57)); ctx.stroke();
+					const tipY = cy + (B >= 0 ? -57 : 57), dir = B >= 0 ? -1 : 1;
+					ctx.beginPath(); ctx.moveTo(xx, tipY); ctx.lineTo(xx - 4, tipY - dir * 7); ctx.lineTo(xx + 4, tipY - dir * 7); ctx.closePath(); ctx.fill();
+				}
+				ctx.fillStyle = '#ffc98e'; ctx.font = '11px system-ui'; ctx.textAlign = 'left';
+				ctx.fillText(`B = ${B.toFixed(2)} T`, crystalX + crystalW + 7, cy + 4);
+
+				// Beam, with output brightness responding to analyzer transmission.
+				const beamGradient = ctx.createLinearGradient(x0, 0, x1, 0);
+				beamGradient.addColorStop(0, '#62ddf3'); beamGradient.addColorStop(.40, '#62ddf3');
+				beamGradient.addColorStop(.66, '#ba9aff'); beamGradient.addColorStop(1, `rgba(98,221,243,${.15 + .85 * transmission})`);
+				ctx.fillStyle = beamGradient;
+				ctx.globalAlpha = .17; ctx.fillRect(x0, cy - beamHalf, analyzerX - x0, beamHalf * 2); ctx.globalAlpha = 1;
+				ctx.shadowBlur = 12; ctx.shadowColor = '#62ddf3';
+				line(ctx, x0, cy, crystalX, cy, '#62ddf3', 2.5);
+				line(ctx, crystalX + crystalW, cy, analyzerX, cy, `rgba(186,154,255,${.32 + .68 * transmission})`, 2.5);
+				line(ctx, analyzerX + 9, cy, x1, cy, `rgba(98,221,243,${.12 + .88 * transmission})`, 2.5 + 2 * transmission);
+				ctx.shadowBlur = 0;
+
+				// Polarization indicators in a transverse plane
+				const polX1 = x0 + (crystalX - x0) * .49;
+				const polX2 = crystalX + crystalW + (analyzerX - crystalX - crystalW) * .49;
+				drawPolarizer(ctx, polX1, cy - 1, 0, '#62ddf3', 22, 'Input');
+				drawPolarizer(ctx, polX2, cy - 1, theta, '#ba9aff', 22, 'Rotated');
+
+				// Analyzer grid and its transmission axis
+				ctx.save(); ctx.translate(analyzerX, cy); ctx.rotate(alpha);
+				ctx.strokeStyle = '#d9e7f2'; ctx.lineWidth = 2;
+				ctx.beginPath(); ctx.moveTo(-14, -25); ctx.lineTo(14, -25); ctx.lineTo(14, 25); ctx.lineTo(-14, 25); ctx.closePath(); ctx.stroke();
+				ctx.beginPath(); ctx.moveTo(0, -19); ctx.lineTo(0, 19); ctx.strokeStyle = '#ffbd76'; ctx.lineWidth = 2.5; ctx.stroke();
+				ctx.restore();
+				ctx.fillStyle = '#b9c9d6'; ctx.font = '10px system-ui'; ctx.textAlign = 'center'; ctx.fillText('ANALYZER', analyzerX, cy + 43);
+				ctx.fillStyle = '#ffcf94'; ctx.fillText(`α ${(+controls.analyzer.value)}°`, analyzerX, cy + 57);
+
+				// Direction and output labels
+				ctx.fillStyle = '#8197aa'; ctx.font = '10px system-ui'; ctx.textAlign = 'left'; ctx.fillText('LIGHT IN', x0, cy + 37);
+				ctx.textAlign = 'right'; ctx.fillText('OUTPUT', x1, cy + 37);
+				ctx.fillStyle = '#d6c6ff'; ctx.textAlign = 'center';
+				ctx.fillText(`θ = ${(theta * 180 / Math.PI).toFixed(1)}°`, polX2, cy - 75);
+				ctx.fillStyle = '#8ea5b8'; ctx.fillText('E-field orientation (transverse view)', w / 2, h - 15);
+			}
+
+			function drawPolarizer(context, x, y, angle, color, size, label) {
+				context.save(); context.translate(x, y); context.rotate(angle);
+				context.strokeStyle = color; context.lineWidth = 2.5; context.shadowColor = color; context.shadowBlur = 8;
+				context.beginPath(); context.moveTo(0, -size); context.lineTo(0, size); context.stroke();
+				context.shadowBlur = 0; context.fillStyle = '#a9bbca'; context.font = '10px system-ui';
+				context.textAlign = 'center'; context.fillText(label, 0, size + 16); context.restore();
+			}
+
+			function drawGraph() {
+				const { w, h } = fitCanvas(graph, gx); gx.clearRect(0, 0, w, h);
+				const pad = { l: 38, r: 14, t: 14, b: 27 }, plotW = w - pad.l - pad.r, plotH = h - pad.t - pad.b;
+				gx.font = '10px system-ui'; gx.textAlign = 'right'; gx.textBaseline = 'middle';
+				[0, .5, 1].forEach(v => {
+					const y = pad.t + (1 - v) * plotH;
+					line(gx, pad.l, y, w - pad.r, y, '#23384a', 1, [3, 5]);
+					gx.fillStyle = '#8398aa'; gx.fillText(`${Math.round(v * 100)}%`, pad.l - 7, y);
+				});
+				const span = 5;
+				line(gx, pad.l, pad.t + plotH, w - pad.r, pad.t + plotH, '#42586b', 1);
+				gx.fillStyle = '#8298aa'; gx.textAlign = 'center'; gx.textBaseline = 'alphabetic'; gx.fillText('time (s)', pad.l + plotW / 2, h - 6);
+				if (history.length > 1) {
+					const start = Math.max(0, elapsed - span);
+					const points = history.filter(p => p.t >= start);
+					if (points.length > 1) {
+						gx.beginPath();
+						points.forEach((p, i) => {
+							const x = pad.l + Math.max(0, Math.min(1, (p.t - start) / span)) * plotW;
+							const y = pad.t + (1 - p.i) * plotH;
+							i ? gx.lineTo(x, y) : gx.moveTo(x, y);
+						});
+						gx.strokeStyle = '#62ddf3'; gx.lineWidth = 2; gx.shadowColor = '#62ddf3'; gx.shadowBlur = 7; gx.stroke(); gx.shadowBlur = 0;
+					}
+				}
+				const now = values();
+				const px = pad.l + plotW, py = pad.t + (1 - now.transmission) * plotH;
+				gx.beginPath(); gx.arc(px, py, 3.5, 0, Math.PI * 2); gx.fillStyle = '#baf5ff'; gx.fill();
+			}
+
+			function updateReadouts() {
+				const { B, theta, transmission } = values();
+				$('fieldOut').value = `${(+controls.field.value).toFixed(2)} T`;
+				$('frequencyOut').value = `${(+controls.frequency.value).toFixed(2)} Hz`;
+				$('verdetOut').value = `${(+controls.verdet.value).toFixed(2)} rad/(T·m)`;
+				$('analyzerOut').value = `${controls.analyzer.value}°`;
+				$('fieldNow').textContent = `${B.toFixed(2)} T`;
+				$('rotationNow').textContent = `${(theta * 180 / Math.PI).toFixed(1)}°`;
+				$('intensityNow').textContent = `${Math.round(transmission * 100)}%`;
+				$('timeNow').textContent = `${elapsed.toFixed(2)} s`;
+			}
+
+			function frame(now) {
+				if (!lastFrame) lastFrame = now;
+				const dt = Math.min((now - lastFrame) / 1000, .05); lastFrame = now;
+				if (running) elapsed += dt;
+				const current = values();
+				if (running && now - lastGraphAt > 35) {
+					history.push({ t: elapsed, i: current.transmission });
+					while (history.length && history[0].t < elapsed - 5.2) history.shift();
+					lastGraphAt = now;
+				}
+				drawScene(elapsed); drawGraph(); updateReadouts();
+				requestAnimationFrame(frame);
+			}
+
+			Object.values(controls).forEach(input => input.addEventListener('input', () => {
+				updateReadouts(); drawScene(elapsed); drawGraph();
+			}));
+			$('playBtn').addEventListener('click', () => {
+				running = !running;
+				$('playBtn').textContent = running ? '❚❚ Pause' : '▶ Resume';
+				$('status').textContent = running ? 'Running' : 'Paused';
+			});
+			$('resetBtn').addEventListener('click', () => {
+				elapsed = 0; history.length = 0; lastFrame = 0; lastGraphAt = 0;
+				drawScene(elapsed); drawGraph(); updateReadouts();
+			});
+			window.addEventListener('resize', () => { drawScene(elapsed); drawGraph(); });
+			updateReadouts(); requestAnimationFrame(frame);
+		})();
+	</script>
+</body>
+</html>

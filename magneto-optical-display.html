@@ -1,0 +1,293 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+	<meta charset="UTF-8">
+	<meta name="viewport" content="width=device-width, initial-scale=1.0">
+	<meta name="theme-color" content="#07111e">
+	<title>Magneto-Optical Display Simulator</title>
+	<style>
+		:root {
+			color-scheme: dark;
+			--bg: #07111e;
+			--panel: #101d2c;
+			--line: rgba(169, 202, 232, .13);
+			--muted: #91a5b9;
+			--cyan: #62e5ee;
+			--blue: #70a9ff;
+		}
+		* { box-sizing: border-box; }
+		body {
+			margin: 0;
+			min-height: 100vh;
+			padding: 28px;
+			color: #eaf4ff;
+			font: 15px/1.5 Inter, ui-sans-serif, system-ui, -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif;
+			background: radial-gradient(ellipse at 68% 7%, #14253a 0, transparent 38%), var(--bg);
+		}
+		.app { width: min(1240px, 100%); margin: 0 auto; }
+		header { display: flex; align-items: flex-end; justify-content: space-between; gap: 20px; margin-bottom: 22px; }
+		.eyebrow { color: var(--cyan); font-size: 11px; font-weight: 800; letter-spacing: .18em; text-transform: uppercase; }
+		h1 { margin: 5px 0 0; font-size: clamp(25px, 4vw, 37px); letter-spacing: -.04em; line-height: 1.15; }
+		.header-note { max-width: 290px; color: var(--muted); font-size: 13px; text-align: right; }
+		.layout { display: grid; grid-template-columns: 280px minmax(0, 1fr); gap: 18px; }
+		.panel, .visual-panel { border: 1px solid var(--line); border-radius: 17px; background: rgba(14, 27, 42, .88); box-shadow: 0 18px 55px #0003; }
+		.panel { padding: 21px; }
+		.section-title { margin: 0 0 19px; font-size: 13px; color: #d7e8f7; letter-spacing: .06em; text-transform: uppercase; }
+		.control { margin: 0 0 20px; }
+		.label-row { display: flex; justify-content: space-between; gap: 10px; align-items: baseline; margin-bottom: 8px; }
+		label { color: #d8e6f4; font-size: 13px; }
+		output { color: var(--cyan); font-variant-numeric: tabular-nums; font-size: 12px; }
+		input[type="range"] { width: 100%; accent-color: var(--cyan); cursor: pointer; }
+		.range-ends { display: flex; justify-content: space-between; color: #70869a; font-size: 10px; }
+		.button-row { display: grid; grid-template-columns: 1fr 1fr; gap: 8px; margin: 3px 0 20px; }
+		button { border: 1px solid var(--line); border-radius: 9px; padding: 10px 8px; color: #dceafa; background: #17283a; font: inherit; font-size: 12px; cursor: pointer; transition: background .2s, border-color .2s; }
+		button:hover { border-color: #62e5ee80; background: #1d3448; }
+		button:focus-visible, input:focus-visible { outline: 2px solid var(--cyan); outline-offset: 3px; }
+		.readout { padding: 13px 14px; border: 1px solid #62e5ee24; border-radius: 11px; background: #0a1825; }
+		.readout-label { color: var(--muted); font-size: 10px; text-transform: uppercase; letter-spacing: .12em; }
+		.readout-value { margin-top: 3px; font-size: 24px; font-weight: 700; font-variant-numeric: tabular-nums; }
+		.readout-value small { color: var(--muted); font-size: 13px; font-weight: 500; }
+		.explanation { margin: 17px 0 0; color: var(--muted); font-size: 12px; line-height: 1.65; }
+		.visual-panel { min-width: 0; overflow: hidden; }
+		.visual-head { display: flex; justify-content: space-between; align-items: center; padding: 17px 20px 12px; }
+		.visual-head strong { font-size: 13px; font-weight: 600; }
+		.live { display: flex; align-items: center; gap: 7px; color: #93a8ba; font-size: 10px; letter-spacing: .1em; text-transform: uppercase; }
+		.live::before { content: ""; width: 7px; height: 7px; border-radius: 50%; background: var(--cyan); box-shadow: 0 0 11px var(--cyan); }
+		canvas { display: block; width: 100%; height: min(60vh, 500px); min-height: 330px; }
+		.legend { display: flex; flex-wrap: wrap; gap: 18px; padding: 12px 20px 17px; border-top: 1px solid var(--line); color: var(--muted); font-size: 11px; }
+		.legend span { display: inline-flex; align-items: center; gap: 7px; }
+		.swatch { display: inline-block; width: 9px; height: 9px; border-radius: 3px; background: var(--cyan); }
+		.swatch.field { background: #a77cff; }
+		.swatch.pixel { background: #ffce75; }
+		.hint { margin-left: auto; }
+		@media (max-width: 780px) {
+			body { padding: 18px 13px; }
+			header { align-items: flex-start; flex-direction: column; }
+			.header-note { text-align: left; }
+			.layout { grid-template-columns: 1fr; }
+			.panel { order: 2; }
+			canvas { height: 390px; min-height: 310px; }
+			.hint { margin-left: 0; }
+		}
+	</style>
+</head>
+<body>
+	<main class="app">
+		<header>
+			<div>
+				<div class="eyebrow">Interactive physics lab</div>
+				<h1>Magneto-optical display</h1>
+			</div>
+			<div class="header-note">Explore how a magnetic field can rotate polarized light and control a display pixel.</div>
+		</header>
+
+		<div class="layout">
+			<section class="panel" aria-label="Simulation controls">
+				<h2 class="section-title">Experiment controls</h2>
+				<div class="control">
+					<div class="label-row"><label for="field">Magnetic field</label><output id="fieldOut">+65%</output></div>
+					<input id="field" type="range" min="-100" max="100" value="65" aria-label="Magnetic field strength and direction">
+					<div class="range-ends"><span>− reverse</span><span>+ forward</span></div>
+				</div>
+				<div class="control">
+					<div class="label-row"><label for="thickness">Film thickness</label><output id="thicknessOut">1.0×</output></div>
+					<input id="thickness" type="range" min="40" max="200" value="100" aria-label="Magnetic film thickness">
+					<div class="range-ends"><span>thin</span><span>thick</span></div>
+				</div>
+				<div class="control">
+					<div class="label-row"><label for="analyzer">Analyzer angle</label><output id="analyzerOut">45°</output></div>
+					<input id="analyzer" type="range" min="0" max="180" value="45" aria-label="Analyzer polarizer angle">
+					<div class="range-ends"><span>0°</span><span>180°</span></div>
+				</div>
+				<div class="button-row">
+					<button id="reverseBtn" type="button">Reverse field</button>
+					<button id="resetBtn" type="button">Reset</button>
+				</div>
+				<div class="readout" aria-live="polite">
+					<div class="readout-label">Transmitted light</div>
+					<div class="readout-value"><span id="transmission">—</span><small> of input</small></div>
+				</div>
+				<p class="explanation">The Faraday effect rotates the light's polarization as it passes through a magnetized film. The analyzer only passes the component aligned with its angle (Malus' law). Click display cells to switch their magnetic state.</p>
+			</section>
+
+			<section class="visual-panel" aria-label="Animated magneto-optical display">
+				<div class="visual-head"><strong>Optical path &amp; pixel array</strong><span class="live">Live simulation</span></div>
+				<canvas id="simulation" aria-label="Animated diagram of polarized light passing through a magnetic film and analyzer"></canvas>
+				<div class="legend">
+					<span><i class="swatch"></i>Polarized light</span>
+					<span><i class="swatch field"></i>Magnetic field</span>
+					<span><i class="swatch pixel"></i>Magnetized pixel</span>
+					<span class="hint">Click a pixel to toggle it</span>
+				</div>
+			</section>
+		</div>
+	</main>
+	<script>
+		(() => {
+			const canvas = document.getElementById('simulation');
+			const ctx = canvas.getContext('2d');
+			const field = document.getElementById('field');
+			const thickness = document.getElementById('thickness');
+			const analyzer = document.getElementById('analyzer');
+			const fieldOut = document.getElementById('fieldOut');
+			const thicknessOut = document.getElementById('thicknessOut');
+			const analyzerOut = document.getElementById('analyzerOut');
+			const transmissionOut = document.getElementById('transmission');
+			const cols = 12, rows = 7;
+			const pixels = Array.from({ length: rows }, (_, y) => Array.from({ length: cols }, (_, x) => {
+				// A simple luminous glyph pattern, editable by clicking individual cells.
+				const pattern = [0b001111000000, 0b010000100000, 0b100000010000, 0b100111110000, 0b100000010000, 0b010000100000, 0b001111000000];
+				return Boolean(pattern[y] & (1 << (11 - x)));
+			}));
+			let width = 0, height = 0, dpr = 1, start = performance.now();
+			const rad = degrees => degrees * Math.PI / 180;
+			const settings = () => ({
+				field: Number(field.value) / 100,
+				thickness: Number(thickness.value) / 100,
+				analyzer: Number(analyzer.value)
+			});
+			function updateReadouts() {
+				const s = settings();
+				const rotation = s.field * s.thickness * 68;
+				const transmission = Math.cos(rad(s.analyzer - rotation)) ** 2;
+				fieldOut.value = `${s.field > 0 ? '+' : ''}${Math.round(s.field * 100)}%`;
+				thicknessOut.value = `${s.thickness.toFixed(1)}×`;
+				analyzerOut.value = `${s.analyzer}°`;
+				transmissionOut.textContent = `${Math.round(transmission * 100)}%`;
+			}
+			function resize() {
+				const rect = canvas.getBoundingClientRect();
+				dpr = Math.min(window.devicePixelRatio || 1, 2);
+				width = rect.width; height = rect.height;
+				canvas.width = Math.round(width * dpr);
+				canvas.height = Math.round(height * dpr);
+				ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
+			}
+			function roundRect(x, y, w, h, r) {
+				ctx.beginPath(); ctx.roundRect(x, y, w, h, r);
+			}
+			function drawPolarizer(x, y, angle, title, subtitle) {
+				ctx.save();
+				ctx.translate(x, y);
+				ctx.fillStyle = '#142638'; ctx.strokeStyle = '#66839b66'; ctx.lineWidth = 1;
+				roundRect(-25, -44, 50, 88, 9); ctx.fill(); ctx.stroke();
+				ctx.rotate(rad(angle));
+				ctx.strokeStyle = '#77e8ee'; ctx.lineWidth = 3; ctx.shadowColor = '#62e5ee'; ctx.shadowBlur = 9;
+				ctx.beginPath(); ctx.moveTo(-15, 0); ctx.lineTo(15, 0); ctx.stroke();
+				ctx.restore();
+				ctx.textAlign = 'center'; ctx.fillStyle = '#d7e8f7'; ctx.font = '600 11px system-ui'; ctx.fillText(title, x, y + 66);
+				ctx.fillStyle = '#8198ad'; ctx.font = '10px system-ui'; ctx.fillText(subtitle, x, y + 81);
+			}
+			function drawArrow(x, y, angle, length, color, lineWidth = 2) {
+				ctx.save(); ctx.translate(x, y); ctx.rotate(angle);
+				ctx.strokeStyle = color; ctx.fillStyle = color; ctx.lineWidth = lineWidth;
+				ctx.beginPath(); ctx.moveTo(-length / 2, 0); ctx.lineTo(length / 2, 0); ctx.stroke();
+				ctx.beginPath(); ctx.moveTo(length / 2, 0); ctx.lineTo(length / 2 - 6, -4); ctx.lineTo(length / 2 - 6, 4); ctx.closePath(); ctx.fill();
+				ctx.restore();
+			}
+			function draw(time) {
+				if (!width || !height) return;
+				const s = settings();
+				const rotationDeg = s.field * s.thickness * 68;
+				const outAngle = rad(rotationDeg);
+				const analyzerAngle = rad(s.analyzer);
+				const throughput = Math.cos(analyzerAngle - outAngle) ** 2;
+				const cx = width / 2, cy = height * .38;
+				const compact = width < 560;
+				const sourceX = width * (compact ? .11 : .12);
+				const filmX = width * (compact ? .49 : .49);
+				const analyzerX = width * (compact ? .83 : .82);
+				const filmW = compact ? 76 : 110;
+				const beamY = cy;
+				ctx.clearRect(0, 0, width, height);
+				// Subtle background grid.
+				ctx.strokeStyle = '#a8d7ff08'; ctx.lineWidth = 1;
+				for (let x = 20; x < width; x += 32) { ctx.beginPath(); ctx.moveTo(x, 0); ctx.lineTo(x, height); ctx.stroke(); }
+				for (let y = 16; y < height; y += 32) { ctx.beginPath(); ctx.moveTo(0, y); ctx.lineTo(width, y); ctx.stroke(); }
+
+				// Animated light ray, with polarization indication.
+				ctx.save(); ctx.strokeStyle = `rgba(98,229,238,${.18 + .16 * Math.sin(time / 500)})`; ctx.lineWidth = 13; ctx.shadowColor = '#62e5ee'; ctx.shadowBlur = 20;
+				ctx.beginPath(); ctx.moveTo(sourceX + 27, beamY); ctx.lineTo(width - 22, beamY); ctx.stroke(); ctx.restore();
+				ctx.strokeStyle = '#8af6f3'; ctx.lineWidth = 2; ctx.setLineDash([5, 9]); ctx.lineDashOffset = -time / 65;
+				ctx.beginPath(); ctx.moveTo(sourceX + 27, beamY); ctx.lineTo(width - 22, beamY); ctx.stroke(); ctx.setLineDash([]);
+				const particleX = sourceX + 35 + ((time / 5) % Math.max(1, width - sourceX - 70));
+				ctx.fillStyle = '#eaffff'; ctx.shadowColor = '#62e5ee'; ctx.shadowBlur = 15; ctx.beginPath(); ctx.arc(particleX, beamY, 3, 0, Math.PI * 2); ctx.fill(); ctx.shadowBlur = 0;
+
+				drawPolarizer(sourceX, beamY, 0, 'POLARIZER', 'input: 0°');
+				// Magnetized film and its field lines.
+				const filmTop = beamY - 55, filmH = 110;
+				const gradient = ctx.createLinearGradient(filmX - filmW / 2, 0, filmX + filmW / 2, 0);
+				gradient.addColorStop(0, '#552f9b88'); gradient.addColorStop(.5, '#a77cff31'); gradient.addColorStop(1, '#552f9b88');
+				ctx.fillStyle = gradient; ctx.strokeStyle = '#a77cff9c'; ctx.lineWidth = 1;
+				roundRect(filmX - filmW / 2, filmTop, filmW, filmH, 8); ctx.fill(); ctx.stroke();
+				ctx.textAlign = 'center'; ctx.fillStyle = '#e3d6ff'; ctx.font = '600 11px system-ui'; ctx.fillText('MAGNETIC FILM', filmX, filmTop - 14);
+				const arrowCount = compact ? 3 : 5;
+				for (let i = 0; i < arrowCount; i++) {
+					const x = filmX - filmW * .34 + i * (filmW * .68 / (arrowCount - 1));
+					const pulse = Math.sin(time / 480 + i * .8) * 2;
+					drawArrow(x, beamY - 21 + pulse, s.field < 0 ? -Math.PI / 2 : Math.PI / 2, 22, '#c3a6ff', 1.5);
+				}
+				ctx.fillStyle = '#b89aff'; ctx.font = '10px system-ui';
+				ctx.fillText(`B ${s.field >= 0 ? '+' : '−'}${Math.round(Math.abs(s.field) * 100)}%`, filmX, beamY + 43);
+				drawPolarizer(analyzerX, beamY, s.analyzer, 'ANALYZER', `${s.analyzer}°`);
+
+				// Polarization direction before and after the film.
+				drawArrow((sourceX + filmX - filmW / 2) / 2, beamY - 22, 0, 25, '#d6ffff');
+				drawArrow((filmX + filmW / 2 + analyzerX) / 2, beamY - 22, outAngle, 25, '#d6ffff');
+				ctx.fillStyle = '#9cb2c5'; ctx.textAlign = 'center'; ctx.font = '10px system-ui';
+				ctx.fillText('polarization rotates', filmX, beamY + 81);
+
+				// Readout display composed of independently switchable magnetic pixels.
+				const cell = Math.min(compact ? 19 : 23, (width - 72) / cols - 3);
+				const gap = Math.max(3, cell * .17);
+				const gridW = cols * cell + (cols - 1) * gap;
+				const gridH = rows * cell + (rows - 1) * gap;
+				const gridX = (width - gridW) / 2;
+				const gridY = Math.min(height - gridH - 34, beamY + 112);
+				ctx.textAlign = 'center'; ctx.fillStyle = '#d7e8f7'; ctx.font = '600 11px system-ui';
+				ctx.fillText('MAGNETO-OPTICAL PIXEL ARRAY', width / 2, gridY - 13);
+				for (let y = 0; y < rows; y++) for (let x = 0; x < cols; x++) {
+					const px = gridX + x * (cell + gap), py = gridY + y * (cell + gap);
+					const active = pixels[y][x];
+					// Opposite magnetic domains rotate in opposite directions.
+					const pixelRotation = active ? rotationDeg : -rotationDeg;
+					const pixelTransmission = Math.cos(rad(s.analyzer - pixelRotation)) ** 2;
+					const glow = active ? pixelTransmission : 0;
+					ctx.fillStyle = active ? `rgba(98,229,238,${.10 + glow * .82})` : '#142332';
+					ctx.strokeStyle = active ? `rgba(128,244,246,${.24 + glow * .7})` : '#304457';
+					ctx.lineWidth = 1; roundRect(px, py, cell, cell, 3); ctx.fill(); ctx.stroke();
+					if (glow > .35 && active) {
+						ctx.fillStyle = `rgba(222,255,255,${glow * .5})`; roundRect(px + cell * .34, py + cell * .34, cell * .32, cell * .32, 2); ctx.fill();
+					}
+					// Small domain marker indicates magnetization direction.
+					if (active) {
+						ctx.fillStyle = `rgba(255,206,117,${.35 + Math.abs(s.field) * .55})`;
+						ctx.beginPath(); ctx.arc(px + cell / 2, py + cell / 2, 1.6, 0, Math.PI * 2); ctx.fill();
+					}
+				}
+			}
+			function animate(now) { draw(now - start); requestAnimationFrame(animate); }
+			[field, thickness, analyzer].forEach(input => input.addEventListener('input', updateReadouts));
+			document.getElementById('reverseBtn').addEventListener('click', () => { field.value = -Number(field.value); updateReadouts(); });
+			document.getElementById('resetBtn').addEventListener('click', () => { field.value = 65; thickness.value = 100; analyzer.value = 45; updateReadouts(); });
+			canvas.addEventListener('click', event => {
+				const rect = canvas.getBoundingClientRect();
+				const compact = width < 560;
+				const cell = Math.min(compact ? 19 : 23, (width - 72) / cols - 3);
+				const gap = Math.max(3, cell * .17);
+				const gridW = cols * cell + (cols - 1) * gap;
+				const gridH = rows * cell + (rows - 1) * gap;
+				const beamY = height * .38;
+				const gridX = (width - gridW) / 2;
+				const gridY = Math.min(height - gridH - 34, beamY + 112);
+				const x = event.clientX - rect.left - gridX, y = event.clientY - rect.top - gridY;
+				const col = Math.floor(x / (cell + gap)), row = Math.floor(y / (cell + gap));
+				if (row >= 0 && row < rows && col >= 0 && col < cols && x % (cell + gap) <= cell && y % (cell + gap) <= cell) pixels[row][col] = !pixels[row][col];
+			});
+			new ResizeObserver(resize).observe(canvas);
+			window.addEventListener('resize', resize);
+			resize(); updateReadouts(); requestAnimationFrame(animate);
+		})();
+	</script>
+</body>
+</html>

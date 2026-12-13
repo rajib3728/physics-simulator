@@ -1,0 +1,140 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+	<meta charset="UTF-8">
+	<meta name="viewport" content="width=device-width, initial-scale=1.0">
+	<title>Van de Graaff Generator Simulation</title>
+	<style>
+		:root { color-scheme: dark; --bg: #0b1220; --panel: #121d30; --line: #263852; --cyan: #66e4ff; --text: #e8f1ff; --muted: #9db0c9; }
+		* { box-sizing: border-box; }
+		body { margin: 0; min-height: 100vh; padding: 28px 18px; background: radial-gradient(ellipse at 50% 0%, #172c48, var(--bg) 68%); color: var(--text); font: 16px/1.5 system-ui, sans-serif; }
+		main { width: min(100%, 980px); margin: auto; }
+		h1 { margin: 0; font-size: clamp(1.6rem, 4vw, 2.4rem); letter-spacing: -.03em; }
+		.intro { margin: 6px 0 20px; color: var(--muted); }
+		.simulation { overflow: hidden; border: 1px solid var(--line); border-radius: 18px; background: #0d1728; box-shadow: 0 18px 55px #0005; }
+		canvas { display: block; width: 100%; height: auto; aspect-ratio: 900 / 520; }
+		.controls { display: grid; grid-template-columns: auto minmax(180px, 1fr) auto; align-items: center; gap: 20px; padding: 18px 20px; border-top: 1px solid var(--line); background: var(--panel); }
+		button { min-height: 42px; padding: 0 18px; border: 1px solid #39718b; border-radius: 10px; background: #123146; color: var(--text); font: inherit; font-weight: 650; cursor: pointer; }
+		button:hover { background: #19415a; }
+		button:focus-visible, input:focus-visible { outline: 3px solid var(--cyan); outline-offset: 3px; }
+		.slider-wrap { display: grid; gap: 5px; }
+		.slider-label { display: flex; justify-content: space-between; gap: 12px; color: var(--muted); font-size: .9rem; }
+		output { color: var(--cyan); font-weight: 700; }
+		input[type="range"] { width: 100%; accent-color: var(--cyan); }
+		.readout { min-width: 115px; text-align: right; }
+		.readout strong { display: block; color: var(--cyan); font-size: 1.15rem; }
+		.readout span { color: var(--muted); font-size: .82rem; }
+		.note { padding: 13px 20px 17px; color: var(--muted); font-size: .88rem; }
+		@media (max-width: 620px) { body { padding: 20px 12px; } .controls { grid-template-columns: 1fr 1fr; gap: 14px; padding: 14px; } .slider-wrap { grid-column: 1 / -1; grid-row: 2; } .readout { text-align: right; } .note { padding: 10px 14px 14px; } }
+	</style>
+</head>
+<body>
+	<main>
+		<h1>Van de Graaff Generator</h1>
+		<p class="intro">Explore how a moving belt transports electric charge to a hollow metal dome.</p>
+		<section class="simulation" aria-label="Interactive Van de Graaff generator simulation">
+			<canvas id="scene" role="img" aria-label="Animated generator showing a moving belt, charge transfer, and occasional electrical discharge"></canvas>
+			<div class="controls">
+				<button id="toggle" type="button">Pause</button>
+				<label class="slider-wrap" for="voltage">
+					<span class="slider-label"><span>Generator output</span><output id="voltageValue" for="voltage">70%</output></span>
+					<input id="voltage" type="range" min="0" max="100" value="70" aria-label="Generator output">
+				</label>
+				<div class="readout" aria-live="polite"><strong id="status">Charging</strong><span>Illustrative voltage: <b id="kv">70 kV</b></span></div>
+			</div>
+			<div class="note">The belt carries charge upward; the upper comb transfers it to the dome. At higher output, charge can jump the air gap as a spark.</div>
+		</section>
+	</main>
+	<script>
+		(() => {
+			const canvas = document.getElementById('scene');
+			const ctx = canvas.getContext('2d');
+			const slider = document.getElementById('voltage');
+			const value = document.getElementById('voltageValue');
+			const kv = document.getElementById('kv');
+			const status = document.getElementById('status');
+			const toggle = document.getElementById('toggle');
+			const W = 900, H = 520;
+			let running = true, voltage = 70, time = 0, last = 0, sparkUntil = 0;
+
+			function resize() {
+				const rect = canvas.getBoundingClientRect();
+				const dpr = Math.min(window.devicePixelRatio || 1, 2);
+				canvas.width = Math.round(rect.width * dpr);
+				canvas.height = Math.round(rect.width * (H / W) * dpr);
+				ctx.setTransform(canvas.width / W, 0, 0, canvas.height / H, 0, 0);
+			}
+			window.addEventListener('resize', resize);
+			resize();
+
+			function roundedRect(x, y, w, h, r, fill, stroke) {
+				ctx.beginPath(); ctx.roundRect(x, y, w, h, r);
+				if (fill) { ctx.fillStyle = fill; ctx.fill(); }
+				if (stroke) { ctx.strokeStyle = stroke; ctx.lineWidth = 2; ctx.stroke(); }
+			}
+			function beltPoint(p) {
+				const right = 500, left = 420, top = 190, bottom = 390, radius = 40;
+				const lengths = [bottom - top, Math.PI * radius, bottom - top, Math.PI * radius];
+				let d = ((p % 1) + 1) % 1 * lengths.reduce((a, b) => a + b, 0);
+				if (d < lengths[0]) return [right, bottom - d]; d -= lengths[0];
+				if (d < lengths[1]) { const a = Math.PI / 2 - d / radius; return [460 + radius * Math.cos(a), top + radius * Math.sin(a)]; } d -= lengths[1];
+				if (d < lengths[2]) return [left, top + d]; d -= lengths[2];
+				const a = -Math.PI / 2 - d / radius; return [460 + radius * Math.cos(a), bottom + radius * Math.sin(a)];
+			}
+			function drawSpark(now) {
+				if (voltage < 48) return;
+				if (now > sparkUntil && Math.random() < 0.018 * (voltage / 70)) sparkUntil = now + 110 + Math.random() * 130;
+				if (now > sparkUntil) return;
+				const start = [535, 126], end = [678, 157];
+				ctx.save(); ctx.shadowColor = '#71eaff'; ctx.shadowBlur = 20;
+				ctx.strokeStyle = '#baf7ff'; ctx.lineWidth = 3; ctx.beginPath(); ctx.moveTo(...start);
+				for (let i = 1; i < 9; i++) { const f = i / 9; ctx.lineTo(start[0] + (end[0] - start[0]) * f + (Math.random() - .5) * 22, start[1] + (end[1] - start[1]) * f + (Math.random() - .5) * 24); }
+				ctx.lineTo(...end); ctx.stroke(); ctx.restore();
+			}
+			function draw(now) {
+				ctx.clearRect(0, 0, W, H);
+				const bg = ctx.createLinearGradient(0, 0, 0, H); bg.addColorStop(0, '#101e32'); bg.addColorStop(1, '#0b1525');
+				ctx.fillStyle = bg; ctx.fillRect(0, 0, W, H);
+				// Floor and stand
+				ctx.strokeStyle = '#30415a'; ctx.lineWidth = 2; ctx.beginPath(); ctx.moveTo(100, 454); ctx.lineTo(800, 454); ctx.stroke();
+				roundedRect(340, 438, 245, 18, 8, '#27384f', '#40536c');
+				roundedRect(396, 408, 130, 32, 8, '#314660', '#57708b');
+				// Support column
+				const column = ctx.createLinearGradient(420, 0, 500, 0); column.addColorStop(0, '#b9c9d5'); column.addColorStop(.35, '#eef7fb'); column.addColorStop(1, '#8fa4b4');
+				roundedRect(421, 192, 78, 220, 14, column, '#d1e2ed');
+				// Belt loop and rollers
+				ctx.beginPath(); ctx.moveTo(500, 390); ctx.lineTo(500, 190); ctx.arc(460, 190, 40, 0, Math.PI, true); ctx.lineTo(420, 390); ctx.arc(460, 390, 40, Math.PI, 0, true); ctx.closePath();
+				ctx.strokeStyle = '#162335'; ctx.lineWidth = 15; ctx.stroke();
+				ctx.strokeStyle = '#69d6e8'; ctx.lineWidth = 5; ctx.stroke();
+				[190, 390].forEach(y => { const g = ctx.createLinearGradient(420, y, 500, y); g.addColorStop(0, '#607b91'); g.addColorStop(.5, '#d6e8ef'); g.addColorStop(1, '#526b82'); ctx.beginPath(); ctx.ellipse(460, y, 40, 13, 0, 0, Math.PI * 2); ctx.fillStyle = g; ctx.fill(); ctx.strokeStyle = '#d7e9f2'; ctx.lineWidth = 2; ctx.stroke(); });
+				// Charge dots move upward on the right belt side.
+				for (let i = 0; i < 13; i++) { const [x, y] = beltPoint((time * .12 + i / 13) % 1); ctx.beginPath(); ctx.arc(x, y, 5, 0, Math.PI * 2); ctx.fillStyle = i % 2 ? '#ffbd69' : '#fff1a8'; ctx.shadowColor = '#ffc66f'; ctx.shadowBlur = 9; ctx.fill(); ctx.shadowBlur = 0; }
+				// Brush combs and conducting wire
+				ctx.strokeStyle = '#f1bb61'; ctx.lineWidth = 3; ctx.beginPath(); ctx.moveTo(503, 211); ctx.lineTo(526, 211); ctx.lineTo(526, 146); ctx.stroke();
+				for (let i = 0; i < 5; i++) { ctx.beginPath(); ctx.moveTo(503, 202 + i * 5); ctx.lineTo(489, 198 + i * 5); ctx.stroke(); }
+				ctx.beginPath(); ctx.moveTo(397, 377); ctx.lineTo(390, 377); ctx.lineTo(390, 427); ctx.lineTo(430, 427); ctx.stroke();
+				for (let i = 0; i < 5; i++) { ctx.beginPath(); ctx.moveTo(397, 368 + i * 5); ctx.lineTo(411, 364 + i * 5); ctx.stroke(); }
+				// Metal dome
+				const dome = ctx.createRadialGradient(420, 76, 8, 460, 105, 100); dome.addColorStop(0, '#f5fdff'); dome.addColorStop(.38, '#b9dbe8'); dome.addColorStop(.72, '#7095ac'); dome.addColorStop(1, '#d5edf5');
+				ctx.beginPath(); ctx.ellipse(460, 112, 78, 86, 0, 0, Math.PI * 2); ctx.fillStyle = dome; ctx.fill(); ctx.strokeStyle = '#d9f4ff'; ctx.lineWidth = 3; ctx.stroke();
+				ctx.beginPath(); ctx.ellipse(430, 78, 20, 33, -.45, 0, Math.PI * 2); ctx.fillStyle = '#ffffff45'; ctx.fill();
+				// Grounded discharge electrode
+				ctx.strokeStyle = '#90a9bc'; ctx.lineWidth = 5; ctx.beginPath(); ctx.moveTo(685, 160); ctx.lineTo(716, 160); ctx.lineTo(716, 210); ctx.stroke();
+				ctx.beginPath(); ctx.moveTo(698, 210); ctx.lineTo(734, 210); ctx.moveTo(703, 218); ctx.lineTo(729, 218); ctx.moveTo(709, 226); ctx.lineTo(723, 226); ctx.stroke();
+				drawSpark(now);
+				ctx.fillStyle = '#9db0c9'; ctx.font = '15px system-ui'; ctx.textAlign = 'center'; ctx.fillText('upper comb', 575, 244); ctx.fillText('insulating belt', 300, 285); ctx.fillText('lower comb', 320, 365);
+				ctx.textAlign = 'left'; ctx.fillStyle = '#d9eaff'; ctx.font = '600 16px system-ui'; ctx.fillText('HOLLOW METAL DOME', 616, 59);
+				ctx.strokeStyle = '#56708a'; ctx.lineWidth = 1; ctx.beginPath(); ctx.moveTo(610, 66); ctx.lineTo(537, 88); ctx.stroke();
+				if (running) time += Math.min((now - last) / 1000, .05) * (.3 + voltage / 70); last = now;
+				requestAnimationFrame(draw);
+			}
+			slider.addEventListener('input', () => {
+				voltage = Number(slider.value); value.value = `${voltage}%`; value.textContent = `${voltage}%`; kv.textContent = `${voltage} kV`;
+				status.textContent = voltage >= 48 ? 'Discharging' : voltage > 0 ? 'Charging' : 'Off';
+			});
+			toggle.addEventListener('click', () => { running = !running; toggle.textContent = running ? 'Pause' : 'Resume'; });
+			requestAnimationFrame(draw);
+		})();
+	</script>
+</body>
+</html>

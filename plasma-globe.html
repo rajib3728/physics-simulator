@@ -1,0 +1,168 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+	<meta charset="UTF-8">
+	<meta name="viewport" content="width=device-width, initial-scale=1.0">
+	<title>Plasma Globe Simulation</title>
+	<style>
+		:root { color-scheme: dark; font-family: system-ui, sans-serif; }
+		* { box-sizing: border-box; }
+		body {
+			min-height: 100vh; margin: 0; display: grid; place-items: center;
+			overflow: hidden; color: #e9f8ff;
+			background: radial-gradient(ellipse at 50% 42%, #142d4b 0, #08111f 43%, #03070d 100%);
+		}
+		main { width: min(94vw, 760px); text-align: center; padding: 22px 12px; }
+		h1 { margin: 0 0 5px; font-size: clamp(1.35rem, 4vw, 2rem); letter-spacing: .12em; text-transform: uppercase; }
+		.hint { margin: 0 0 14px; color: #9ab5cc; font-size: .9rem; }
+		.stage { position: relative; width: min(76vw, 520px); aspect-ratio: 1; margin: auto; }
+		canvas { display: block; width: 100%; height: 100%; }
+		.controls { display: flex; justify-content: center; align-items: center; gap: 18px; flex-wrap: wrap; margin-top: 8px; }
+		button {
+			border: 1px solid #6beaff88; border-radius: 999px; padding: 9px 18px;
+			color: #dffaff; background: #10243b; font: inherit; cursor: pointer;
+			box-shadow: 0 0 18px #25cfff22; transition: background .2s, transform .2s;
+		}
+		button:hover { background: #173a59; transform: translateY(-1px); }
+		label { color: #b6cadd; font-size: .88rem; }
+		input { width: 115px; accent-color: #54deff; vertical-align: middle; }
+		@media (max-height: 620px) { .stage { width: min(62vh, 440px); } main { padding: 8px; } }
+	</style>
+</head>
+<body>
+	<main>
+		<h1>Plasma Globe</h1>
+		<p class="hint">Move your pointer over the globe to attract the filaments</p>
+		<div class="stage"><canvas id="globe" aria-label="Animated plasma globe"></canvas></div>
+		<div class="controls">
+			<button id="power" type="button">Turn off</button>
+			<label for="speed">Filament speed <input id="speed" type="range" min="0.3" max="2.5" step="0.1" value="1"></label>
+		</div>
+	</main>
+	<script>
+		(() => {
+			const canvas = document.querySelector('#globe');
+			const ctx = canvas.getContext('2d');
+			const speedControl = document.querySelector('#speed');
+			const powerButton = document.querySelector('#power');
+			let width, height, dpr, time = 0, active = true;
+			let pointer = null;
+
+			function resize() {
+				const box = canvas.getBoundingClientRect();
+				dpr = Math.min(window.devicePixelRatio || 1, 2);
+				width = box.width; height = box.height;
+				canvas.width = Math.round(width * dpr);
+				canvas.height = Math.round(height * dpr);
+				ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
+			}
+
+			function filament(cx, cy, radius, angle, seed, target) {
+				const endX = target ? target.x : cx + Math.cos(angle) * radius * (0.28 + 0.18 * Math.sin(seed * 8));
+				const endY = target ? target.y : cy + Math.sin(angle) * radius * (0.28 + 0.18 * Math.sin(seed * 8));
+				const dx = endX - cx, dy = endY - cy;
+				const length = Math.hypot(dx, dy), segments = Math.max(12, Math.floor(length / 6));
+				const nx = -dy / (length || 1), ny = dx / (length || 1);
+				const points = [{ x: cx, y: cy }];
+				for (let i = 1; i < segments; i++) {
+					const p = i / segments;
+					const wobble = Math.sin(p * 34 + time * 2.4 + seed * 12) * radius * 0.024
+						+ Math.sin(p * 71 - time * 3.1 + seed) * radius * 0.012;
+					points.push({ x: cx + dx * p + nx * wobble, y: cy + dy * p + ny * wobble });
+				}
+				points.push({ x: endX, y: endY });
+				ctx.beginPath();
+				ctx.moveTo(points[0].x, points[0].y);
+				points.slice(1).forEach(p => ctx.lineTo(p.x, p.y));
+				ctx.strokeStyle = '#70e9ff'; ctx.lineWidth = 1.15; ctx.globalAlpha = 0.82;
+				ctx.shadowColor = '#21cfff'; ctx.shadowBlur = 13; ctx.stroke();
+				ctx.strokeStyle = '#f3ffff'; ctx.lineWidth = 0.42; ctx.globalAlpha = 0.8;
+				ctx.shadowBlur = 4; ctx.stroke();
+
+				// Small secondary branches make the discharge look irregular.
+				if (seed % 3 === 0 && !target) {
+					const index = Math.floor(segments * (0.35 + 0.25 * Math.abs(Math.sin(seed))));
+					const start = points[index];
+					const branchAngle = angle + (seed % 2 ? 1 : -1) * (0.45 + Math.sin(time + seed) * 0.25);
+					const bx = start.x + Math.cos(branchAngle) * radius * 0.11;
+					const by = start.y + Math.sin(branchAngle) * radius * 0.11;
+					ctx.beginPath(); ctx.moveTo(start.x, start.y);
+					ctx.lineTo((start.x + bx) / 2 + nx * 4, (start.y + by) / 2 + ny * 4);
+					ctx.lineTo(bx, by); ctx.lineWidth = 0.65; ctx.globalAlpha = 0.42; ctx.stroke();
+				}
+			}
+
+			function draw() {
+				const cx = width / 2, cy = height / 2, radius = Math.min(width, height) * 0.405;
+				ctx.clearRect(0, 0, width, height);
+
+				// Stand and base.
+				ctx.save();
+				ctx.shadowColor = '#22cfff'; ctx.shadowBlur = 22;
+				const baseY = cy + radius * 0.87;
+				const base = ctx.createLinearGradient(0, baseY, 0, baseY + radius * 0.55);
+				base.addColorStop(0, '#506a84'); base.addColorStop(.25, '#182b42'); base.addColorStop(1, '#050b13');
+				ctx.fillStyle = base;
+				ctx.beginPath(); ctx.moveTo(cx - radius * .32, baseY); ctx.lineTo(cx + radius * .32, baseY);
+				ctx.lineTo(cx + radius * .48, baseY + radius * .46); ctx.quadraticCurveTo(cx, baseY + radius * .57, cx - radius * .48, baseY + radius * .46); ctx.closePath(); ctx.fill();
+				ctx.fillStyle = '#7793aa'; ctx.globalAlpha = .65;
+				ctx.beginPath(); ctx.ellipse(cx, baseY + radius * .46, radius * .48, radius * .1, 0, 0, Math.PI * 2); ctx.fill();
+				ctx.restore();
+
+				// Glass sphere and atmospheric rim.
+				ctx.save();
+				ctx.beginPath(); ctx.arc(cx, cy, radius, 0, Math.PI * 2);
+				ctx.clip();
+				const glow = ctx.createRadialGradient(cx, cy, radius * .08, cx, cy, radius);
+				glow.addColorStop(0, '#12304b'); glow.addColorStop(.72, '#08192b'); glow.addColorStop(1, '#020914');
+				ctx.fillStyle = glow; ctx.fillRect(cx - radius, cy - radius, radius * 2, radius * 2);
+				const centerGlow = ctx.createRadialGradient(cx, cy, 0, cx, cy, radius * .32);
+				centerGlow.addColorStop(0, active ? '#e5ffff' : '#82909a');
+				centerGlow.addColorStop(.12, active ? '#65eaff' : '#505b63');
+				centerGlow.addColorStop(1, 'transparent');
+				ctx.fillStyle = centerGlow; ctx.fillRect(cx - radius, cy - radius, radius * 2, radius * 2);
+
+				if (active) {
+					const count = 19;
+					for (let i = 0; i < count; i++) {
+						const angle = (i / count) * Math.PI * 2 + time * 0.12;
+						let target = null;
+						if (pointer) {
+							const distance = Math.hypot(pointer.x - cx, pointer.y - cy);
+							if (distance < radius * .94) target = pointer;
+						}
+						filament(cx, cy, radius, angle, i * 1.73, target);
+					}
+				}
+				ctx.restore();
+
+				ctx.save();
+				ctx.beginPath(); ctx.arc(cx, cy, radius, 0, Math.PI * 2);
+				ctx.strokeStyle = '#98eeff'; ctx.lineWidth = 2; ctx.globalAlpha = .72;
+				ctx.shadowColor = '#1acfff'; ctx.shadowBlur = 26; ctx.stroke();
+				ctx.beginPath(); ctx.ellipse(cx - radius * .29, cy - radius * .5, radius * .12, radius * .045, -.6, 0, Math.PI * 2);
+				ctx.fillStyle = '#d7fbff'; ctx.globalAlpha = .25; ctx.fill();
+				ctx.restore();
+			}
+
+			function animate() {
+				time += 0.016 * Number(speedControl.value);
+				draw();
+				requestAnimationFrame(animate);
+			}
+			function setPointer(event) {
+				const rect = canvas.getBoundingClientRect();
+				pointer = { x: event.clientX - rect.left, y: event.clientY - rect.top };
+			}
+			canvas.addEventListener('pointermove', setPointer);
+			canvas.addEventListener('pointerleave', () => { pointer = null; });
+			powerButton.addEventListener('click', () => {
+				active = !active;
+				powerButton.textContent = active ? 'Turn off' : 'Turn on';
+			});
+			window.addEventListener('resize', resize);
+			resize(); animate();
+		})();
+	</script>
+</body>
+</html>

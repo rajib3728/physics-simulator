@@ -1,0 +1,368 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+	<meta charset="UTF-8">
+	<meta name="viewport" content="width=device-width, initial-scale=1.0">
+	<title>Magneto-Optical Spectroscopy Simulator</title>
+	<style>
+		:root {
+			color-scheme: dark;
+			--bg: #07111f;
+			--panel: #101e30;
+			--panel-light: #14263b;
+			--line: #263c55;
+			--text: #e7f0fa;
+			--muted: #9eb1c8;
+			--cyan: #45d6e8;
+			--violet: #ad8bff;
+			--orange: #ffb45e;
+		}
+		* { box-sizing: border-box; }
+		body {
+			margin: 0;
+			min-height: 100vh;
+			padding: 28px;
+			color: var(--text);
+			background: radial-gradient(ellipse at 50% -20%, #19314b 0, var(--bg) 62%);
+			font: 15px/1.5 system-ui, -apple-system, Segoe UI, sans-serif;
+		}
+		main { width: min(1120px, 100%); margin: auto; }
+		header { margin-bottom: 22px; }
+		.eyebrow { color: var(--cyan); text-transform: uppercase; letter-spacing: .14em; font-size: .75rem; font-weight: 700; }
+		h1 { margin: 5px 0 7px; font-size: clamp(1.7rem, 4vw, 2.5rem); line-height: 1.15; }
+		header p { margin: 0; max-width: 760px; color: var(--muted); }
+		.layout { display: grid; grid-template-columns: minmax(0, 1.55fr) minmax(280px, .8fr); gap: 18px; }
+		.panel { background: linear-gradient(145deg, rgba(20,38,59,.96), rgba(13,27,43,.96)); border: 1px solid var(--line); border-radius: 16px; overflow: hidden; box-shadow: 0 16px 38px #0003; }
+		.panel-heading { display: flex; justify-content: space-between; align-items: center; gap: 12px; padding: 16px 18px 12px; }
+		h2 { margin: 0; font-size: 1rem; }
+		.tag { color: var(--muted); font-size: .78rem; }
+		.canvas-wrap { padding: 0 12px 10px; }
+		canvas { display: block; width: 100%; }
+		#apparatus { height: 330px; }
+		#spectrum { height: 270px; }
+		.controls { padding: 18px; }
+		.control { margin-bottom: 20px; }
+		.control:last-of-type { margin-bottom: 15px; }
+		.label-row { display: flex; justify-content: space-between; gap: 10px; margin-bottom: 8px; color: #dce8f5; font-size: .9rem; }
+		output { color: var(--cyan); font-variant-numeric: tabular-nums; }
+		input[type="range"] { width: 100%; accent-color: var(--cyan); cursor: pointer; }
+		select, button { color: var(--text); background: #0b1828; border: 1px solid #34506d; border-radius: 8px; padding: 9px 11px; font: inherit; }
+		select { width: 100%; cursor: pointer; }
+		button { cursor: pointer; transition: background .2s, border-color .2s; }
+		button:hover { background: #1b3550; border-color: var(--cyan); }
+		button:focus-visible, select:focus-visible, input:focus-visible { outline: 2px solid var(--cyan); outline-offset: 3px; }
+		.buttons { display: flex; gap: 9px; }
+		.buttons button { flex: 1; }
+		.primary { color: #07111f; background: var(--cyan); border-color: var(--cyan); font-weight: 700; }
+		.primary:hover { color: var(--text); }
+		.readout { display: grid; grid-template-columns: 1fr 1fr; gap: 9px; margin-top: 16px; }
+		.metric { padding: 11px; background: #091726; border: 1px solid #20354c; border-radius: 10px; }
+		.metric span { display: block; color: var(--muted); font-size: .76rem; }
+		.metric strong { display: block; margin-top: 3px; font-size: 1.1rem; font-variant-numeric: tabular-nums; }
+		.legend { display: flex; flex-wrap: wrap; gap: 15px; padding: 0 18px 14px; color: var(--muted); font-size: .78rem; }
+		.key { display: inline-flex; align-items: center; gap: 6px; }
+		.swatch { width: 9px; height: 9px; border-radius: 50%; background: var(--cyan); }
+		.swatch.violet { background: var(--violet); }
+		.swatch.orange { background: var(--orange); }
+		.info { margin-top: 18px; padding: 14px 17px; color: var(--muted); font-size: .88rem; }
+		.info strong { color: var(--text); }
+		footer { margin-top: 14px; color: #7f94ac; text-align: center; font-size: .76rem; }
+		@media (max-width: 760px) {
+			body { padding: 18px 12px; }
+			.layout { grid-template-columns: 1fr; }
+			#apparatus { height: 290px; }
+			#spectrum { height: 250px; }
+		}
+		@media (prefers-reduced-motion: reduce) { *, *::before, *::after { scroll-behavior: auto !important; } }
+	</style>
+</head>
+<body>
+	<main>
+		<header>
+			<div class="eyebrow">Interactive physics lab</div>
+			<h1>Magneto-Optical Spectroscopy</h1>
+			<p>Explore how an applied magnetic field splits atomic resonance lines and changes the light transmitted through a vapor cell.</p>
+		</header>
+
+		<div class="layout">
+			<section>
+				<div class="panel">
+					<div class="panel-heading"><h2>Optical setup</h2><span class="tag">Animated schematic · not to scale</span></div>
+					<div class="canvas-wrap"><canvas id="apparatus" aria-label="Animated light passing through a magnetic vapor cell"></canvas></div>
+					<div class="legend">
+						<span class="key"><i class="swatch"></i> σ⁺ transition</span>
+						<span class="key"><i class="swatch violet"></i> π transition</span>
+						<span class="key"><i class="swatch orange"></i> σ⁻ transition</span>
+					</div>
+				</div>
+				<div class="panel" style="margin-top:18px">
+					<div class="panel-heading"><h2>Absorption spectrum</h2><span class="tag">Illustrative Lorentzian model</span></div>
+					<div class="canvas-wrap"><canvas id="spectrum" aria-label="Absorption spectrum showing magnetic-field-dependent resonance peaks"></canvas></div>
+				</div>
+			</section>
+
+			<aside class="panel controls" aria-label="Simulation controls">
+				<div class="eyebrow">Experiment controls</div>
+				<div class="control" style="margin-top:17px">
+					<div class="label-row"><label for="field">Magnetic field, B</label><output id="fieldOut">0.0 G</output></div>
+					<input id="field" type="range" min="0" max="100" value="45" step="1">
+				</div>
+				<div class="control">
+					<div class="label-row"><label for="detuning">Laser detuning</label><output id="detuningOut">0.0 Γ</output></div>
+					<input id="detuning" type="range" min="-8" max="8" value="0" step="0.1">
+				</div>
+				<div class="control">
+					<div class="label-row"><label for="polarization">Light polarization</label></div>
+					<select id="polarization">
+						<option value="linear">Linear (π)</option>
+						<option value="plus">Circular (σ⁺)</option>
+						<option value="minus">Circular (σ⁻)</option>
+						<option value="unpolarized">Unpolarized</option>
+					</select>
+				</div>
+				<div class="buttons">
+					<button id="play" class="primary" type="button">Pause animation</button>
+					<button id="reset" type="button">Reset</button>
+				</div>
+				<div class="readout" aria-live="polite">
+					<div class="metric"><span>Relative transmission</span><strong id="transmission">—</strong></div>
+					<div class="metric"><span>Zeeman shift</span><strong id="shift">—</strong></div>
+				</div>
+			</aside>
+		</div>
+		<div class="panel info"><strong>What to notice:</strong> The Zeeman effect shifts the σ⁺ and σ⁻ resonances in opposite directions; the π component remains centered in this simplified model. Changing detuning moves the laser marker across the spectrum. Absorption is illustrative and does not represent a particular atom or calibrated experiment.</div>
+		<footer>Conceptual visualization · frequency is shown in units of the natural linewidth Γ</footer>
+	</main>
+
+	<script>
+		(() => {
+			const field = document.getElementById('field');
+			const detuning = document.getElementById('detuning');
+			const polarization = document.getElementById('polarization');
+			const fieldOut = document.getElementById('fieldOut');
+			const detuningOut = document.getElementById('detuningOut');
+			const transmissionOut = document.getElementById('transmission');
+			const shiftOut = document.getElementById('shift');
+			const apparatus = document.getElementById('apparatus');
+			const spectrum = document.getElementById('spectrum');
+			const ctx = apparatus.getContext('2d');
+			const plot = spectrum.getContext('2d');
+			let running = true;
+			let phase = 0;
+			let lastTime = 0;
+			let width = 0, height = 0, plotWidth = 0, plotHeight = 0;
+
+			// The dimensionless shift is deliberately pedagogical, not species-specific.
+			const shift = () => Number(field.value) * 0.045;
+			const lorentz = x => 1 / (1 + 4 * x * x);
+			function weights() {
+				switch (polarization.value) {
+					case 'plus': return [1, 0, 0];
+					case 'minus': return [0, 0, 1];
+					case 'unpolarized': return [0.5, 0, 0.5];
+					default: return [0, 1, 0];
+				}
+			}
+			function absorptionAt(x) {
+				const s = shift(), w = weights();
+				return Math.min(1, 0.86 * (w[0] * lorentz(x - s) + w[1] * lorentz(x) + w[2] * lorentz(x + s)));
+			}
+			function updateReadouts() {
+				const x = Number(detuning.value);
+				const absorption = absorptionAt(x);
+				fieldOut.value = `${Number(field.value).toFixed(1)} G`;
+				detuningOut.value = `${x.toFixed(1)} Γ`;
+				transmissionOut.textContent = `${((1 - absorption) * 100).toFixed(1)}%`;
+				shiftOut.textContent = `±${shift().toFixed(2)} Γ`;
+			}
+
+			function fitCanvas(canvas, context) {
+				const rect = canvas.getBoundingClientRect();
+				const dpr = Math.min(window.devicePixelRatio || 1, 2);
+				canvas.width = Math.round(rect.width * dpr);
+				canvas.height = Math.round(rect.height * dpr);
+				context.setTransform(dpr, 0, 0, dpr, 0, 0);
+				return [rect.width, rect.height];
+			}
+			function resize() {
+				[width, height] = fitCanvas(apparatus, ctx);
+				[plotWidth, plotHeight] = fitCanvas(spectrum, plot);
+				drawSpectrum();
+				drawApparatus();
+			}
+			function roundedRect(context, x, y, w, h, r) {
+				context.beginPath(); context.roundRect(x, y, w, h, r);
+			}
+
+			function drawApparatus() {
+				if (!width || !height) return;
+				ctx.clearRect(0, 0, width, height);
+				const mid = height * 0.53;
+				// Optical bench
+				const bench = ctx.createLinearGradient(0, mid + 54, 0, height);
+				bench.addColorStop(0, '#142940'); bench.addColorStop(1, '#0c1a2a');
+				ctx.fillStyle = bench; ctx.fillRect(0, mid + 55, width, height - mid - 55);
+				ctx.strokeStyle = '#29425c'; ctx.lineWidth = 1;
+				ctx.beginPath(); ctx.moveTo(0, mid + 55); ctx.lineTo(width, mid + 55); ctx.stroke();
+
+				const laserX = width * .12, cellX = width * .51, detectorX = width * .87;
+				// Beam and moving photons
+				ctx.save();
+				ctx.strokeStyle = 'rgba(69,214,232,.28)'; ctx.lineWidth = 8;
+				ctx.beginPath(); ctx.moveTo(laserX + 28, mid); ctx.lineTo(detectorX - 20, mid); ctx.stroke();
+				ctx.strokeStyle = '#45d6e8'; ctx.lineWidth = 2;
+				ctx.beginPath(); ctx.moveTo(laserX + 28, mid); ctx.lineTo(detectorX - 20, mid); ctx.stroke();
+				for (let i = 0; i < 7; i++) {
+					const x = laserX + 36 + ((phase * 55 + i * (width * .14)) % (width * .72));
+					const alpha = x > cellX - 46 && x < cellX + 46 ? .32 : .9;
+					ctx.globalAlpha = alpha;
+					ctx.fillStyle = '#a5f8ff'; ctx.shadowColor = '#45d6e8'; ctx.shadowBlur = 12;
+					ctx.beginPath(); ctx.arc(x, mid, 3.2, 0, Math.PI * 2); ctx.fill();
+				}
+				ctx.restore();
+
+				// Laser source
+				const laserGrad = ctx.createLinearGradient(laserX - 20, mid - 34, laserX + 23, mid + 34);
+				laserGrad.addColorStop(0, '#2b6279'); laserGrad.addColorStop(1, '#10283c');
+				ctx.fillStyle = laserGrad; roundedRect(ctx, laserX - 23, mid - 35, 54, 70, 8); ctx.fill();
+				ctx.strokeStyle = '#4b8797'; ctx.stroke();
+				ctx.fillStyle = '#d6faff'; ctx.font = '12px system-ui'; ctx.textAlign = 'center';
+				ctx.fillText('LASER', laserX + 4, mid + 57);
+				ctx.fillStyle = '#45d6e8'; ctx.fillRect(laserX + 26, mid - 7, 5, 14);
+
+				// Vapor cell
+				const cellGrad = ctx.createLinearGradient(cellX - 43, mid, cellX + 43, mid);
+				cellGrad.addColorStop(0, 'rgba(69,214,232,.08)'); cellGrad.addColorStop(.5, 'rgba(87,183,224,.22)'); cellGrad.addColorStop(1, 'rgba(69,214,232,.08)');
+				ctx.fillStyle = cellGrad; ctx.fillRect(cellX - 42, mid - 57, 84, 114);
+				ctx.strokeStyle = '#7ac9da'; ctx.lineWidth = 2; ctx.strokeRect(cellX - 42, mid - 57, 84, 114);
+				ctx.fillStyle = '#bfe8f1'; ctx.font = '12px system-ui'; ctx.fillText('VAPOR CELL', cellX, mid + 78);
+				// Atoms in cell
+				for (let i = 0; i < 13; i++) {
+					const ax = cellX - 31 + ((i * 37) % 64);
+					const ay = mid - 43 + ((i * 29) % 84);
+					ctx.fillStyle = i % 3 === 0 ? '#ffb45e' : '#93d8ff';
+					ctx.globalAlpha = .4 + .25 * Math.sin(phase * 2 + i);
+					ctx.beginPath(); ctx.arc(ax, ay, 2.2, 0, Math.PI * 2); ctx.fill();
+				}
+				ctx.globalAlpha = 1;
+
+				// Magnetic field coil and field direction
+				ctx.strokeStyle = '#ad8bff'; ctx.lineWidth = 2;
+				for (let i = 0; i < 5; i++) {
+					ctx.beginPath(); ctx.ellipse(cellX, mid, 54 + i * 6, 73, 0, 0, Math.PI * 2); ctx.stroke();
+				}
+				ctx.fillStyle = '#ad8bff'; ctx.font = '13px system-ui'; ctx.fillText('B', cellX, mid - 91);
+				ctx.beginPath(); ctx.moveTo(cellX, mid - 78); ctx.lineTo(cellX, mid - 62); ctx.stroke();
+				ctx.beginPath(); ctx.moveTo(cellX - 4, mid - 68); ctx.lineTo(cellX, mid - 62); ctx.lineTo(cellX + 4, mid - 68); ctx.stroke();
+				ctx.fillStyle = '#b8a2ff'; ctx.fillText('MAGNETIC FIELD', cellX, mid + 112);
+
+				// Photodetector
+				ctx.fillStyle = '#172d44'; roundedRect(ctx, detectorX - 20, mid - 35, 43, 70, 7); ctx.fill();
+				ctx.strokeStyle = '#52708b'; ctx.stroke();
+				ctx.fillStyle = '#b9c9d9'; ctx.font = '11px system-ui'; ctx.fillText('DETECTOR', detectorX + 1, mid + 57);
+				ctx.fillStyle = '#ffcf7e'; ctx.shadowColor = '#ffb45e'; ctx.shadowBlur = 11;
+				ctx.beginPath(); ctx.arc(detectorX - 19, mid, 7, 0, Math.PI * 2); ctx.fill(); ctx.shadowBlur = 0;
+				// Compact energy-level inset
+				const ex = width * .80, ey = 43;
+				ctx.fillStyle = '#c4d4e4'; ctx.font = '11px system-ui'; ctx.textAlign = 'left';
+				ctx.fillText('Zeeman-split levels', ex - 34, ey - 17);
+				ctx.strokeStyle = '#6f87a0'; ctx.lineWidth = 2;
+				ctx.beginPath(); ctx.moveTo(ex - 28, ey + 36); ctx.lineTo(ex + 25, ey + 36); ctx.moveTo(ex - 28, ey + 5); ctx.lineTo(ex + 25, ey + 5); ctx.stroke();
+				const colors = ['#45d6e8', '#ad8bff', '#ffb45e'];
+				[-1, 0, 1].forEach((v, i) => {
+					const xx = ex + v * Math.min(13, shift() * 5);
+					ctx.strokeStyle = colors[i]; ctx.lineWidth = 1.8;
+					ctx.beginPath(); ctx.moveTo(ex, ey + 33); ctx.lineTo(xx, ey + 9); ctx.stroke();
+					ctx.fillStyle = colors[i]; ctx.beginPath(); ctx.arc(xx, ey + 5, 2.5, 0, Math.PI * 2); ctx.fill();
+				});
+			}
+
+			function drawSpectrum() {
+				if (!plotWidth || !plotHeight) return;
+				plot.clearRect(0, 0, plotWidth, plotHeight);
+				const pad = { left: 48, right: 18, top: 16, bottom: 42 };
+				const gx = pad.left, gy = pad.top, gw = plotWidth - pad.left - pad.right, gh = plotHeight - pad.top - pad.bottom;
+				const xMap = x => gx + (x + 8) / 16 * gw;
+				const yMap = y => gy + (1 - y) * gh;
+				// Grid and labels
+				plot.font = '11px system-ui'; plot.fillStyle = '#9eb1c8'; plot.textAlign = 'right';
+				plot.strokeStyle = '#263c55'; plot.lineWidth = 1;
+				for (let y = 0; y <= 1.0001; y += .25) {
+					const py = yMap(y); plot.beginPath(); plot.moveTo(gx, py); plot.lineTo(gx + gw, py); plot.stroke();
+					plot.fillText(y.toFixed(2), gx - 8, py + 4);
+				}
+				plot.textAlign = 'center';
+				for (let x = -8; x <= 8; x += 2) {
+					const px = xMap(x); plot.beginPath(); plot.moveTo(px, gy); plot.lineTo(px, gy + gh); plot.stroke();
+					plot.fillText(String(x), px, gy + gh + 17);
+				}
+				plot.save(); plot.translate(13, gy + gh / 2); plot.rotate(-Math.PI / 2);
+				plot.fillStyle = '#c3d0df'; plot.fillText('Absorption (relative)', 0, 0); plot.restore();
+				plot.fillStyle = '#c3d0df'; plot.fillText('Laser detuning (Γ)', gx + gw / 2, plotHeight - 5);
+
+				const w = weights(), s = shift();
+				const components = [
+					{ center: s, weight: w[0], color: '#45d6e8' },
+					{ center: 0, weight: w[1], color: '#ad8bff' },
+					{ center: -s, weight: w[2], color: '#ffb45e' }
+				];
+				components.forEach(c => {
+					if (!c.weight) return;
+					plot.beginPath();
+					for (let i = 0; i <= 240; i++) {
+						const x = -8 + 16 * i / 240;
+						const y = .86 * c.weight * lorentz(x - c.center);
+						if (i === 0) plot.moveTo(xMap(x), yMap(y)); else plot.lineTo(xMap(x), yMap(y));
+					}
+					plot.strokeStyle = c.color; plot.globalAlpha = .64; plot.lineWidth = 1.5; plot.stroke(); plot.globalAlpha = 1;
+				});
+				plot.beginPath();
+				for (let i = 0; i <= 320; i++) {
+					const x = -8 + 16 * i / 320;
+					const y = absorptionAt(x);
+					if (i === 0) plot.moveTo(xMap(x), yMap(y)); else plot.lineTo(xMap(x), yMap(y));
+				}
+				plot.lineTo(xMap(8), yMap(0)); plot.lineTo(xMap(-8), yMap(0)); plot.closePath();
+				const fill = plot.createLinearGradient(0, gy, 0, gy + gh);
+				fill.addColorStop(0, 'rgba(69,214,232,.28)'); fill.addColorStop(1, 'rgba(69,214,232,.015)');
+				plot.fillStyle = fill; plot.fill();
+				plot.beginPath();
+				for (let i = 0; i <= 320; i++) {
+					const x = -8 + 16 * i / 320, y = absorptionAt(x);
+					if (i === 0) plot.moveTo(xMap(x), yMap(y)); else plot.lineTo(xMap(x), yMap(y));
+				}
+				plot.strokeStyle = '#61e3ed'; plot.lineWidth = 2.5; plot.stroke();
+				// Current laser detuning marker
+				const markerX = xMap(Number(detuning.value));
+				plot.save(); plot.setLineDash([5, 4]); plot.strokeStyle = '#fff'; plot.lineWidth = 1.4;
+				plot.beginPath(); plot.moveTo(markerX, gy); plot.lineTo(markerX, gy + gh); plot.stroke(); plot.restore();
+				plot.fillStyle = '#fff'; plot.beginPath(); plot.arc(markerX, yMap(absorptionAt(Number(detuning.value))), 4, 0, Math.PI * 2); plot.fill();
+			}
+
+			function frame(time) {
+				if (running) {
+					const delta = lastTime ? Math.min((time - lastTime) / 1000, .05) : 0;
+					phase = (phase + delta) % 20;
+					drawApparatus();
+				}
+				lastTime = time;
+				requestAnimationFrame(frame);
+			}
+			[field, detuning, polarization].forEach(control => control.addEventListener('input', () => {
+				updateReadouts(); drawSpectrum(); drawApparatus();
+			}));
+			document.getElementById('play').addEventListener('click', event => {
+				running = !running;
+				event.currentTarget.textContent = running ? 'Pause animation' : 'Resume animation';
+				if (running) lastTime = 0;
+			});
+			document.getElementById('reset').addEventListener('click', () => {
+				field.value = 45; detuning.value = 0; polarization.value = 'linear';
+				updateReadouts(); drawSpectrum(); drawApparatus();
+			});
+			window.addEventListener('resize', resize);
+			updateReadouts(); resize(); requestAnimationFrame(frame);
+		})();
+	</script>
+</body>
+</html>

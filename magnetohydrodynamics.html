@@ -1,0 +1,204 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+	<meta charset="UTF-8">
+	<meta name="viewport" content="width=device-width, initial-scale=1.0">
+	<title>Magnetohydrodynamics — Alfvén Wave Lab</title>
+	<style>
+		:root { color-scheme: dark; --bg:#07111d; --panel:#101d2b; --line:#24364a; --muted:#91a5ba; --cyan:#56dcff; --orange:#ffb45c; }
+		* { box-sizing:border-box; }
+		body { margin:0; min-height:100vh; background:radial-gradient(ellipse at 50% 0%,#13263a 0%,var(--bg) 62%); color:#e8f2fb; font:15px/1.5 system-ui,-apple-system,Segoe UI,sans-serif; }
+		.app { width:min(1120px,calc(100% - 32px)); margin:32px auto; }
+		header { display:flex; justify-content:space-between; align-items:flex-start; gap:20px; margin-bottom:18px; }
+		h1 { font-size:clamp(1.55rem,4vw,2.2rem); margin:0 0 5px; letter-spacing:-.03em; }
+		.subtitle { color:var(--muted); margin:0; }
+		.badge { white-space:nowrap; border:1px solid #28465a; background:#102333; color:#91e7f8; padding:7px 11px; border-radius:999px; font-size:.8rem; }
+		.layout { display:grid; grid-template-columns:minmax(0,1fr) 280px; gap:16px; }
+		.card { background:linear-gradient(145deg,rgba(17,31,46,.97),rgba(10,21,33,.98)); border:1px solid var(--line); border-radius:14px; overflow:hidden; box-shadow:0 16px 38px #0003; }
+		.canvas-wrap { position:relative; padding:12px; }
+		canvas { display:block; width:100%; height:auto; aspect-ratio: 1.65; border-radius:8px; background:#081421; }
+		.legend { display:flex; flex-wrap:wrap; gap:16px; padding:0 16px 15px; color:#b5c5d5; font-size:.82rem; }
+		.key { display:flex; align-items:center; gap:7px; }
+		.swatch { width:20px; height:3px; border-radius:4px; background:var(--cyan); }
+		.swatch.orange { background:var(--orange); }
+		.dot { width:7px; height:7px; border-radius:50%; background:#ecf8ff; box-shadow:0 0 8px #8deaff; }
+		aside { padding:18px; }
+		h2 { font-size:1rem; margin:0 0 14px; }
+		.control { margin:0 0 20px; }
+		.control-head { display:flex; justify-content:space-between; gap:10px; margin-bottom:7px; font-size:.87rem; }
+		output { color:#b7eaff; font-variant-numeric:tabular-nums; }
+		input[type=range] { width:100%; accent-color:#59d9fa; cursor:pointer; }
+		.unit { color:var(--muted); font-size:.76rem; }
+		.buttons { display:flex; gap:9px; margin-top:4px; }
+		button { border:1px solid #31516a; border-radius:8px; background:#142a3d; color:#e8f6ff; padding:9px 13px; font:inherit; cursor:pointer; transition:.15s; }
+		button:hover { background:#1b3a52; border-color:#4b88a5; }
+		button.primary { flex:1; background:#087d9c; border-color:#159bbd; }
+		button.primary:hover { background:#0992b3; }
+		.readout { display:grid; grid-template-columns:1fr 1fr; gap:9px; margin-top:18px; }
+		.metric { padding:10px; background:#0b1825; border:1px solid #1d3042; border-radius:9px; }
+		.metric span { display:block; color:var(--muted); font-size:.72rem; }
+		.metric strong { display:block; margin-top:3px; font-size:1rem; font-variant-numeric:tabular-nums; }
+		.note { color:var(--muted); font-size:.78rem; margin:16px 0 0; }
+		.equation { color:#c7e9f2; font-family:Georgia,serif; font-size:.93rem; text-align:center; padding:12px 8px 0; }
+		@media(max-width:760px) { .layout { grid-template-columns:1fr; } aside { display:grid; grid-template-columns:1fr 1fr; gap:0 18px; } aside h2,.buttons,.readout,.note,.equation { grid-column:1/-1; } .control { margin-bottom:14px; } }
+		@media(max-width:480px) { .app { width:calc(100% - 20px); margin:18px auto; } header { display:block; } .badge { display:inline-block; margin-top:12px; } .canvas-wrap { padding:7px; } .legend { padding:0 10px 12px; gap:10px; } aside { padding:14px; } }
+	</style>
+</head>
+<body>
+	<main class="app">
+		<header>
+			<div><h1>Magnetohydrodynamics</h1><p class="subtitle">Explore a transverse Alfvén wave traveling through a conducting plasma.</p></div>
+			<span class="badge">IDEAL MHD · 2D VIEW</span>
+		</header>
+		<section class="layout">
+			<div class="card">
+				<div class="canvas-wrap"><canvas id="scene" aria-label="Animated visualization of a plasma and magnetic field"></canvas></div>
+				<div class="legend"><span class="key"><i class="swatch"></i>Magnetic field lines</span><span class="key"><i class="swatch orange"></i>Plasma velocity</span><span class="key"><i class="dot"></i>Plasma tracers</span></div>
+			</div>
+			<aside class="card">
+				<h2>Wave parameters</h2>
+				<label class="control"><span class="control-head"><span>Field strength <span class="unit">B₀</span></span><output id="bOut">1.0</output></span><input id="bRange" type="range" min="0.4" max="2.0" step="0.1" value="1"></label>
+				<label class="control"><span class="control-head"><span>Plasma density <span class="unit">ρ</span></span><output id="rhoOut">1.0</output></span><input id="rhoRange" type="range" min="0.4" max="2.5" step="0.1" value="1"></label>
+				<label class="control"><span class="control-head"><span>Wave amplitude</span><output id="ampOut">0.55</output></span><input id="ampRange" type="range" min="0.15" max="0.9" step="0.05" value="0.55"></label>
+				<div class="buttons"><button id="playBtn" class="primary">❚❚ Pause</button><button id="resetBtn">↺ Reset</button></div>
+				<div class="readout"><div class="metric"><span>Alfvén speed</span><strong id="speedOut">1.00</strong></div><div class="metric"><span>Wave direction</span><strong>+x →</strong></div></div>
+				<p class="equation">v<sub>A</sub> = B₀ / √ρ</p>
+				<p class="note">The field lines are frozen into the plasma. Change density or field strength to see how the Alfvén wave speed responds.</p>
+			</aside>
+		</section>
+	</main>
+	<script>
+		(() => {
+			const canvas = document.getElementById('scene');
+			const ctx = canvas.getContext('2d');
+			const bRange = document.getElementById('bRange');
+			const rhoRange = document.getElementById('rhoRange');
+			const ampRange = document.getElementById('ampRange');
+			const playBtn = document.getElementById('playBtn');
+			const TAU = Math.PI * 2;
+			let width = 0, height = 0, time = 0, playing = true, last = 0, particles = [];
+			const wavelength = 1;
+
+			function values() {
+				const B = Number(bRange.value), rho = Number(rhoRange.value), amp = Number(ampRange.value);
+				document.getElementById('bOut').value = B.toFixed(1);
+				document.getElementById('rhoOut').value = rho.toFixed(1);
+				document.getElementById('ampOut').value = amp.toFixed(2);
+				document.getElementById('speedOut').textContent = (B / Math.sqrt(rho)).toFixed(2);
+				return { B, rho, amp, speed: B / Math.sqrt(rho) };
+			}
+
+			function resize() {
+				const rect = canvas.getBoundingClientRect();
+				const dpr = Math.min(window.devicePixelRatio || 1, 2);
+				canvas.width = Math.round(rect.width * dpr);
+				canvas.height = Math.round(rect.height * dpr);
+				ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
+				width = rect.width; height = rect.height;
+				particles = Array.from({ length: Math.max(34, Math.round(width / 17)) }, (_, i) => ({
+					x: Math.random() * width,
+					y: height * (0.12 + Math.random() * 0.76),
+					phase: Math.random() * TAU,
+					size: 1.1 + Math.random() * 1.3
+				}));
+				draw();
+			}
+
+			function phaseAt(x, p) { return TAU * x / width - TAU * p.speed * time / Math.max(width, 1); }
+			function transverse(x, p) { return p.amp * Math.sin(phaseAt(x, p)); }
+			function fieldY(x, base, p) {
+				const k = TAU / width;
+				return base + p.amp / (p.B * k) * (Math.cos(phaseAt(0, p)) - Math.cos(phaseAt(x, p)));
+			}
+			function arrow(x1, y1, x2, y2, color, size) {
+				const a = Math.atan2(y2 - y1, x2 - x1);
+				ctx.strokeStyle = color; ctx.fillStyle = color; ctx.lineWidth = 1.5;
+				ctx.beginPath(); ctx.moveTo(x1, y1); ctx.lineTo(x2, y2); ctx.stroke();
+				ctx.beginPath(); ctx.moveTo(x2, y2);
+				ctx.lineTo(x2 - size * Math.cos(a - .48), y2 - size * Math.sin(a - .48));
+				ctx.lineTo(x2 - size * Math.cos(a + .48), y2 - size * Math.sin(a + .48));
+				ctx.closePath(); ctx.fill();
+			}
+
+			function draw() {
+				if (!width || !height) return;
+				const p = values();
+				ctx.clearRect(0, 0, width, height);
+				const bg = ctx.createLinearGradient(0, 0, 0, height);
+				bg.addColorStop(0, '#0a1927'); bg.addColorStop(1, '#07121e');
+				ctx.fillStyle = bg; ctx.fillRect(0, 0, width, height);
+
+				// Subtle coordinate grid
+				ctx.strokeStyle = 'rgba(111,157,190,.08)'; ctx.lineWidth = 1;
+				for (let x = 0; x < width; x += 38) { ctx.beginPath(); ctx.moveTo(x, 0); ctx.lineTo(x, height); ctx.stroke(); }
+				for (let y = 0; y < height; y += 38) { ctx.beginPath(); ctx.moveTo(0, y); ctx.lineTo(width, y); ctx.stroke(); }
+
+				// Curved magnetic field lines for the right-traveling linear Alfvén wave.
+				const spacing = Math.max(22, height / 10);
+				for (let base = -spacing; base <= height + spacing; base += spacing) {
+					ctx.beginPath();
+					for (let x = 0; x <= width; x += 3) {
+						const y = fieldY(x, base, p);
+						if (x === 0) ctx.moveTo(x, y); else ctx.lineTo(x, y);
+					}
+					ctx.strokeStyle = 'rgba(79,211,247,.66)'; ctx.lineWidth = 1.35; ctx.stroke();
+				}
+
+				// Magnetic-field direction markers
+				for (let x = width * .12; x < width; x += width * .24) {
+					const base = height * .28;
+					const x2 = x + 17, y1 = fieldY(x, base, p), y2 = fieldY(x2, base, p);
+					arrow(x, y1, x2, y2, 'rgba(133,235,255,.92)', 5);
+				}
+
+				// Plasma tracer motion follows the transverse fluid velocity v_y = -b_y/sqrt(rho).
+				const now = performance.now();
+				if (last) {
+					const dt = Math.min((now - last) / 1000, .04);
+					if (playing) particles.forEach(q => {
+						const vy = -transverse(q.x, p) / Math.sqrt(p.rho);
+						q.y += vy * dt * height * .7;
+						q.x += dt * 7;
+						if (q.x > width + 2) q.x = -2;
+						if (q.y < 3) q.y = height - 3;
+						if (q.y > height - 3) q.y = 3;
+					});
+				}
+				last = now;
+				particles.forEach(q => {
+					const y = q.y + transverse(q.x, p) * height * .18;
+					ctx.beginPath(); ctx.arc(q.x, y, q.size, 0, TAU);
+					ctx.fillStyle = '#e8fbff'; ctx.shadowColor = '#63ddff'; ctx.shadowBlur = 8; ctx.fill();
+				});
+				ctx.shadowBlur = 0;
+
+				// A velocity arrow near the lower edge shows the oscillatory plasma motion.
+				const vx = width * .52, vy = height * .83;
+				const fluid = -transverse(vx, p) / Math.sqrt(p.rho);
+				const endY = vy + fluid * height * .32;
+				arrow(vx, vy, vx, endY, '#ffb45c', 7);
+				ctx.fillStyle = '#ffc681'; ctx.font = '12px system-ui'; ctx.fillText('plasma velocity', vx + 10, vy + (endY - vy) * .5);
+			}
+
+			function animate(stamp) {
+				if (playing && last) time += Math.min((stamp - last) / 1000, .04);
+				draw();
+				requestAnimationFrame(animate);
+			}
+			[bRange, rhoRange, ampRange].forEach(input => input.addEventListener('input', draw));
+			playBtn.addEventListener('click', () => {
+				playing = !playing;
+				playBtn.textContent = playing ? '❚❚ Pause' : '▶ Resume';
+				last = 0;
+			});
+			document.getElementById('resetBtn').addEventListener('click', () => {
+				time = 0;
+				particles.forEach(q => { q.x = Math.random() * width; q.y = Math.random() * height; });
+				draw();
+			});
+			window.addEventListener('resize', resize);
+			resize(); requestAnimationFrame(animate);
+		})();
+	</script>
+</body>
+</html>

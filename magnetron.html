@@ -1,0 +1,75 @@
+<!doctype html>
+<html lang="en">
+<head>
+	<meta charset="utf-8">
+	<meta name="viewport" content="width=device-width, initial-scale=1">
+	<title>Magnetron Simulation</title>
+	<style>
+		:root{color-scheme:dark;font:16px/1.5 system-ui,sans-serif;background:#08121f;color:#e8f2ff}
+		*{box-sizing:border-box}body{margin:0;padding:24px;min-height:100vh;background:radial-gradient(ellipse at top,#19324a,#08121f 70%)}
+		main{max-width:1000px;margin:auto}h1{margin:0;font-size:clamp(1.7rem,4vw,2.4rem)}header p{margin:4px 0 18px;color:#a8bbce}
+		.grid{display:grid;grid-template-columns:minmax(0,1fr) 260px;gap:16px}.panel{border:1px solid #2a4057;border-radius:14px;background:#0d1a29;overflow:hidden;box-shadow:0 12px 35px #0005}
+		canvas{display:block;width:100%;height:500px}.legend{padding:10px 16px;border-top:1px solid #2a4057;color:#a8bbce;font-size:.85rem}
+		aside{padding:18px}h2{font-size:1.05rem;margin:0 0 18px}.control{margin:0 0 18px}.control label{display:flex;justify-content:space-between;margin-bottom:6px;font-size:.9rem}output{color:#56ddff}input{width:100%;accent-color:#56ddff}
+		.buttons{display:flex;gap:8px;margin:20px 0}button{flex:1;padding:9px;border:1px solid #3b5873;border-radius:8px;background:#172b40;color:#eff8ff;font:inherit;cursor:pointer}button:hover{border-color:#56ddff}
+		#status{padding:12px;border:1px solid #2a4057;border-radius:9px;color:#b8c9da;font-size:.88rem}#status strong{display:block;color:#fff;margin-bottom:4px}.note{font-size:.77rem;color:#91a5ba;margin:12px 0 0}
+		@media(max-width:700px){body{padding:16px 10px}.grid{grid-template-columns:1fr}canvas{height:min(78vw,480px)}}
+	</style>
+</head>
+<body>
+<main>
+	<header><h1>Magnetron electron-motion simulation</h1><p>Adjust the electric and magnetic fields and observe the changing electron paths.</p></header>
+	<div class="grid">
+		<section class="panel" aria-label="Magnetron animation">
+			<canvas id="scene" aria-label="Top-down animated magnetron diagram"></canvas>
+			<div class="legend">🟡 Electrons &nbsp; · &nbsp; ⊗ Axial magnetic field points into the screen</div>
+		</section>
+		<aside class="panel">
+			<h2>Controls</h2>
+			<div class="control"><label for="voltage">Anode voltage <output id="vOut">70%</output></label><input id="voltage" type="range" min="20" max="100" value="70"></div>
+			<div class="control"><label for="field">Magnetic field <output id="bOut">65%</output></label><input id="field" type="range" min="10" max="100" value="65"></div>
+			<div class="control"><label for="rate">Animation speed <output id="sOut">1.0×</output></label><input id="rate" type="range" min="25" max="200" value="100"></div>
+			<div class="buttons"><button id="play" type="button">Pause</button><button id="reset" type="button">Reset</button></div>
+			<div id="status" aria-live="polite"><strong>Crossed-field motion</strong>Electrons emitted from the central cathode curve toward the surrounding anode.</div>
+			<p class="note">Conceptual illustration; not to scale. Real magnetrons operate at hazardous voltages.</p>
+		</aside>
+	</div>
+</main>
+<script>
+(() => {
+	const canvas=document.querySelector('#scene'),ctx=canvas.getContext('2d');
+	const voltage=document.querySelector('#voltage'),field=document.querySelector('#field'),rate=document.querySelector('#rate');
+	const status=document.querySelector('#status strong');
+	let w=0,h=0,time=0,last=0,playing=true,dpr=1;
+	const count=16;
+	function resize(){const r=canvas.getBoundingClientRect();dpr=Math.min(devicePixelRatio||1,2);w=r.width;h=r.height;canvas.width=w*dpr;canvas.height=h*dpr;ctx.setTransform(dpr,0,0,dpr,0,0)}
+	function draw(){
+		ctx.clearRect(0,0,w,h);const x=w/2,y=h/2,R=Math.min(w*.37,h*.38,195),rc=R*.31,ro=R*.82;
+		const b=+field.value/100,v=+voltage.value/100;
+		// Axial-field symbols.
+		for(let i=0;i<12;i++){const a=i*Math.PI/6,px=x+Math.cos(a)*R*.58,py=y+Math.sin(a)*R*.58;ctx.beginPath();ctx.arc(px,py,7,0,Math.PI*2);ctx.fillStyle='#10283a';ctx.fill();ctx.strokeStyle='#42c9ee';ctx.stroke();ctx.beginPath();ctx.moveTo(px-3,py-3);ctx.lineTo(px+3,py+3);ctx.moveTo(px+3,py-3);ctx.lineTo(px-3,py+3);ctx.stroke()}
+		// Thick anode ring.
+		ctx.beginPath();ctx.arc(x,y,ro,0,Math.PI*2);ctx.arc(x,y,rc,0,Math.PI*2,true);ctx.fillStyle='#34495d';ctx.fill('evenodd');ctx.strokeStyle='#91a8bd';ctx.lineWidth=2;ctx.stroke();
+		// Eight resonant cavities cut into the inner edge.
+		for(let i=0;i<8;i++){const a=i*Math.PI/4;ctx.save();ctx.translate(x+Math.cos(a)*ro*.76,y+Math.sin(a)*ro*.76);ctx.rotate(a);ctx.fillStyle='#08121f';ctx.fillRect(-ro*.21,-ro*.105,ro*.3,ro*.21);ctx.strokeStyle='#617b93';ctx.lineWidth=1;ctx.strokeRect(-ro*.21,-ro*.105,ro*.3,ro*.21);ctx.restore()}
+		// Heated cathode.
+		const g=ctx.createRadialGradient(x,y,2,x,y,rc);g.addColorStop(0,'#ffdc91');g.addColorStop(.55,'#d77936');g.addColorStop(1,'#663527');ctx.beginPath();ctx.arc(x,y,rc,0,Math.PI*2);ctx.fillStyle=g;ctx.fill();ctx.strokeStyle='#ffd38b';ctx.stroke();
+		ctx.fillStyle='#fff4df';ctx.font='bold 11px system-ui';ctx.textAlign='center';ctx.textBaseline='middle';ctx.fillText('CATHODE',x,y);
+		// Moving electrons and their fading trails.
+		const bend=.8+b*2.7;
+		for(let i=0;i<count;i++){const phase=i*Math.PI*2/count,p=(time*.24*(.55+v)+i/count)%1,angle=phase+p*bend*(1.15-v*.18),r=rc+(ro-rc)*p;
+			ctx.beginPath();for(let j=12;j>=0;j--){const q=Math.max(0,p-j*.009),a=phase+q*bend*(1.15-v*.18),rr=rc+(ro-rc)*q,px=x+Math.cos(a)*rr,py=y+Math.sin(a)*rr;j===12?ctx.moveTo(px,py):ctx.lineTo(px,py)}ctx.strokeStyle='#ffc45a55';ctx.lineWidth=1.5;ctx.stroke();
+			ctx.beginPath();ctx.arc(x+Math.cos(angle)*r,y+Math.sin(angle)*r,3,0,Math.PI*2);ctx.fillStyle='#ffe2a1';ctx.shadowColor='#ffad45';ctx.shadowBlur=10;ctx.fill();ctx.shadowBlur=0;
+		}
+		ctx.fillStyle='#c1d0df';ctx.font='12px system-ui';ctx.textAlign='center';ctx.fillText('ANODE BLOCK / RESONANT CAVITIES',x,y-ro-15);
+		status.textContent=b>v*1.25?'Strong magnetic confinement':v>b*1.3?'Electric field dominates':'Crossed-field motion';
+	}
+	function animate(now){if(last&&playing)time+=Math.min((now-last)/1000,.05)*(+rate.value/100);last=now;draw();requestAnimationFrame(animate)}
+	[[voltage,'vOut',v=>v+'%'],[field,'bOut',v=>v+'%'],[rate,'sOut',v=>(v/100).toFixed(1)+'×']].forEach(([el,id,format])=>el.addEventListener('input',()=>document.getElementById(id).value=format(+el.value)));
+	document.querySelector('#play').addEventListener('click',e=>{playing=!playing;e.currentTarget.textContent=playing?'Pause':'Resume';last=0});
+	document.querySelector('#reset').addEventListener('click',()=>{voltage.value=70;field.value=65;rate.value=100;time=0;document.querySelector('#vOut').value='70%';document.querySelector('#bOut').value='65%';document.querySelector('#sOut').value='1.0×'});
+	addEventListener('resize',resize);resize();requestAnimationFrame(animate);
+})();
+</script>
+</body>
+</html>

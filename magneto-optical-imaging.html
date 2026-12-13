@@ -1,0 +1,70 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+	<meta charset="UTF-8">
+	<meta name="viewport" content="width=device-width, initial-scale=1">
+	<title>Magneto-Optical Imaging Simulation</title>
+	<style>
+		:root{color-scheme:dark;--bg:#08111e;--panel:#101d2e;--line:#26374c;--text:#edf5ff;--muted:#9aabc0;--cyan:#62ddf4}
+		*{box-sizing:border-box}body{margin:0;background:radial-gradient(ellipse at 70% -20%,#193154 0,transparent 48%),var(--bg);color:var(--text);font:15px/1.5 system-ui,-apple-system,"Segoe UI",sans-serif}
+		main{width:min(1120px,calc(100% - 32px));margin:auto;padding:34px 0 42px}header{display:flex;justify-content:space-between;align-items:flex-start;gap:20px;margin-bottom:22px}
+		.eyebrow{color:var(--cyan);font-size:11px;font-weight:750;letter-spacing:.17em;text-transform:uppercase}h1{font-size:clamp(27px,4vw,39px);line-height:1.12;letter-spacing:-.035em;margin:7px 0}.intro{max-width:680px;margin:0;color:var(--muted)}
+		.status{white-space:nowrap;border:1px solid var(--line);border-radius:20px;padding:7px 11px;color:#c5d5e8;font-size:12px}.status:before{content:"";display:inline-block;width:7px;height:7px;margin-right:8px;border-radius:50%;background:#54e6b2;box-shadow:0 0 10px #54e6b2}
+		.layout{display:grid;grid-template-columns:minmax(0,1fr) 280px;gap:16px}.card{border:1px solid var(--line);border-radius:15px;background:linear-gradient(145deg,#111f32,#0b1727);box-shadow:0 18px 50px #0003}.visual{overflow:hidden;min-width:0}
+		.bar{display:flex;align-items:center;justify-content:space-between;gap:12px;padding:14px 17px;border-bottom:1px solid var(--line)}.title{font-weight:700;font-size:13px}.subtitle{font-size:11px;color:var(--muted);margin-top:2px}.badge{color:var(--cyan);font-size:10px;letter-spacing:.06em;border:1px solid #62ddf444;border-radius:20px;padding:5px 8px;white-space:nowrap}
+		.canvas-wrap{position:relative;aspect-ratio:1.48;min-height:290px;background:#050b14}canvas{display:block;width:100%;height:100%}.axis{position:absolute;color:#dcecff9c;font-size:9px;letter-spacing:.1em;pointer-events:none}.axis.x{bottom:8px;left:50%;transform:translateX(-50%)}.axis.y{top:50%;left:7px;transform:translateY(-50%) rotate(-90deg)}
+		.foot{display:flex;justify-content:space-between;align-items:center;gap:12px;padding:11px 16px;border-top:1px solid var(--line);font-size:10px;color:var(--muted)}.legend{display:flex;align-items:center;gap:7px;white-space:nowrap}.gradient{width:90px;height:7px;border-radius:5px;background:linear-gradient(90deg,#10275f,#0879b8,#29d9cc,#f8e34d,#f04b36)}
+		.controls{padding:17px}.controls h2{font-size:15px;margin:0 0 3px}.hint{font-size:11px;color:var(--muted);margin:0 0 18px}.control{margin:0 0 17px}.row{display:flex;justify-content:space-between;margin-bottom:7px;font-size:12px}.row output{color:var(--cyan);font-variant-numeric:tabular-nums}input[type=range]{width:100%;height:4px;margin:0;accent-color:var(--cyan);cursor:pointer}
+		.buttons{display:grid;grid-template-columns:1fr 1fr;gap:8px;margin-top:20px}button{border:1px solid var(--line);border-radius:9px;padding:9px;background:#14243a;color:var(--text);font:inherit;font-size:12px;cursor:pointer}button:hover{border-color:#62ddf477;background:#1a304a}button.primary{border-color:transparent;background:#14799a;font-weight:700}.metrics{display:grid;grid-template-columns:1fr 1fr;gap:8px;margin-top:16px}.metric{border:1px solid var(--line);border-radius:9px;padding:9px;background:#050d1855}.metric span{display:block;color:var(--muted);font-size:10px}.metric strong{display:block;margin-top:3px;font-size:15px;font-variant-numeric:tabular-nums}.note{font-size:10px;color:#8297b0;line-height:1.55;margin:13px 0 0}
+		@media(max-width:780px){.layout{grid-template-columns:1fr}.controls{display:grid;grid-template-columns:1fr 1fr;column-gap:20px}.controls h2,.controls .hint,.buttons,.metrics,.note{grid-column:1/-1}.control{margin-bottom:13px}}
+		@media(max-width:520px){main{width:calc(100% - 22px);padding-top:24px}header{display:block}.status{display:inline-block;margin-top:12px}.canvas-wrap{aspect-ratio:1.12;min-height:250px}.controls{display:block}.foot{align-items:flex-start;flex-direction:column}}
+	</style>
+</head>
+<body>
+<main>
+	<header><div><div class="eyebrow">Interactive physics simulation</div><h1>Magneto-optical imaging</h1><p class="intro">Explore magnetic flux penetration in a superconducting film. Adjust the applied field and pinning strength to see how vortices enter and spread.</p></div><div class="status" id="status">Simulation running</div></header>
+	<section class="layout" aria-label="Magneto-optical imaging simulation">
+		<div class="card visual"><div class="bar"><div><div class="title">Magnetic flux density, B<sub>z</sub></div><div class="subtitle">Top-down view · simulated indicator-film response</div></div><span class="badge">LIVE FIELD MAP</span></div>
+			<div class="canvas-wrap"><canvas id="field" aria-label="Animated false-color map showing magnetic flux entering a sample"></canvas><span class="axis x">SAMPLE WIDTH</span><span class="axis y">SAMPLE LENGTH</span></div>
+			<div class="foot"><span>Flux enters at sample edges · bright dots represent vortex channels</span><span class="legend">Low <i class="gradient"></i> High B<sub>z</sub></span></div>
+		</div>
+		<aside class="card controls"><h2>Experiment controls</h2><p class="hint">Parameters can be changed during the animation.</p>
+			<div class="control"><div class="row"><label for="applied">Applied field</label><output id="appliedOut">65%</output></div><input id="applied" type="range" min="10" max="100" value="65"></div>
+			<div class="control"><div class="row"><label for="pinning">Pinning strength</label><output id="pinOut">45%</output></div><input id="pinning" type="range" min="0" max="90" value="45"></div>
+			<div class="control"><div class="row"><label for="speed">Time scale</label><output id="speedOut">1.0×</output></div><input id="speed" type="range" min="25" max="200" value="100"></div>
+			<div class="buttons"><button class="primary" id="toggle">Ⅱ&nbsp; Pause</button><button id="reset">↻&nbsp; Reset</button></div>
+			<div class="metrics"><div class="metric"><span>Peak field</span><strong id="peak">0.00 a.u.</strong></div><div class="metric"><span>Elapsed time</span><strong id="clock">0.0 s</strong></div></div>
+			<p class="note">Qualitative model: color indicates normalized out-of-plane flux. Diffusion spreads the field; pinning slows penetration. This is an illustration, not experimental data.</p>
+		</aside>
+	</section>
+</main>
+<script>
+(()=>{
+	const canvas=document.getElementById('field'),ctx=canvas.getContext('2d',{alpha:false});
+	const applied=document.getElementById('applied'),pinning=document.getElementById('pinning'),speed=document.getElementById('speed');
+	const cols=112,rows=72,count=cols*rows;let field=new Float32Array(count),next=new Float32Array(count),img,smallCtx;
+	let running=true,elapsed=0,last=0,acc=0,particles=[],seed=19371;
+	const rand=()=>{seed=(seed*1664525+1013904223)>>>0;return seed/4294967296};
+	const palette=[[0,[5,13,36]],[.2,[14,52,126]],[.42,[5,139,190]],[.62,[37,218,196]],[.8,[245,220,74]],[1,[237,65,48]]];
+	function color(v){v=Math.max(0,Math.min(1,v));for(let i=1;i<palette.length;i++)if(v<=palette[i][0]){let a=palette[i-1],b=palette[i],t=(v-a[0])/(b[0]-a[0]);return a[1].map((n,k)=>Math.round(n+(b[1][k]-n)*t))}return palette[5][1]}
+	function resize(){const r=canvas.getBoundingClientRect(),d=Math.min(devicePixelRatio||1,2);canvas.width=Math.max(1,Math.round(r.width*d));canvas.height=Math.max(1,Math.round(r.height*d));ctx.setTransform(d,0,0,d,0,0);img=ctx.createImageData(cols,rows);const c=document.createElement('canvas');c.width=cols;c.height=rows;smallCtx=c.getContext('2d',{alpha:false})}
+	function step(dt){const edge=Number(applied.value)/100*.98,pin=Number(pinning.value)/100,diff=.045+(1-pin)*.17;
+		for(let y=0;y<rows;y++)for(let x=0;x<cols;x++){let i=y*cols+x;if(x===0||y===0||x===cols-1||y===rows-1){next[i]=edge;continue}let lap=field[i-1]+field[i+1]+field[i-cols]+field[i+cols]-4*field[i],defect=((x*17+y*31)%29===0)?(.25+pin*.7):1;next[i]=Math.max(0,Math.min(1,field[i]+diff*dt*lap*defect))}
+		[field,next]=[next,field];
+		if(rand()<dt*(.7+edge*3.2)){let side=Math.floor(rand()*4),x,y,m=4;if(side===0){x=m;y=4+rand()*(rows-8)}else if(side===1){x=cols-m;y=4+rand()*(rows-8)}else if(side===2){x=4+rand()*(cols-8);y=m}else{x=4+rand()*(cols-8);y=rows-m}particles.push({x,y,age:0,speed:5+rand()*8})}
+		for(const p of particles){p.age+=dt;let dx=(cols/2-p.x)/cols,dy=(rows/2-p.y)/rows,local=((Math.floor(p.x*7)+Math.floor(p.y*11))%13===0)?pin:pin*.12,move=p.speed*dt*(1-local*.86);p.x+=dx*move;p.y+=dy*move}
+		particles=particles.filter(p=>p.age<18&&p.x>1&&p.y>1&&p.x<cols-1&&p.y<rows-1);elapsed+=dt
+	}
+	function draw(){let peak=0;for(let i=0;i<count;i++){let v=field[i];if(v>peak)peak=v;let c=color(v/.94),p=i*4;img.data[p]=c[0];img.data[p+1]=c[1];img.data[p+2]=c[2];img.data[p+3]=255}smallCtx.putImageData(img,0,0);let w=canvas.clientWidth,h=canvas.clientHeight;ctx.clearRect(0,0,w,h);ctx.imageSmoothingEnabled=true;ctx.drawImage(smallCtx.canvas,0,0,w,h);
+		ctx.strokeStyle='#dcecff10';ctx.lineWidth=1;for(let i=1;i<4;i++){ctx.beginPath();ctx.moveTo(w*i/4,0);ctx.lineTo(w*i/4,h);ctx.stroke();ctx.beginPath();ctx.moveTo(0,h*i/4);ctx.lineTo(w,h*i/4);ctx.stroke()}
+		for(const p of particles){let x=p.x*w/cols,y=p.y*h/rows,r=Math.max(2,Math.min(5,w/cols*1.9)),g=ctx.createRadialGradient(x,y,0,x,y,r*2.4);g.addColorStop(0,'#ffffeb');g.addColorStop(.24,'#ffffc8c9');g.addColorStop(1,'#ffff9600');ctx.fillStyle=g;ctx.beginPath();ctx.arc(x,y,r*2.4,0,Math.PI*2);ctx.fill()}
+		document.getElementById('peak').textContent=peak.toFixed(2)+' a.u.';document.getElementById('clock').textContent=elapsed.toFixed(1)+' s'
+	}
+	function frame(now){if(!last)last=now;let dt=Math.min((now-last)/1000,.05);last=now;if(running){acc+=dt*Number(speed.value)/100;while(acc>=.025){step(.025);acc-=.025}}draw();requestAnimationFrame(frame)}
+	applied.addEventListener('input',()=>document.getElementById('appliedOut').textContent=applied.value+'%');pinning.addEventListener('input',()=>document.getElementById('pinOut').textContent=pinning.value+'%');speed.addEventListener('input',()=>document.getElementById('speedOut').textContent=(Number(speed.value)/100).toFixed(1)+'×');
+	document.getElementById('toggle').addEventListener('click',e=>{running=!running;e.currentTarget.innerHTML=running?'Ⅱ&nbsp; Pause':'▶&nbsp; Resume';document.getElementById('status').textContent=running?'Simulation running':'Simulation paused'});
+	document.getElementById('reset').addEventListener('click',()=>{field.fill(0);next.fill(0);particles=[];elapsed=0;acc=0});window.addEventListener('resize',resize);resize();requestAnimationFrame(frame)
+})();
+</script>
+</body>
+</html>
