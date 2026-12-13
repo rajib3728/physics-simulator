@@ -1,0 +1,326 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+	<meta charset="UTF-8">
+	<meta name="viewport" content="width=device-width, initial-scale=1.0">
+	<title>Aeroelasticity | Interactive Simulation</title>
+	<style>
+		:root {
+			color-scheme: dark;
+			--bg: #07111f;
+			--panel: #101e30;
+			--panel-light: #14263a;
+			--line: #263c54;
+			--text: #e7f0fa;
+			--muted: #91a6bb;
+			--cyan: #45d6e8;
+			--orange: #ffad66;
+			--green: #64e2ad;
+		}
+		* { box-sizing: border-box; }
+		body {
+			margin: 0;
+			min-height: 100vh;
+			background: radial-gradient(ellipse at 50% -20%, #16304b 0, var(--bg) 62%);
+			color: var(--text);
+			font: 15px/1.5 Inter, ui-sans-serif, system-ui, -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif;
+		}
+		.page { width: min(1120px, 94vw); margin: 0 auto; padding: 34px 0 42px; }
+		header { margin-bottom: 22px; }
+		.eyebrow { color: var(--cyan); text-transform: uppercase; letter-spacing: .16em; font-size: .73rem; font-weight: 750; }
+		h1 { margin: 5px 0 7px; font-size: clamp(1.8rem, 4vw, 2.7rem); letter-spacing: -.04em; }
+		header p { color: var(--muted); margin: 0; max-width: 720px; }
+		.layout { display: grid; grid-template-columns: minmax(0, 1.65fr) minmax(270px, .85fr); gap: 18px; align-items: stretch; }
+		.card { background: linear-gradient(145deg, rgba(20,38,58,.96), rgba(13,27,43,.96)); border: 1px solid var(--line); border-radius: 15px; box-shadow: 0 18px 45px #0003; overflow: hidden; }
+		.canvas-wrap { position: relative; min-height: 380px; height: min(54vw, 470px); max-height: 470px; background: linear-gradient(180deg, #0d1d2e, #0a1725); }
+		canvas { display: block; width: 100%; height: 100%; }
+		.canvas-label { position: absolute; top: 15px; left: 17px; color: #b6c8d9; font-size: .75rem; letter-spacing: .08em; text-transform: uppercase; pointer-events: none; }
+		.legend { position: absolute; right: 16px; bottom: 14px; display: flex; gap: 14px; color: var(--muted); font-size: .75rem; pointer-events: none; }
+		.legend span { display: inline-flex; align-items: center; gap: 6px; }
+		.dot { width: 8px; height: 8px; border-radius: 50%; background: var(--cyan); }
+		.dot.orange { background: var(--orange); }
+		.controls { padding: 19px; }
+		.controls h2, .readout h2 { margin: 0 0 15px; font-size: 1rem; }
+		.control { margin: 0 0 17px; }
+		.label-row { display: flex; justify-content: space-between; gap: 12px; margin-bottom: 7px; font-size: .86rem; }
+		.label-row output { color: var(--cyan); font-variant-numeric: tabular-nums; font-weight: 700; }
+		input[type="range"] { width: 100%; accent-color: var(--cyan); cursor: pointer; }
+		.hint { margin: 4px 0 0; color: var(--muted); font-size: .74rem; }
+		.buttons { display: flex; gap: 9px; margin-top: 21px; }
+		button { border: 1px solid var(--line); border-radius: 9px; padding: 10px 15px; color: var(--text); background: #1a3047; font: inherit; font-weight: 700; cursor: pointer; transition: .18s ease; }
+		button:hover { border-color: #4a7896; transform: translateY(-1px); }
+		button.primary { flex: 1; background: #0c869a; border-color: #19a9bb; color: white; }
+		button.primary:hover { background: #0997aa; }
+		.readout { margin-top: 18px; padding: 17px 19px; }
+		.metrics { display: grid; grid-template-columns: 1fr 1fr; gap: 13px; }
+		.metric { padding: 11px 12px; border-radius: 9px; background: #0b1928; }
+		.metric-label { color: var(--muted); font-size: .74rem; }
+		.metric-value { margin-top: 2px; font-size: 1.12rem; font-weight: 750; font-variant-numeric: tabular-nums; }
+		#status { color: var(--green); }
+		#status.unstable { color: var(--orange); }
+		.explanation { margin-top: 18px; padding: 16px 19px; color: var(--muted); font-size: .84rem; }
+		.explanation strong { color: var(--text); }
+		@media (max-width: 760px) {
+			.page { padding-top: 24px; }
+			.layout { grid-template-columns: 1fr; }
+			.canvas-wrap { height: 62vw; min-height: 300px; }
+			.readout { margin-top: 14px; }
+		}
+		@media (prefers-reduced-motion: reduce) { *, *::before, *::after { scroll-behavior: auto !important; } }
+	</style>
+</head>
+<body>
+	<main class="page">
+		<header>
+			<div class="eyebrow">Interactive physics lab</div>
+			<h1>Aeroelasticity</h1>
+			<p>Explore how airflow and structural properties combine to create wing flutter. Adjust the parameters and watch the wing's motion respond.</p>
+		</header>
+
+		<section class="layout" aria-label="Aeroelasticity simulation">
+			<div class="card canvas-wrap">
+				<canvas id="scene" aria-label="Animated flexible wing in airflow"></canvas>
+				<div class="canvas-label">Flexible wing · side view</div>
+				<div class="legend"><span><i class="dot"></i> airflow</span><span><i class="dot orange"></i> deflection</span></div>
+			</div>
+			<section class="card controls" aria-labelledby="controls-title">
+				<h2 id="controls-title">Simulation controls</h2>
+				<div class="control">
+					<div class="label-row"><label for="speed">Airflow speed</label><output id="speed-value">45 m/s</output></div>
+					<input id="speed" type="range" min="0" max="100" value="45" aria-describedby="speed-hint">
+					<p class="hint" id="speed-hint">Higher speed increases aerodynamic feedback.</p>
+				</div>
+				<div class="control">
+					<div class="label-row"><label for="stiffness">Wing stiffness</label><output id="stiffness-value">55%</output></div>
+					<input id="stiffness" type="range" min="20" max="100" value="55">
+				</div>
+				<div class="control">
+					<div class="label-row"><label for="damping">Structural damping</label><output id="damping-value">30%</output></div>
+					<input id="damping" type="range" min="0" max="100" value="30">
+				</div>
+				<div class="buttons">
+					<button class="primary" id="toggle" type="button">Pause</button>
+					<button id="reset" type="button">Reset</button>
+				</div>
+			</section>
+		</section>
+
+		<section class="card readout" aria-label="Live simulation values">
+			<h2>Live readout</h2>
+			<div class="metrics">
+				<div class="metric"><div class="metric-label">Wing tip displacement</div><div class="metric-value" id="displacement">0.00 m</div></div>
+				<div class="metric"><div class="metric-label">Flutter condition</div><div class="metric-value" id="status">Stable</div></div>
+			</div>
+		</section>
+		<aside class="card explanation"><strong>What to observe:</strong> At low airflow, damping dissipates motion and the wing settles. As airflow rises, aerodynamic feedback can overcome damping, causing flutter. Increasing stiffness or damping shifts the system back toward stability. This is a conceptual model, not an engineering prediction.</aside>
+	</main>
+
+	<script>
+		(() => {
+			const canvas = document.getElementById('scene');
+			const ctx = canvas.getContext('2d');
+			const speedInput = document.getElementById('speed');
+			const stiffnessInput = document.getElementById('stiffness');
+			const dampingInput = document.getElementById('damping');
+			const toggleButton = document.getElementById('toggle');
+			const displacementOutput = document.getElementById('displacement');
+			const statusOutput = document.getElementById('status');
+			const particles = Array.from({ length: 34 }, (_, i) => ({
+				x: (i * 97 + 31) % 1100,
+				y: (i * 53 + 19) % 500,
+				length: 12 + (i % 5) * 5,
+				speed: 0.45 + (i % 6) * 0.12
+			}));
+
+			let width = 0, height = 0, dpr = 1;
+			let displacement = 0, velocity = 0, elapsed = 0;
+			let running = true, previousTime = 0;
+			const history = [];
+
+			function resize() {
+				const rect = canvas.getBoundingClientRect();
+				dpr = Math.min(window.devicePixelRatio || 1, 2);
+				width = rect.width;
+				height = rect.height;
+				canvas.width = Math.round(width * dpr);
+				canvas.height = Math.round(height * dpr);
+				ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
+			}
+
+			function parameters() {
+				const speed = Number(speedInput.value) / 100;
+				const stiffness = Number(stiffnessInput.value) / 100;
+				const damping = Number(dampingInput.value) / 100;
+				return { speed, stiffness, damping };
+			}
+
+			function isUnstable() {
+				const p = parameters();
+				return p.speed * p.speed * 1.25 > 0.16 + p.damping * 0.62 + p.stiffness * 0.26;
+			}
+
+			function updateLabels() {
+				document.getElementById('speed-value').value = `${speedInput.value} m/s`;
+				document.getElementById('stiffness-value').value = `${stiffnessInput.value}%`;
+				document.getElementById('damping-value').value = `${dampingInput.value}%`;
+			}
+
+			function step(dt) {
+				const p = parameters();
+				const omega = 2.1 + p.stiffness * 3.2;
+				const structuralDamping = 0.09 + p.damping * 0.82;
+				const aeroFeedback = p.speed * p.speed * 1.25;
+				const effectiveDamping = structuralDamping + 0.16 - aeroFeedback;
+				const gust = 0.08 * Math.sin(elapsed * 1.3) * p.speed;
+				const acceleration = -omega * omega * displacement - effectiveDamping * omega * velocity - 5.5 * displacement ** 3 + gust;
+				velocity += acceleration * dt;
+				displacement += velocity * dt;
+				// Keep the visual model bounded at extreme settings.
+				displacement = Math.max(-1.35, Math.min(1.35, displacement));
+				if (Math.abs(displacement) >= 1.35) velocity *= -0.55;
+				elapsed += dt;
+				history.push(displacement);
+				if (history.length > 150) history.shift();
+			}
+
+			function draw() {
+				if (!width || !height) return;
+				ctx.clearRect(0, 0, width, height);
+				const gradient = ctx.createLinearGradient(0, 0, 0, height);
+				gradient.addColorStop(0, '#0d1d2e');
+				gradient.addColorStop(1, '#091624');
+				ctx.fillStyle = gradient;
+				ctx.fillRect(0, 0, width, height);
+
+				// Subtle engineering grid.
+				ctx.strokeStyle = 'rgba(126, 164, 196, .07)';
+				ctx.lineWidth = 1;
+				for (let x = 0; x < width; x += 32) { ctx.beginPath(); ctx.moveTo(x, 0); ctx.lineTo(x, height); ctx.stroke(); }
+				for (let y = 0; y < height; y += 32) { ctx.beginPath(); ctx.moveTo(0, y); ctx.lineTo(width, y); ctx.stroke(); }
+
+				const rootX = width * 0.15;
+				const tipX = width * 0.81;
+				const baseY = height * 0.57;
+				const wingScale = Math.min(height * 0.23, 100);
+				const flowSpeed = 0.55 + parameters().speed * 2.5;
+
+				// Airflow streamlines drift past the wing.
+				particles.forEach(particle => {
+					particle.x -= flowSpeed * particle.speed;
+					if (particle.x < -particle.length) particle.x = width + Math.random() * 40;
+					const y = particle.y / 500 * height;
+					const nearWing = y > baseY - 55 && y < baseY + 55;
+					ctx.beginPath();
+					ctx.moveTo(particle.x, y);
+					ctx.lineTo(particle.x + particle.length, y);
+					ctx.strokeStyle = nearWing ? 'rgba(69, 214, 232, .36)' : 'rgba(69, 214, 232, .18)';
+					ctx.lineWidth = 1.4;
+					ctx.stroke();
+				});
+
+				// Reference position and fixed wing root.
+				ctx.setLineDash([5, 6]);
+				ctx.strokeStyle = 'rgba(190, 211, 227, .28)';
+				ctx.beginPath(); ctx.moveTo(rootX, baseY); ctx.lineTo(tipX + 15, baseY); ctx.stroke();
+				ctx.setLineDash([]);
+				ctx.fillStyle = '#d1e0ed';
+				ctx.fillRect(rootX - 11, baseY - 47, 11, 94);
+				ctx.fillStyle = '#7f9bb2';
+				for (let i = 0; i < 5; i++) ctx.fillRect(rootX - 9, baseY - 38 + i * 18, 7, 3);
+
+				const points = [];
+				for (let i = 0; i <= 45; i++) {
+					const t = i / 45;
+					const x = rootX + (tipX - rootX) * t;
+					const modeShape = t * t * (3 - 2 * t);
+					const y = baseY - displacement * wingScale * modeShape;
+					points.push({ x, y, t });
+				}
+				// Filled wing surface.
+				ctx.beginPath();
+				points.forEach((point, i) => i ? ctx.lineTo(point.x, point.y) : ctx.moveTo(point.x, point.y));
+				for (let i = points.length - 1; i >= 0; i--) ctx.lineTo(points[i].x, points[i].y + 13);
+				ctx.closePath();
+				const wingGradient = ctx.createLinearGradient(rootX, baseY - 25, tipX, baseY + 15);
+				wingGradient.addColorStop(0, '#4f9faf');
+				wingGradient.addColorStop(1, '#a7dce0');
+				ctx.fillStyle = wingGradient;
+				ctx.shadowColor = 'rgba(69, 214, 232, .35)';
+				ctx.shadowBlur = 17;
+				ctx.fill();
+				ctx.shadowBlur = 0;
+				ctx.beginPath();
+				points.forEach((point, i) => i ? ctx.lineTo(point.x, point.y) : ctx.moveTo(point.x, point.y));
+				ctx.strokeStyle = '#b7f4f2';
+				ctx.lineWidth = 2.5;
+				ctx.stroke();
+
+				// Motion trace at the tip.
+				const tip = points[points.length - 1];
+				ctx.beginPath();
+				ctx.arc(tip.x, tip.y + 6, 5, 0, Math.PI * 2);
+				ctx.fillStyle = '#ffad66';
+				ctx.fill();
+				ctx.strokeStyle = 'rgba(255, 173, 102, .55)';
+				ctx.lineWidth = 1;
+				ctx.beginPath(); ctx.moveTo(tip.x + 15, baseY - wingScale); ctx.lineTo(tip.x + 15, baseY + wingScale); ctx.stroke();
+				ctx.beginPath(); ctx.moveTo(tip.x + 10, tip.y + 6); ctx.lineTo(tip.x + 20, tip.y + 6); ctx.stroke();
+
+				// Compact displacement history graph.
+				const graphW = Math.min(150, width * .27);
+				const graphH = 54;
+				const graphX = width - graphW - 17;
+				const graphY = 22;
+				ctx.fillStyle = 'rgba(5, 14, 24, .6)';
+				ctx.fillRect(graphX, graphY, graphW, graphH);
+				ctx.strokeStyle = 'rgba(145, 166, 187, .22)';
+				ctx.strokeRect(graphX, graphY, graphW, graphH);
+				ctx.beginPath(); ctx.moveTo(graphX, graphY + graphH / 2); ctx.lineTo(graphX + graphW, graphY + graphH / 2); ctx.stroke();
+				if (history.length > 1) {
+					ctx.beginPath();
+					history.forEach((value, i) => {
+						const x = graphX + i / 149 * graphW;
+						const y = graphY + graphH / 2 - value / 1.35 * (graphH * .43);
+						i ? ctx.lineTo(x, y) : ctx.moveTo(x, y);
+					});
+					ctx.strokeStyle = '#ffad66'; ctx.lineWidth = 1.7; ctx.stroke();
+				}
+				ctx.fillStyle = '#9fb3c6'; ctx.font = '10px system-ui'; ctx.fillText('TIP MOTION', graphX + 7, graphY + 12);
+
+				displacementOutput.textContent = `${(displacement * 0.25).toFixed(2)} m`;
+				const unstable = isUnstable();
+				statusOutput.textContent = unstable ? 'Flutter likely' : 'Stable';
+				statusOutput.classList.toggle('unstable', unstable);
+			}
+
+			function animate(now) {
+				if (!previousTime) previousTime = now;
+				const dt = Math.min((now - previousTime) / 1000, 0.04);
+				previousTime = now;
+				if (running) {
+					// Small substeps keep the oscillator smooth and numerically stable.
+					const count = Math.max(1, Math.ceil(dt / 0.008));
+					for (let i = 0; i < count; i++) step(dt / count);
+				}
+				draw();
+				requestAnimationFrame(animate);
+			}
+
+			[speedInput, stiffnessInput, dampingInput].forEach(input => input.addEventListener('input', updateLabels));
+			toggleButton.addEventListener('click', () => {
+				running = !running;
+				toggleButton.textContent = running ? 'Pause' : 'Resume';
+			});
+			document.getElementById('reset').addEventListener('click', () => {
+				displacement = 0; velocity = 0; elapsed = 0; history.length = 0;
+				speedInput.value = 45; stiffnessInput.value = 55; dampingInput.value = 30;
+				updateLabels();
+			});
+			window.addEventListener('resize', resize);
+			resize();
+			updateLabels();
+			requestAnimationFrame(animate);
+		})();
+	</script>
+</body>
+</html>

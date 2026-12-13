@@ -1,0 +1,327 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+	<meta charset="UTF-8">
+	<meta name="viewport" content="width=device-width, initial-scale=1.0">
+	<title>Friction Force Lab</title>
+	<style>
+		:root {
+			color-scheme: dark;
+			--bg: #0b1220;
+			--panel: #121d30;
+			--panel-light: #18263c;
+			--text: #edf4ff;
+			--muted: #9badc5;
+			--cyan: #62ddf4;
+			--orange: #ffad5c;
+			--pink: #ff6688;
+			--green: #63e6a3;
+		}
+		* { box-sizing: border-box; }
+		body {
+			margin: 0;
+			min-height: 100vh;
+			padding: 32px 18px;
+			color: var(--text);
+			background: radial-gradient(ellipse at 50% -20%, #1d3554, transparent 55%), var(--bg);
+			font: 16px/1.5 system-ui, -apple-system, "Segoe UI", sans-serif;
+		}
+		main { width: min(1050px, 100%); margin: 0 auto; }
+		header { margin-bottom: 22px; }
+		.eyebrow { color: var(--cyan); font-size: .75rem; font-weight: 800; letter-spacing: .16em; text-transform: uppercase; }
+		h1 { margin: 5px 0 6px; font-size: clamp(1.8rem, 4vw, 2.6rem); line-height: 1.15; }
+		header p { margin: 0; color: var(--muted); }
+		.layout { display: grid; grid-template-columns: minmax(0, 1.7fr) minmax(260px, .9fr); gap: 18px; }
+		.card { padding: 20px; border: 1px solid #26354d; border-radius: 16px; background: #101a2b; box-shadow: 0 16px 45px #0003; }
+		.scene-card { min-width: 0; }
+		canvas { display: block; width: 100%; height: 330px; border-radius: 11px; background: linear-gradient(180deg, #14233a 0%, #172b43 72%, #1b2b3c 72%); }
+		.scene-note { display: flex; justify-content: space-between; gap: 12px; margin-top: 12px; color: var(--muted); font-size: .82rem; }
+		.controls h2, .readouts h2 { margin: 0 0 15px; font-size: 1.05rem; }
+		.control { margin: 0 0 17px; }
+		.control label { display: flex; align-items: baseline; justify-content: space-between; gap: 12px; margin-bottom: 6px; font-size: .9rem; }
+		.control output { color: var(--cyan); font-variant-numeric: tabular-nums; font-weight: 750; }
+		input[type="range"] { width: 100%; accent-color: var(--cyan); cursor: pointer; }
+		.unit { color: var(--muted); font-size: .78rem; }
+		.buttons { display: flex; gap: 10px; margin-top: 20px; }
+		button { flex: 1; min-height: 43px; border: 0; border-radius: 9px; color: #06121b; background: var(--cyan); font: inherit; font-weight: 800; cursor: pointer; }
+		button.secondary { border: 1px solid #344760; color: var(--text); background: var(--panel-light); }
+		button:hover { filter: brightness(1.08); }
+		.readouts { grid-column: 1 / -1; }
+		.stats { display: grid; grid-template-columns: repeat(4, 1fr); gap: 10px; }
+		.stat { padding: 13px 15px; border-radius: 10px; background: var(--panel-light); }
+		.stat span { display: block; color: var(--muted); font-size: .78rem; }
+		.stat strong { display: block; margin-top: 2px; font-size: 1.2rem; font-variant-numeric: tabular-nums; }
+		.status { margin: 14px 0 0; color: var(--muted); font-size: .88rem; }
+		.status strong { color: var(--green); }
+		.formula { margin-top: 15px; padding: 12px; border-radius: 9px; color: #c9d8eb; background: #0b1422; font-size: .84rem; }
+		@media (max-width: 760px) {
+			body { padding: 22px 13px; }
+			.layout { grid-template-columns: 1fr; }
+			.readouts { grid-column: auto; }
+			canvas { height: 290px; }
+		}
+		@media (max-width: 470px) {
+			.stats { grid-template-columns: repeat(2, 1fr); }
+			.card { padding: 16px; }
+			.scene-note { flex-direction: column; gap: 2px; }
+		}
+	</style>
+</head>
+<body>
+	<main>
+		<header>
+			<div class="eyebrow">Interactive physics simulation</div>
+			<h1>Friction Force Lab</h1>
+			<p>Change the applied force and see how friction affects a block on a level surface.</p>
+		</header>
+
+		<div class="layout">
+			<section class="card scene-card" aria-label="Animated friction simulation">
+				<canvas id="scene" aria-label="A block on a surface with force arrows"></canvas>
+				<div class="scene-note"><span>Arrow lengths show relative force size.</span><span>Positive direction: right →</span></div>
+			</section>
+
+			<section class="card controls">
+				<h2>Simulation controls</h2>
+				<div class="control">
+					<label for="force">Applied force <output id="forceValue">20 N</output></label>
+					<input id="force" type="range" min="0" max="80" step="1" value="20">
+				</div>
+				<div class="control">
+					<label for="mass">Block mass <output id="massValue">5 kg</output></label>
+					<input id="mass" type="range" min="1" max="20" step="0.5" value="5">
+				</div>
+				<div class="control">
+					<label for="static">Static friction μ<sub>s</sub> <output id="staticValue">0.60</output></label>
+					<input id="static" type="range" min="0" max="1" step="0.01" value="0.6">
+				</div>
+				<div class="control">
+					<label for="kinetic">Kinetic friction μ<sub>k</sub> <output id="kineticValue">0.40</output></label>
+					<input id="kinetic" type="range" min="0" max="1" step="0.01" value="0.4">
+				</div>
+				<div class="buttons">
+					<button id="toggle">▶ Start</button>
+					<button id="reset" class="secondary">↺ Reset</button>
+				</div>
+				<div class="formula">On a level surface, N = mg. Static friction adjusts up to μ<sub>s</sub>N; once moving, kinetic friction is μ<sub>k</sub>N.</div>
+			</section>
+
+			<section class="card readouts">
+				<h2>Live measurements</h2>
+				<div class="stats">
+					<div class="stat"><span>Friction force</span><strong id="frictionReadout">20.0 N</strong></div>
+					<div class="stat"><span>Acceleration</span><strong id="accelReadout">0.00 m/s²</strong></div>
+					<div class="stat"><span>Velocity</span><strong id="velocityReadout">0.00 m/s</strong></div>
+					<div class="stat"><span>Position</span><strong id="positionReadout">0.00 m</strong></div>
+				</div>
+				<p class="status" id="status"><strong>At rest.</strong> Static friction balances the applied force.</p>
+			</section>
+		</div>
+	</main>
+
+	<script>
+		const canvas = document.getElementById('scene');
+		const ctx = canvas.getContext('2d');
+		const controls = {
+			force: document.getElementById('force'),
+			mass: document.getElementById('mass'),
+			static: document.getElementById('static'),
+			kinetic: document.getElementById('kinetic')
+		};
+		const output = {
+			force: document.getElementById('forceValue'),
+			mass: document.getElementById('massValue'),
+			static: document.getElementById('staticValue'),
+			kinetic: document.getElementById('kineticValue')
+		};
+		const gravity = 9.81;
+		let position = 0;
+		let velocity = 0;
+		let acceleration = 0;
+		let friction = 0;
+		let running = false;
+		let previousTime = 0;
+		let lastFrame = 0;
+
+		function values() {
+			return {
+				force: Number(controls.force.value),
+				mass: Number(controls.mass.value),
+				muS: Number(controls.static.value),
+				muK: Math.min(Number(controls.kinetic.value), Number(controls.static.value))
+			};
+		}
+
+		function updatePhysics(dt) {
+			const { force, mass, muS, muK } = values();
+			const normal = mass * gravity;
+			const maxStatic = muS * normal;
+			if (Math.abs(velocity) < 0.0001 && force <= maxStatic) {
+				velocity = 0;
+				acceleration = 0;
+				friction = force;
+				return;
+			}
+
+			const direction = velocity === 0 ? 1 : Math.sign(velocity);
+			friction = muK * normal * direction;
+			acceleration = (force - friction) / mass;
+			const oldVelocity = velocity;
+			velocity += acceleration * dt;
+			if (oldVelocity !== 0 && Math.sign(velocity) !== Math.sign(oldVelocity) && force < friction) {
+				velocity = 0;
+				acceleration = 0;
+				friction = force;
+			} else {
+				position = Math.max(0, position + (oldVelocity + velocity) * 0.5 * dt);
+			}
+		}
+
+		function resizeCanvas() {
+			const rect = canvas.getBoundingClientRect();
+			const dpr = Math.min(window.devicePixelRatio || 1, 2);
+			canvas.width = Math.round(rect.width * dpr);
+			canvas.height = Math.round(rect.height * dpr);
+			ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
+			draw();
+		}
+
+		function drawArrow(x1, y1, x2, y2, color, label) {
+			const dx = x2 - x1;
+			const dy = y2 - y1;
+			const angle = Math.atan2(dy, dx);
+			ctx.strokeStyle = color;
+			ctx.fillStyle = color;
+			ctx.lineWidth = 3;
+			ctx.beginPath();
+			ctx.moveTo(x1, y1);
+			ctx.lineTo(x2, y2);
+			ctx.stroke();
+			ctx.beginPath();
+			ctx.moveTo(x2, y2);
+			ctx.lineTo(x2 - 9 * Math.cos(angle - Math.PI / 6), y2 - 9 * Math.sin(angle - Math.PI / 6));
+			ctx.lineTo(x2 - 9 * Math.cos(angle + Math.PI / 6), y2 - 9 * Math.sin(angle + Math.PI / 6));
+			ctx.closePath();
+			ctx.fill();
+			ctx.font = '600 12px system-ui, sans-serif';
+			ctx.textAlign = 'center';
+			ctx.fillText(label, (x1 + x2) / 2, y1 - 9);
+		}
+
+		function draw() {
+			const w = canvas.clientWidth;
+			const h = canvas.clientHeight;
+			if (!w || !h) return;
+			ctx.clearRect(0, 0, w, h);
+			const groundY = h * 0.72;
+			const blockW = Math.min(112, w * 0.3);
+			const blockH = 68;
+			const blockX = Math.max(35, w * 0.36);
+			const blockY = groundY - blockH;
+			const camera = Math.max(0, position - 3.1);
+
+			// Ground and meter marks
+			ctx.fillStyle = '#26374a';
+			ctx.fillRect(0, groundY, w, h - groundY);
+			ctx.strokeStyle = '#8ba0b6';
+			ctx.lineWidth = 2;
+			ctx.beginPath();
+			ctx.moveTo(0, groundY);
+			ctx.lineTo(w, groundY);
+			ctx.stroke();
+			const firstMark = Math.floor(camera);
+			for (let meter = firstMark; meter < camera + w / 55 + 2; meter++) {
+				const x = blockX + blockW / 2 + (meter - position) * 55;
+				if (x >= 0 && x <= w) {
+					ctx.strokeStyle = '#72869d';
+					ctx.lineWidth = 1;
+					ctx.beginPath();
+					ctx.moveTo(x, groundY + 1);
+					ctx.lineTo(x, groundY + 10);
+					ctx.stroke();
+					ctx.fillStyle = '#a9b8c9';
+					ctx.font = '11px system-ui, sans-serif';
+					ctx.textAlign = 'center';
+					ctx.fillText(`${meter} m`, x, groundY + 25);
+				}
+			}
+
+			// Block
+			ctx.fillStyle = '#172d44';
+			ctx.shadowColor = '#0007';
+			ctx.shadowBlur = 12;
+			ctx.fillRect(blockX, blockY, blockW, blockH);
+			ctx.shadowBlur = 0;
+			const gradient = ctx.createLinearGradient(blockX, blockY, blockX + blockW, blockY + blockH);
+			gradient.addColorStop(0, '#55c9e8');
+			gradient.addColorStop(1, '#2585b1');
+			ctx.fillStyle = gradient;
+			ctx.fillRect(blockX + 2, blockY + 2, blockW - 4, blockH - 4);
+			ctx.fillStyle = '#052033';
+			ctx.font = '700 15px system-ui, sans-serif';
+			ctx.textAlign = 'center';
+			ctx.fillText(`${values().mass} kg`, blockX + blockW / 2, blockY + 39);
+
+			const { force, mass, muS, muK } = values();
+			const normal = mass * gravity;
+			const moving = Math.abs(velocity) > 0.0001;
+			const frictionMagnitude = moving ? muK * normal : Math.min(force, muS * normal);
+			const scale = Math.min(2.2, (w * 0.36) / Math.max(force, frictionMagnitude, 12));
+			const arrowY = blockY - 18;
+			if (force > 0.1) drawArrow(blockX + blockW / 2, arrowY, blockX + blockW / 2 + force * scale, arrowY, '#ffad5c', `Applied ${force.toFixed(0)} N`);
+			if (frictionMagnitude > 0.1) drawArrow(blockX + blockW / 2, arrowY + 34, blockX + blockW / 2 - frictionMagnitude * scale, arrowY + 34, '#ff6688', `Friction ${frictionMagnitude.toFixed(1)} N`);
+
+			document.getElementById('frictionReadout').textContent = `${frictionMagnitude.toFixed(1)} N`;
+			document.getElementById('accelReadout').textContent = `${acceleration.toFixed(2)} m/s²`;
+			document.getElementById('velocityReadout').textContent = `${velocity.toFixed(2)} m/s`;
+			document.getElementById('positionReadout').textContent = `${position.toFixed(2)} m`;
+			const status = document.getElementById('status');
+			if (moving) status.innerHTML = '<strong>Sliding.</strong> Kinetic friction opposes the motion.';
+			else if (force > muS * normal) status.innerHTML = '<strong>Ready to move.</strong> Applied force exceeds maximum static friction.';
+			else status.innerHTML = '<strong>At rest.</strong> Static friction balances the applied force.';
+		}
+
+		function animate(time) {
+			if (running) {
+				const dt = previousTime ? Math.min((time - previousTime) / 1000, 0.04) : 0;
+				previousTime = time;
+				if (dt > 0) updatePhysics(dt);
+			} else {
+				previousTime = 0;
+			}
+			if (time - lastFrame > 30) {
+				draw();
+				lastFrame = time;
+			}
+			requestAnimationFrame(animate);
+		}
+
+		Object.entries(controls).forEach(([key, input]) => {
+			input.addEventListener('input', () => {
+				output[key].textContent = key === 'mass' ? `${Number(input.value).toFixed(input.value.includes('.') ? 1 : 0)} kg`
+					: key === 'force' ? `${input.value} N` : Number(input.value).toFixed(2);
+				draw();
+			});
+		});
+		document.getElementById('toggle').addEventListener('click', event => {
+			running = !running;
+			event.currentTarget.textContent = running ? '❚❚ Pause' : '▶ Start';
+			previousTime = 0;
+		});
+		document.getElementById('reset').addEventListener('click', () => {
+			running = false;
+			position = 0;
+			velocity = 0;
+			acceleration = 0;
+			friction = 0;
+			previousTime = 0;
+			document.getElementById('toggle').textContent = '▶ Start';
+			draw();
+		});
+
+		window.addEventListener('resize', resizeCanvas);
+		resizeCanvas();
+		requestAnimationFrame(animate);
+	</script>
+</body>
+</html>

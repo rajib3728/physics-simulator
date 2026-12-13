@@ -1,0 +1,207 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+	<meta charset="UTF-8">
+	<meta name="viewport" content="width=device-width, initial-scale=1.0">
+	<title>Aerodynamics Flow Simulation</title>
+	<style>
+		:root {
+			color-scheme: dark;
+			--bg: #07111f;
+			--panel: #101e30;
+			--muted: #9db0c7;
+			--cyan: #54d9f4;
+			--line: rgba(167, 202, 233, .14);
+		}
+		* { box-sizing: border-box; }
+		body {
+			margin: 0;
+			min-height: 100vh;
+			background: radial-gradient(ellipse at 50% 0%, #142944 0, var(--bg) 62%);
+			color: #eaf4ff;
+			font: 15px/1.5 system-ui, -apple-system, Segoe UI, sans-serif;
+		}
+		.app { width: min(1120px, calc(100% - 32px)); margin: 0 auto; padding: 34px 0; }
+		header { display: flex; justify-content: space-between; align-items: end; gap: 20px; margin-bottom: 20px; }
+		.eyebrow { color: var(--cyan); text-transform: uppercase; letter-spacing: .16em; font-size: .72rem; font-weight: 700; }
+		h1 { font-size: clamp(1.7rem, 4vw, 2.5rem); line-height: 1.15; margin: 6px 0 0; letter-spacing: -.04em; }
+		.intro { color: var(--muted); max-width: 430px; margin: 0; }
+		.layout { display: grid; grid-template-columns: minmax(0, 1fr) 285px; gap: 16px; }
+		.card { background: rgba(16, 30, 48, .88); border: 1px solid var(--line); border-radius: 16px; box-shadow: 0 18px 50px #0003; overflow: hidden; }
+		.stage { position: relative; min-height: 440px; }
+		canvas { display: block; width: 100%; height: 440px; }
+		.legend { position: absolute; left: 18px; bottom: 14px; display: flex; align-items: center; gap: 8px; color: #a9bdd1; font-size: .75rem; background: #07111fba; padding: 7px 10px; border-radius: 8px; }
+		.legend i { width: 82px; height: 7px; border-radius: 9px; background: linear-gradient(90deg, #2875ee, #45d9ef, #f8c64d, #f36b57); }
+		.controls { padding: 20px; }
+		.controls h2 { font-size: 1rem; margin: 0 0 18px; }
+		.control { margin: 0 0 21px; }
+		.control-head { display: flex; justify-content: space-between; align-items: center; margin-bottom: 8px; font-size: .86rem; }
+		output { color: var(--cyan); font-variant-numeric: tabular-nums; }
+		input[type="range"] { width: 100%; accent-color: var(--cyan); cursor: pointer; }
+		.buttons { display: flex; gap: 9px; margin-top: 6px; }
+		button { flex: 1; border: 1px solid var(--line); border-radius: 9px; background: #172a40; color: #eaf4ff; padding: 10px; font: inherit; cursor: pointer; transition: background .2s, border-color .2s; }
+		button:hover { background: #203b57; border-color: #54d9f488; }
+		.readout { display: grid; grid-template-columns: 1fr 1fr; gap: 9px; margin-top: 20px; }
+		.metric { background: #091625; border: 1px solid var(--line); border-radius: 10px; padding: 11px; }
+		.metric small { display: block; color: var(--muted); font-size: .72rem; }
+		.metric strong { display: block; margin-top: 3px; font-size: 1rem; font-variant-numeric: tabular-nums; }
+		.note { color: var(--muted); font-size: .76rem; margin: 15px 0 0; }
+		@media (max-width: 760px) {
+			.app { padding: 24px 0; }
+			header { display: block; }
+			.intro { margin-top: 10px; }
+			.layout { grid-template-columns: 1fr; }
+			.stage, canvas { min-height: 350px; height: 350px; }
+		}
+	</style>
+</head>
+<body>
+	<main class="app">
+		<header>
+			<div><div class="eyebrow">Interactive physics lab</div><h1>Aerodynamics in motion</h1></div>
+			<p class="intro">Explore how airflow changes around an airfoil as you adjust its angle and the incoming air speed.</p>
+		</header>
+		<section class="layout" aria-label="Aerodynamics simulation">
+			<div class="card stage">
+				<canvas id="flowCanvas" aria-label="Animated airflow around an airfoil"></canvas>
+				<div class="legend"><span>Relative pressure</span><i></i><span>Low</span><span>High</span></div>
+			</div>
+			<aside class="card controls">
+				<h2>Flight conditions</h2>
+				<div class="control">
+					<div class="control-head"><label for="angle">Angle of attack</label><output id="angleOut">6°</output></div>
+					<input id="angle" type="range" min="-8" max="18" value="6" step="1">
+				</div>
+				<div class="control">
+					<div class="control-head"><label for="speed">Air speed</label><output id="speedOut">40 m/s</output></div>
+					<input id="speed" type="range" min="10" max="100" value="40" step="5">
+				</div>
+				<div class="buttons">
+					<button id="toggle" type="button">❚❚ Pause</button>
+					<button id="reset" type="button">↺ Reset</button>
+				</div>
+				<div class="readout">
+					<div class="metric"><small>Lift coefficient*</small><strong id="liftOut">0.66</strong></div>
+					<div class="metric"><small>Flow speed</small><strong id="flowOut">40 m/s</strong></div>
+				</div>
+				<p class="note">*Illustrative 2D model for learning; real aerodynamic performance depends on airfoil shape and flow conditions.</p>
+			</aside>
+		</section>
+	</main>
+	<script>
+		(() => {
+			const canvas = document.getElementById('flowCanvas');
+			const ctx = canvas.getContext('2d');
+			const angleInput = document.getElementById('angle');
+			const speedInput = document.getElementById('speed');
+			const angleOut = document.getElementById('angleOut');
+			const speedOut = document.getElementById('speedOut');
+			const liftOut = document.getElementById('liftOut');
+			const flowOut = document.getElementById('flowOut');
+			const toggle = document.getElementById('toggle');
+			let width = 0, height = 0, particles = [], paused = false, lastTime = 0;
+
+			function resize() {
+				const rect = canvas.getBoundingClientRect();
+				const dpr = Math.min(window.devicePixelRatio || 1, 2);
+				width = rect.width; height = rect.height;
+				canvas.width = Math.round(width * dpr); canvas.height = Math.round(height * dpr);
+				ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
+				particles = Array.from({ length: Math.max(90, Math.floor(width * height / 3900)) }, () => makeParticle(true));
+				draw(0);
+			}
+			function makeParticle(randomX = false) {
+				return { x: randomX ? Math.random() * width : -8, y: Math.random() * height, phase: Math.random() * Math.PI * 2, size: 1 + Math.random() * 1.4 };
+			}
+			function params() {
+				const angle = Number(angleInput.value), speed = Number(speedInput.value);
+				angleOut.value = `${angle}°`; speedOut.value = `${speed} m/s`; flowOut.textContent = `${speed} m/s`;
+				liftOut.textContent = Math.max(0, (0.11 * angle).toFixed(2));
+				return { angle, speed };
+			}
+			function airfoilPath(cx, cy, chord, angle) {
+				const a = angle * Math.PI / 180;
+				const points = [];
+				for (let i = 0; i <= 50; i++) {
+					const x = i / 50;
+					const thickness = 5 * .12 * (.2969 * Math.sqrt(Math.max(x, .0001)) - .126 * x - .3516 * x * x + .2843 * x ** 3 - .1015 * x ** 4);
+					const y = thickness * chord;
+					points.push([x * chord - chord / 2, -y]);
+				}
+				for (let i = 50; i >= 0; i--) {
+					const x = i / 50;
+					const thickness = 5 * .12 * (.2969 * Math.sqrt(Math.max(x, .0001)) - .126 * x - .3516 * x * x + .2843 * x ** 3 - .1015 * x ** 4);
+					points.push([x * chord - chord / 2, y = thickness * chord]);
+				}
+				ctx.beginPath();
+				points.forEach(([x, y], i) => {
+					const px = cx + x * Math.cos(a) - y * Math.sin(a);
+					const py = cy + x * Math.sin(a) + y * Math.cos(a);
+					i ? ctx.lineTo(px, py) : ctx.moveTo(px, py);
+				});
+				ctx.closePath();
+			}
+			function draw(dt) {
+				const { angle, speed } = params();
+				ctx.clearRect(0, 0, width, height);
+				const cx = width * .53, cy = height * .52, chord = Math.min(width * .36, 270);
+				// Subtle grid
+				ctx.strokeStyle = 'rgba(144,184,220,.07)'; ctx.lineWidth = 1;
+				for (let x = 20; x < width; x += 40) { ctx.beginPath(); ctx.moveTo(x, 0); ctx.lineTo(x, height); ctx.stroke(); }
+				for (let y = 20; y < height; y += 40) { ctx.beginPath(); ctx.moveTo(0, y); ctx.lineTo(width, y); ctx.stroke(); }
+
+				const influence = Math.min(1.5, .45 + Math.abs(angle) / 18);
+				if (!paused) {
+					const velocity = (22 + speed * .55) * dt / 16.67;
+					particles.forEach(p => {
+						const dx = (p.x - cx) / (chord * .57), dy = (p.y - cy) / (chord * .48);
+						const near = Math.exp(-(dx * dx * 1.2 + dy * dy * 2.8));
+						const side = p.y < cy ? -1 : 1;
+						p.x += velocity * (1 + near * .28);
+						p.y += Math.sin(p.phase + p.x * .012) * .28 + side * near * influence * .72;
+						if (p.x > width + 10) Object.assign(p, makeParticle(false));
+						if (p.y < 8) p.y = 8; if (p.y > height - 8) p.y = height - 8;
+					});
+				}
+				// Pressure-style halo around the airfoil
+				const halo = ctx.createRadialGradient(cx, cy, chord * .08, cx, cy, chord * .8);
+				halo.addColorStop(0, 'rgba(64,203,246,.13)'); halo.addColorStop(.55, 'rgba(58,125,236,.08)'); halo.addColorStop(1, 'rgba(58,125,236,0)');
+				ctx.fillStyle = halo; ctx.beginPath(); ctx.ellipse(cx, cy, chord * .82, chord * .52, angle * Math.PI / 180, 0, Math.PI * 2); ctx.fill();
+				particles.forEach(p => {
+					const dx = (p.x - cx) / (chord * .57), dy = (p.y - cy) / (chord * .48);
+					const near = Math.exp(-(dx * dx * 1.2 + dy * dy * 2.8));
+					ctx.fillStyle = `rgba(${Math.round(75 + near * 115)},${Math.round(180 + near * 45)},${Math.round(235 - near * 110)},${.35 + near * .5})`;
+					ctx.beginPath(); ctx.arc(p.x, p.y, p.size, 0, Math.PI * 2); ctx.fill();
+				});
+
+				// Airflow direction indicator
+				ctx.strokeStyle = 'rgba(137,190,224,.55)'; ctx.fillStyle = 'rgba(137,190,224,.8)'; ctx.lineWidth = 1.5;
+				ctx.beginPath(); ctx.moveTo(24, 30); ctx.lineTo(82, 30); ctx.stroke();
+				ctx.beginPath(); ctx.moveTo(82, 30); ctx.lineTo(75, 26); ctx.lineTo(75, 34); ctx.closePath(); ctx.fill();
+				ctx.font = '12px system-ui'; ctx.fillStyle = '#9db0c7'; ctx.fillText('AIRFLOW', 24, 21);
+
+				ctx.save();
+				airfoilPath(cx, cy, chord, angle);
+				const gradient = ctx.createLinearGradient(cx - chord / 2, cy - 25, cx + chord / 2, cy + 25);
+				gradient.addColorStop(0, '#d8f6ff'); gradient.addColorStop(.5, '#8fcde7'); gradient.addColorStop(1, '#3c7d9e');
+				ctx.fillStyle = gradient; ctx.shadowColor = '#54d9f4'; ctx.shadowBlur = 20; ctx.fill();
+				ctx.shadowBlur = 0; ctx.strokeStyle = '#c9f3ff'; ctx.lineWidth = 1.2; ctx.stroke(); ctx.restore();
+				ctx.fillStyle = '#d7e9f5'; ctx.font = '12px system-ui'; ctx.fillText('AIRFOIL', cx - 22, cy + 38);
+			}
+			function frame(time) {
+				const dt = lastTime ? Math.min(time - lastTime, 40) : 16.67;
+				lastTime = time; draw(dt); requestAnimationFrame(frame);
+			}
+			angleInput.addEventListener('input', () => params());
+			speedInput.addEventListener('input', () => params());
+			toggle.addEventListener('click', () => { paused = !paused; toggle.textContent = paused ? '▶ Resume' : '❚❚ Pause'; });
+			document.getElementById('reset').addEventListener('click', () => {
+				angleInput.value = 6; speedInput.value = 40; paused = false; toggle.textContent = '❚❚ Pause';
+				particles = Array.from({ length: Math.max(90, Math.floor(width * height / 3900)) }, () => makeParticle(true)); params();
+			});
+			new ResizeObserver(resize).observe(canvas);
+			requestAnimationFrame(frame);
+		})();
+	</script>
+</body>
+</html>

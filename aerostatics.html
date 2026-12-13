@@ -1,0 +1,90 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+	<meta charset="UTF-8">
+	<meta name="viewport" content="width=device-width, initial-scale=1.0">
+	<title>Aerostatics — Buoyancy Lab</title>
+	<style>
+		:root{color-scheme:dark;--bg:#081321;--panel:#101f31;--line:#263c52;--ink:#edf6ff;--muted:#9bb0c5;--cyan:#51d9eb;--gold:#ffbf69}
+		*{box-sizing:border-box}body{margin:0;background:radial-gradient(ellipse at 50% -20%,#193552,var(--bg) 65%);color:var(--ink);font:15px/1.5 system-ui,-apple-system,Segoe UI,sans-serif;min-height:100vh;padding:28px 18px}
+		main{max-width:1080px;margin:auto}.heading{display:flex;align-items:end;justify-content:space-between;gap:16px;margin:0 2px 18px}.eyebrow{color:var(--cyan);font-size:.76rem;letter-spacing:.16em;text-transform:uppercase;font-weight:700}.heading h1{font-size:clamp(1.7rem,4vw,2.4rem);line-height:1.1;margin:5px 0}.heading p{margin:6px 0 0;color:var(--muted)}
+		.layout{display:grid;grid-template-columns:minmax(0,1.65fr) minmax(270px,.8fr);gap:16px}.card{background:linear-gradient(145deg,#122337,#0d1a2a);border:1px solid var(--line);border-radius:16px;box-shadow:0 16px 42px #0003;overflow:hidden}.canvas-wrap{position:relative;padding:12px}.canvas-wrap canvas{display:block;width:100%;height:auto;border-radius:10px;background:#0a1928}.badge{position:absolute;top:24px;left:24px;padding:5px 10px;border:1px solid #ffffff25;border-radius:30px;background:#071522bd;color:#d9e8f4;font-size:.78rem;backdrop-filter:blur(8px)}
+		.controls{padding:20px}.controls h2{font-size:1.05rem;margin:0 0 16px}.control{margin:0 0 18px}.control label{display:flex;justify-content:space-between;gap:10px;margin-bottom:8px;color:#dce8f4;font-size:.9rem}.value{color:var(--cyan);font-variant-numeric:tabular-nums;font-weight:700}input[type=range]{width:100%;accent-color:var(--cyan);cursor:pointer}.hint{font-size:.76rem;color:var(--muted);margin-top:5px}.actions{display:flex;gap:9px;margin:2px 0 19px}button{border:1px solid #35516b;background:#172b40;color:var(--ink);padding:9px 14px;border-radius:9px;font:inherit;cursor:pointer}button:hover{background:#203b55}button.primary{background:#0d7080;border-color:#1a9aac}button:focus-visible,input:focus-visible{outline:2px solid var(--cyan);outline-offset:3px}
+		.readout{border-top:1px solid var(--line);padding-top:15px}.readout h3{margin:0 0 10px;font-size:.9rem;color:var(--muted);font-weight:600}.measure{display:flex;justify-content:space-between;padding:5px 0;font-variant-numeric:tabular-nums}.measure span:first-child{color:#c3d2e0}.measure strong{font-weight:650}.state{margin-top:10px;padding:9px 11px;background:#091724;border-radius:8px;color:var(--cyan);font-weight:650}.formula{grid-column:1/-1;padding:15px 19px;color:var(--muted);font-size:.88rem}.formula strong{color:var(--ink)}.formula .eq{color:var(--cyan);font-family:ui-monospace,SFMono-Regular,Consolas,monospace}
+		@media(max-width:760px){body{padding:18px 12px}.layout{grid-template-columns:1fr}.formula{grid-column:auto}.heading{align-items:start;flex-direction:column}.controls{padding:17px}}
+		@media(prefers-reduced-motion:reduce){*{scroll-behavior:auto!important}}
+	</style>
+</head>
+<body>
+<main>
+	<header class="heading"><div><div class="eyebrow">Interactive physics simulation</div><h1>Aerostatics: Buoyancy</h1><p>Explore how fluid density and object density determine floating or sinking.</p></div></header>
+	<section class="layout" aria-label="Buoyancy simulation">
+		<div class="card canvas-wrap"><canvas id="scene" width="800" height="500" role="img" aria-label="An object moving vertically in a fluid with buoyancy and weight force arrows"></canvas><div class="badge" id="fluidBadge">Fresh water · 1000 kg/m³</div></div>
+		<aside class="card controls">
+			<h2>Simulation controls</h2>
+			<div class="control"><label for="fluid">Fluid density <span class="value" id="fluidOut"></span></label><input id="fluid" type="range" min="500" max="1500" step="10" value="1000"><div class="hint">ρ fluid (kg/m³)</div></div>
+			<div class="control"><label for="object">Object density <span class="value" id="objectOut"></span></label><input id="object" type="range" min="300" max="1800" step="10" value="700"><div class="hint">ρ object (kg/m³)</div></div>
+			<div class="control"><label for="volume">Object volume <span class="value" id="volumeOut"></span></label><input id="volume" type="range" min="0.5" max="4" step="0.1" value="1.5"><div class="hint">Volume (m³)</div></div>
+			<div class="control"><label for="gravity">Gravity <span class="value" id="gravityOut"></span></label><input id="gravity" type="range" min="1" max="20" step="0.1" value="9.8"><div class="hint">g (m/s²)</div></div>
+			<div class="actions"><button class="primary" id="pause" type="button">Pause</button><button id="reset" type="button">Reset</button></div>
+			<div class="readout" aria-live="polite"><h3>Live measurements</h3>
+				<div class="measure"><span>Buoyant force</span><strong id="buoyancy">—</strong></div>
+				<div class="measure"><span>Weight</span><strong id="weight">—</strong></div>
+				<div class="measure"><span>Net force</span><strong id="net">—</strong></div>
+				<div class="measure"><span>Submerged volume</span><strong id="submerged">—</strong></div>
+				<div class="state" id="state">—</div>
+			</div>
+		</aside>
+		<div class="card formula"><strong>Archimedes’ principle:</strong> <span class="eq">F<sub>b</sub> = ρ<sub>fluid</sub> · g · V<sub>displaced</sub></span>. The upward buoyant force equals the weight of the displaced fluid; the object's weight acts downward.</div>
+	</section>
+</main>
+<script>
+(()=>{
+	const canvas=document.getElementById('scene'),ctx=canvas.getContext('2d');
+	const controls={fluid:document.getElementById('fluid'),object:document.getElementById('object'),volume:document.getElementById('volume'),gravity:document.getElementById('gravity')};
+	const out={fluid:document.getElementById('fluidOut'),object:document.getElementById('objectOut'),volume:document.getElementById('volumeOut'),gravity:document.getElementById('gravityOut')};
+	const W=800,H=500,surface=194,floor=446,cx=400;
+	let y=260,velocity=0,paused=false,last=0;
+	const read=()=>({fluid:+controls.fluid.value,object:+controls.object.value,volume:+controls.volume.value,gravity:+controls.gravity.value});
+	const dims=v=>({w:70+v*10,h:58+v*13});
+	function updateLabels(p){out.fluid.textContent=`${p.fluid} kg/m³`;out.object.textContent=`${p.object} kg/m³`;out.volume.textContent=`${p.volume.toFixed(1)} m³`;out.gravity.textContent=`${p.gravity.toFixed(1)} m/s²`;document.getElementById('fluidBadge').textContent=`${p.fluid===1000?'Fresh water':p.fluid<1000?'Low-density fluid':'Dense fluid'} · ${p.fluid} kg/m³`}
+	function arrow(x,y1,y2,color,label){const up=y2<y1;ctx.strokeStyle=color;ctx.fillStyle=color;ctx.lineWidth=4;ctx.beginPath();ctx.moveTo(x,y1);ctx.lineTo(x,y2);ctx.stroke();ctx.beginPath();ctx.moveTo(x,y2);ctx.lineTo(x-7,y2+(up?12:-12));ctx.lineTo(x+7,y2+(up?12:-12));ctx.closePath();ctx.fill();ctx.font='600 13px system-ui';ctx.textAlign='left';ctx.fillText(label,x+12,(y1+y2)/2+4)}
+	function draw(p,dt){
+		const {w,h}=dims(p.volume),bottom=y+h,submerged=Math.max(0,Math.min(h,bottom-surface)),fraction=submerged/h;
+		const mass=p.object*p.volume,weight=mass*p.gravity,buoyancy=p.fluid*p.gravity*p.volume*fraction,net=buoyancy-weight;
+		if(!paused){const acceleration=net/mass;velocity+=acceleration*dt*15;velocity*=Math.pow(.985,dt*60);y+=velocity*dt*15;
+			const maxY=floor-h;if(y>maxY){y=maxY;velocity=0}if(y<surface-h){y=surface-h;velocity=Math.max(0,velocity)}if(Math.abs(velocity)<.03&&Math.abs(net)<mass*p.gravity*.025)velocity=0;
+		}
+		ctx.clearRect(0,0,W,H);
+		const bg=ctx.createLinearGradient(0,0,0,H);bg.addColorStop(0,'#0b1b2b');bg.addColorStop(1,'#102b3b');ctx.fillStyle=bg;ctx.fillRect(0,0,W,H);
+		// Tank and fluid
+		ctx.fillStyle='#102234';ctx.fillRect(82,90,636,floor-90);ctx.fillStyle='rgba(35,164,201,.32)';ctx.fillRect(85,surface,630,floor-surface);
+		const wave=ctx.createLinearGradient(0,surface,0,surface+22);wave.addColorStop(0,'#58d8ebaa');wave.addColorStop(1,'#31a6ce22');ctx.fillStyle=wave;ctx.fillRect(85,surface,630,20);
+		ctx.strokeStyle='#65d9eb';ctx.lineWidth=3;ctx.beginPath();ctx.moveTo(85,surface);for(let x=85;x<=715;x+=5)ctx.lineTo(x,surface+Math.sin(x*.035+performance.now()*.001)*2);ctx.stroke();
+		ctx.strokeStyle='#678197';ctx.lineWidth=5;ctx.beginPath();ctx.moveTo(82,90);ctx.lineTo(82,floor);ctx.lineTo(718,floor);ctx.lineTo(718,90);ctx.stroke();
+		// Depth ticks
+		ctx.strokeStyle='#a8c3d244';ctx.lineWidth=1;ctx.fillStyle='#b8cddd';ctx.font='11px system-ui';ctx.textAlign='right';for(let yy=surface+30;yy<floor;yy+=50){ctx.beginPath();ctx.moveTo(87,yy);ctx.lineTo(98,yy);ctx.stroke();ctx.fillText(`${Math.round((yy-surface)/50)} m`,124,yy+4)}
+		// Block with a distinct waterline across its surface
+		const x=cx-w/2;ctx.fillStyle='#efac5c';ctx.strokeStyle='#ffe0a6';ctx.lineWidth=2;ctx.beginPath();ctx.roundRect(x,y,w,h,7);ctx.fill();ctx.stroke();
+		ctx.save();ctx.beginPath();ctx.rect(x,surface,w,Math.max(0,bottom-surface));ctx.clip();ctx.fillStyle='#d58b47';ctx.fillRect(x,y,w,h);ctx.restore();
+		ctx.strokeStyle='#fff0c1';ctx.lineWidth=2;ctx.beginPath();ctx.moveTo(x+2,surface);ctx.lineTo(x+w-2,surface);ctx.stroke();
+		ctx.fillStyle='#17283a';ctx.font='700 14px system-ui';ctx.textAlign='center';ctx.fillText('OBJECT',cx,y+h/2+5);
+		// Force arrows scale logarithmically to keep both visible and comparable
+		const arrowLen=f=>Math.min(105,18+Math.log1p(Math.max(0,f))*10);const mid=y+h/2;
+		if(buoyancy>0)arrow(cx-12,mid,mid-arrowLen(buoyancy),'#56e0f0',`Fᵦ ${buoyancy.toFixed(0)} N`);
+		arrow(cx+15,mid,mid+arrowLen(weight),'#ffbd68',`W ${weight.toFixed(0)} N`);
+		document.getElementById('buoyancy').textContent=`${buoyancy.toFixed(1)} N`;
+		document.getElementById('weight').textContent=`${weight.toFixed(1)} N`;
+		document.getElementById('net').textContent=`${net>=0?'+':''}${net.toFixed(1)} N`;
+		document.getElementById('submerged').textContent=`${(p.volume*fraction).toFixed(2)} m³ (${Math.round(fraction*100)}%)`;
+		const state=document.getElementById('state');state.textContent=fraction<=.01?'Above fluid':fraction>=.99?(net>1?'Rising · fully submerged':net< -1?'Sinking · fully submerged':'Neutrally buoyant'):(Math.abs(net)<mass*p.gravity*.025?'Floating · equilibrium':net>0?'Rising':'Sinking');state.style.color=net>1?'#65e6d1':net< -1?'#ffc078':'#51d9eb';
+	}
+	function frame(t){const p=read(),dt=last?Math.min((t-last)/1000,.033):0;last=t;updateLabels(p);draw(p,dt);requestAnimationFrame(frame)}
+	Object.values(controls).forEach(el=>el.addEventListener('input',()=>{velocity=0}));
+	document.getElementById('pause').addEventListener('click',e=>{paused=!paused;e.currentTarget.textContent=paused?'Resume':'Pause'});
+	document.getElementById('reset').addEventListener('click',()=>{y=260;velocity=0;paused=false;document.getElementById('pause').textContent='Pause'});
+	requestAnimationFrame(frame);
+})();
+</script>
+</body>
+</html>
