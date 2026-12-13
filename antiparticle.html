@@ -1,0 +1,85 @@
+<!doctype html>
+<html lang="en">
+<head>
+	<meta charset="utf-8">
+	<meta name="viewport" content="width=device-width, initial-scale=1">
+	<title>Particle–Antiparticle Annihilation</title>
+	<style>
+		:root{color-scheme:dark;--cyan:#62e5ff;--pink:#ff7ca8;--gold:#ffe79a}
+		*{box-sizing:border-box}
+		body{margin:0;min-height:100vh;padding:28px 16px;display:grid;place-items:center;background:radial-gradient(ellipse at 50% 40%,#1a2949,#080d19 72%);color:#edf3ff;font:16px/1.5 system-ui,sans-serif}
+		main{width:min(920px,100%)}
+		header{text-align:center;margin:0 0 18px}
+		h1{font-size:clamp(1.45rem,4vw,2.1rem);margin:0 0 5px}
+		header p,.note{color:#a7b5d0;margin:0}
+		.stage{overflow:hidden;border:1px solid #7182a844;border-radius:18px;background:#080e1b;box-shadow:0 22px 65px #0008}
+		canvas{display:block;width:100%;height:clamp(300px,52vw,440px)}
+		.controls{display:flex;align-items:center;justify-content:center;flex-wrap:wrap;gap:12px 20px;padding:14px;background:#121b31;border-top:1px solid #9ab5e822}
+		button{border:1px solid #7182a8;border-radius:9px;padding:8px 16px;background:#202e4c;color:#edf3ff;font:inherit;font-weight:650;cursor:pointer}
+		button:hover{background:#2b3d61}button:focus-visible,input:focus-visible{outline:3px solid var(--cyan);outline-offset:3px}
+		.speed{display:flex;align-items:center;gap:9px;color:#a7b5d0}input{width:125px;accent-color:var(--cyan)}#speedValue{min-width:2.5em;color:#edf3ff}
+		.legend{display:flex;justify-content:center;flex-wrap:wrap;gap:12px 24px;padding:14px;color:#a7b5d0;font-size:.92rem}
+		.key{display:inline-flex;align-items:center;gap:8px}.dot{width:11px;height:11px;border-radius:50%;display:inline-block}
+		.matter{background:var(--cyan);box-shadow:0 0 10px var(--cyan)}.anti{background:var(--pink);box-shadow:0 0 10px var(--pink)}.photon{width:18px;height:3px;border-radius:2px;background:var(--gold);box-shadow:0 0 9px var(--gold)}
+		.note{max-width:720px;margin:auto;text-align:center;font-size:.9rem}
+	</style>
+</head>
+<body>
+	<main>
+		<header><h1>Particle–Antiparticle Annihilation</h1><p>A simplified animation of matter meeting its antimatter partner</p></header>
+		<section class="stage" aria-label="Antiparticle simulation">
+			<canvas id="scene" role="img" aria-label="A particle and antiparticle approach and annihilate, producing two photons"></canvas>
+			<div class="controls">
+				<button id="play" type="button" aria-pressed="true">Pause</button>
+				<button id="restart" type="button">Restart</button>
+				<label class="speed" for="speed">Speed <input id="speed" type="range" min="0.5" max="2" step="0.1" value="1"><span id="speedValue">1.0×</span></label>
+			</div>
+		</section>
+		<div class="legend" aria-hidden="true"><span class="key"><i class="dot matter"></i>Particle</span><span class="key"><i class="dot anti"></i>Antiparticle</span><span class="key"><i class="dot photon"></i>Photons</span></div>
+		<p class="note">In this idealized example, a particle and its antiparticle annihilate and their energy emerges as two photons. The animation is illustrative, not to scale.</p>
+	</main>
+	<script>
+		(()=>{
+			const canvas=document.querySelector('#scene'),ctx=canvas.getContext('2d');
+			const playBtn=document.querySelector('#play'),speedInput=document.querySelector('#speed');
+			let w=0,h=0,t=0,speed=1,playing=true,last=0,stars=[];
+			const cycle=7.2, colors={cyan:'#62e5ff',pink:'#ff7ca8',gold:'#ffe79a'};
+
+			function resize(){
+				const r=canvas.getBoundingClientRect(),dpr=Math.min(devicePixelRatio||1,2);
+				w=r.width;h=r.height;canvas.width=Math.round(w*dpr);canvas.height=Math.round(h*dpr);ctx.setTransform(dpr,0,0,dpr,0,0);
+				stars=Array.from({length:Math.floor(w*h/4200)},(_,i)=>({x:(i*97.31%997)/997*w,y:(i*53.77%991)/991*h,r:.5+i%3*.3}));draw();
+			}
+			function halo(x,y,r,color,a=.3){const g=ctx.createRadialGradient(x,y,0,x,y,r);g.addColorStop(0,color.replace('A',String(a)));g.addColorStop(1,color.replace('A','0'));ctx.fillStyle=g;ctx.beginPath();ctx.arc(x,y,r,0,Math.PI*2);ctx.fill()}
+			function particle(x,y,color,symbol,label){
+				halo(x,y,58,color.replace('1','A'),.34);ctx.save();ctx.shadowColor=color;ctx.shadowBlur=20;ctx.fillStyle=color;ctx.beginPath();ctx.arc(x,y,17,0,Math.PI*2);ctx.fill();ctx.restore();
+				ctx.fillStyle='#09111f';ctx.font='bold 18px system-ui';ctx.textAlign='center';ctx.textBaseline='middle';ctx.fillText(symbol,x,y+1);
+				ctx.fillStyle='#dce6fa';ctx.font='13px system-ui';ctx.fillText(label,x,y+36);
+			}
+			function photon(x,y,dir,p){
+				const len=66,dx=Math.cos(dir),dy=Math.sin(dir),tx=x-dx*len,ty=y-dy*len,g=ctx.createLinearGradient(tx,ty,x,y);
+				g.addColorStop(0,'rgba(255,231,154,0)');g.addColorStop(1,'rgba(255,231,154,1)');ctx.strokeStyle=g;ctx.lineWidth=3;ctx.shadowColor=colors.gold;ctx.shadowBlur=12;ctx.beginPath();
+				for(let i=0;i<=24;i++){const f=i/24,px=tx+dx*len*f,py=ty+dy*len*f+Math.sin(f*Math.PI*8+t*16)*3;i?ctx.lineTo(px,py):ctx.moveTo(px,py)}ctx.stroke();ctx.shadowBlur=0;
+				ctx.fillStyle='#fff5ce';ctx.beginPath();ctx.arc(x,y,3.5+p,0,Math.PI*2);ctx.fill();
+			}
+			function draw(){
+				if(!w)return;ctx.clearRect(0,0,w,h);const bg=ctx.createLinearGradient(0,0,w,h);bg.addColorStop(0,'#0c1425');bg.addColorStop(1,'#080d19');ctx.fillStyle=bg;ctx.fillRect(0,0,w,h);
+				ctx.fillStyle='rgba(191,211,255,.35)';stars.forEach(s=>{ctx.beginPath();ctx.arc(s.x,s.y,s.r,0,Math.PI*2);ctx.fill()});
+				const cx=w/2,cy=h/2,span=Math.min(w*.36,290),phase=t%cycle,approachEnd=3,flashEnd=3.75;
+				ctx.setLineDash([4,8]);ctx.strokeStyle='rgba(169,190,228,.18)';ctx.beginPath();ctx.moveTo(cx-span-18,cy);ctx.lineTo(cx+span+18,cy);ctx.stroke();ctx.setLineDash([]);
+				if(phase<flashEnd){
+					const progress=Math.min(phase/approachEnd,1),separation=phase<approachEnd?span*(1-Math.pow(progress,2)):0,fade=phase<approachEnd?1:1-(phase-approachEnd)/(flashEnd-approachEnd);
+					if(phase>=approachEnd)halo(cx,cy,110,'rgba(255,241,190,A)',.65*fade);
+					ctx.globalAlpha=fade;particle(cx-separation,cy,colors.cyan,'+','Particle');particle(cx+separation,cy,colors.pink,'−','Antiparticle');ctx.globalAlpha=1;
+				}
+				if(phase>=approachEnd){const p=Math.min(1,(phase-approachEnd)/(cycle-approachEnd)),distance=span*p;photon(cx+distance,cy,0,p);photon(cx-distance,cy,Math.PI,p);ctx.fillStyle=phase<flashEnd?'#fff0bd':'#a7b5d0';ctx.font='13px system-ui';ctx.textAlign='center';ctx.fillText(phase<flashEnd?'Annihilation':'Two photons carry the energy away',cx,cy-53)}
+			}
+			function frame(now){if(playing&&last)t+=Math.min((now-last)/1000,.05)*speed;last=now;draw();requestAnimationFrame(frame)}
+			playBtn.addEventListener('click',()=>{playing=!playing;playBtn.textContent=playing?'Pause':'Play';playBtn.setAttribute('aria-pressed',String(playing));last=0});
+			document.querySelector('#restart').addEventListener('click',()=>{t=0;playing=true;last=0;playBtn.textContent='Pause';playBtn.setAttribute('aria-pressed','true');draw()});
+			speedInput.addEventListener('input',()=>{speed=Number(speedInput.value);document.querySelector('#speedValue').textContent=speed.toFixed(1)+'×'});
+			addEventListener('resize',resize);resize();requestAnimationFrame(frame);
+		})();
+	</script>
+</body>
+</html>

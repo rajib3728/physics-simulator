@@ -1,0 +1,184 @@
+<!doctype html>
+<html lang="en">
+<head>
+	<meta charset="utf-8">
+	<meta name="viewport" content="width=device-width, initial-scale=1">
+	<title>Graviphoton Field — Visual Simulation</title>
+	<style>
+		:root { color-scheme: dark; font-family: system-ui, sans-serif; background: #070b18; color: #eef4ff; }
+		* { box-sizing: border-box; }
+		body { min-height: 100vh; margin: 0; padding: 22px; display: grid; place-items: center; background: radial-gradient(ellipse at 50% 42%, #172347, #070b18 70%); }
+		main { width: min(100%, 980px); }
+		header { display: flex; justify-content: space-between; align-items: center; gap: 16px; margin-bottom: 14px; }
+		h1 { margin: 0; font-size: clamp(1.6rem, 4vw, 2.4rem); }
+		header p { margin: 4px 0 0; color: #aab5cd; }
+		.tag { border: 1px solid #53627d; border-radius: 20px; padding: 6px 10px; color: #c8d3e9; font-size: .75rem; white-space: nowrap; }
+		.stage { position: relative; overflow: hidden; border: 1px solid #293653; border-radius: 16px 16px 0 0; background: #080d1c; box-shadow: 0 20px 60px #0008; }
+		canvas { display: block; width: 100%; height: min(62vh, 550px); min-height: 320px; }
+		.legend { position: absolute; top: 14px; left: 16px; display: grid; gap: 7px; color: #d5def0; font-size: .8rem; pointer-events: none; }
+		.legend span { display: flex; align-items: center; gap: 8px; }
+		.particle-key { width: 9px; height: 9px; border-radius: 50%; background: #63e7ff; box-shadow: 0 0 10px #63e7ff; }
+		.wave-key { width: 18px; height: 2px; background: #a68bff; }
+		.controls { display: flex; flex-wrap: wrap; align-items: center; gap: 12px 20px; padding: 14px 16px; border: 1px solid #293653; border-top: 0; border-radius: 0 0 16px 16px; background: #10172a; }
+		label { display: flex; align-items: center; gap: 8px; color: #d7deee; }
+		input[type="range"] { width: 115px; accent-color: #63e7ff; }
+		output { min-width: 2.7em; color: #63e7ff; font-variant-numeric: tabular-nums; }
+		button { border: 1px solid #53627d; border-radius: 8px; padding: 7px 13px; background: #17223b; color: inherit; font: inherit; cursor: pointer; }
+		button:hover { border-color: #63e7ff; }
+		.note { margin: 11px 2px 0; color: #aab5cd; font-size: .82rem; }
+		@media (max-width: 600px) { body { padding: 14px; } header { align-items: flex-start; flex-direction: column; } canvas { min-height: 300px; } }
+	</style>
+</head>
+<body>
+	<main>
+		<header>
+			<div><h1>Graviphoton field</h1><p>An interactive, conceptual wave-and-particle visualization</p></div>
+			<span class="tag">ILLUSTRATIVE SIMULATION</span>
+		</header>
+		<section class="stage" aria-label="Animated conceptual field visualization">
+			<canvas id="scene" aria-label="Field waves and luminous markers around a central mass"></canvas>
+			<div class="legend"><span><i class="particle-key"></i>visualized field markers</span><span><i class="wave-key"></i>field disturbance</span></div>
+		</section>
+		<section class="controls" aria-label="Simulation controls">
+			<label>Field strength <input id="strength" type="range" min="0.5" max="2" step="0.1" value="1"><output id="strengthValue">1.0×</output></label>
+			<label>Wave speed <input id="speed" type="range" min="0.4" max="2" step="0.1" value="1"><output id="speedValue">1.0×</output></label>
+			<button id="toggle" type="button">Pause</button>
+			<button id="reset" type="button">Reset</button>
+		</section>
+		<p class="note">“Graviphoton” is hypothetical in this context. This artwork is not a validated physical model; the waves and marker paths are illustrative.</p>
+	</main>
+	<script>
+		(() => {
+			const canvas = document.getElementById('scene');
+			const ctx = canvas.getContext('2d');
+			const strength = document.getElementById('strength');
+			const speed = document.getElementById('speed');
+			const toggle = document.getElementById('toggle');
+			const particles = Array.from({ length: 100 }, () => ({
+				angle: Math.random() * Math.PI * 2,
+				radius: 42 + Math.random() * 230,
+				orbit: 0.0007 + Math.random() * 0.0015,
+				size: 0.8 + Math.random() * 1.8,
+				phase: Math.random() * Math.PI * 2,
+				violet: Math.random() > 0.55
+			}));
+			let width = 0, height = 0, elapsed = 0, previous = 0, playing = true;
+
+			function resize() {
+				const bounds = canvas.getBoundingClientRect();
+				const dpr = Math.min(window.devicePixelRatio || 1, 2);
+				width = bounds.width;
+				height = bounds.height;
+				canvas.width = Math.round(width * dpr);
+				canvas.height = Math.round(height * dpr);
+				ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
+			}
+
+			function frame(now) {
+				const dt = Math.min(50, previous ? now - previous : 16);
+				previous = now;
+				if (playing) elapsed += dt * 0.001 * Number(speed.value);
+				ctx.clearRect(0, 0, width, height);
+				const cx = width / 2, cy = height * 0.53;
+				const scale = Math.min(width / 760, height / 420, 1.2);
+				const intensity = Number(strength.value);
+
+				// Sparse stars add depth without interfering with the field animation.
+				for (let i = 0; i < 70; i++) {
+					const x = (i * 197.3 + 31) % width;
+					const y = (i * 113.7 + 19) % height;
+					ctx.globalAlpha = 0.12 + 0.16 * (0.5 + 0.5 * Math.sin(elapsed + i));
+					ctx.fillStyle = '#d6e5ff';
+					ctx.fillRect(x, y, 1.2, 1.2);
+				}
+				ctx.globalAlpha = 1;
+
+				// Expanding rings depict a changing field, not literal physical trajectories.
+				for (let i = 0; i < 5; i++) {
+					const radius = ((elapsed * 38 * intensity + i * 95) % 520) * scale;
+					const fade = 1 - (radius / (520 * scale));
+					ctx.beginPath();
+					ctx.ellipse(cx, cy, radius * 1.4, radius * 0.78, 0, 0, Math.PI * 2);
+					ctx.strokeStyle = `rgba(166,139,255,${0.04 + Math.max(0, fade) * 0.15})`;
+					ctx.lineWidth = 1.2 * scale;
+					ctx.stroke();
+				}
+
+				// Curved field lines around the central mass.
+				for (let k = 0; k < 14; k++) {
+					const base = k * Math.PI / 7 + elapsed * 0.08;
+					ctx.beginPath();
+					for (let j = 0; j <= 70; j++) {
+						const u = j / 70;
+						const radius = (38 + u * Math.min(width, height) * 0.44) * scale;
+						const angle = base + (1 - u) * 0.55 * intensity * Math.sin(u * Math.PI * 2 + elapsed * 0.45);
+						const x = cx + Math.cos(angle) * radius;
+						const y = cy + Math.sin(angle) * radius * 0.58;
+						if (j === 0) ctx.moveTo(x, y); else ctx.lineTo(x, y);
+					}
+					ctx.strokeStyle = 'rgba(99,231,255,0.12)';
+					ctx.lineWidth = 0.8;
+					ctx.stroke();
+				}
+
+				// Luminous markers orbit in a flattened perspective.
+				for (const particle of particles) {
+					const angle = particle.angle + elapsed * particle.orbit * 60 * (0.8 + intensity * 0.2);
+					const radius = particle.radius * scale;
+					const x = cx + Math.cos(angle) * radius;
+					const y = cy + Math.sin(angle) * radius * 0.58;
+					const pulse = 0.65 + 0.35 * Math.sin(elapsed * 2 + particle.phase);
+					ctx.beginPath();
+					ctx.arc(x, y, particle.size * scale * pulse, 0, Math.PI * 2);
+					ctx.fillStyle = particle.violet ? '#b6a4ff' : '#91f4ff';
+					ctx.shadowColor = ctx.fillStyle;
+					ctx.shadowBlur = 9 * scale;
+					ctx.fill();
+					ctx.shadowBlur = 0;
+				}
+
+				// Central mass and soft halo.
+				const halo = ctx.createRadialGradient(cx, cy, 2, cx, cy, 62 * scale);
+				halo.addColorStop(0, 'rgba(255,244,204,0.95)');
+				halo.addColorStop(0.14, 'rgba(99,231,255,0.6)');
+				halo.addColorStop(0.45, 'rgba(107,83,205,0.2)');
+				halo.addColorStop(1, 'rgba(7,11,24,0)');
+				ctx.fillStyle = halo;
+				ctx.beginPath(); ctx.arc(cx, cy, 62 * scale, 0, Math.PI * 2); ctx.fill();
+				ctx.beginPath(); ctx.arc(cx, cy, 10 * scale, 0, Math.PI * 2);
+				ctx.fillStyle = '#070912'; ctx.fill();
+				ctx.strokeStyle = '#d8d1ff'; ctx.lineWidth = 1.4; ctx.stroke();
+				ctx.fillStyle = '#d7def0';
+				ctx.font = `${12 * scale}px system-ui`;
+				ctx.textAlign = 'center';
+				ctx.fillText('central mass', cx, cy + 29 * scale);
+
+				requestAnimationFrame(frame);
+			}
+
+			strength.addEventListener('input', () => {
+				document.getElementById('strengthValue').value = `${Number(strength.value).toFixed(1)}×`;
+			});
+			speed.addEventListener('input', () => {
+				document.getElementById('speedValue').value = `${Number(speed.value).toFixed(1)}×`;
+			});
+			toggle.addEventListener('click', () => {
+				playing = !playing;
+				toggle.textContent = playing ? 'Pause' : 'Resume';
+			});
+			document.getElementById('reset').addEventListener('click', () => {
+				elapsed = 0;
+				strength.value = '1';
+				speed.value = '1';
+				document.getElementById('strengthValue').value = '1.0×';
+				document.getElementById('speedValue').value = '1.0×';
+				playing = true;
+				toggle.textContent = 'Pause';
+			});
+			window.addEventListener('resize', resize);
+			resize();
+			requestAnimationFrame(frame);
+		})();
+	</script>
+</body>
+</html>

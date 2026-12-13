@@ -1,0 +1,187 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+	<meta charset="UTF-8">
+	<meta name="viewport" content="width=device-width, initial-scale=1.0">
+	<meta name="theme-color" content="#07111f">
+	<title>Boson — Field Excitation Simulation</title>
+	<style>
+		:root {
+			color-scheme: dark;
+			--bg: #07111f;
+			--panel: rgba(13, 27, 45, .84);
+			--line: rgba(154, 190, 225, .16);
+			--text: #eef6ff;
+			--muted: #9aadc2;
+			--cyan: #58e3f2;
+			--violet: #ad8cff;
+		}
+		* { box-sizing: border-box; }
+		body {
+			margin: 0;
+			min-height: 100vh;
+			color: var(--text);
+			background: radial-gradient(ellipse at 50% 35%, #122a45 0%, var(--bg) 67%);
+			font: 15px/1.5 system-ui, -apple-system, Segoe UI, sans-serif;
+		}
+		.page { width: min(1120px, calc(100% - 36px)); margin: 0 auto; padding: 38px 0 32px; }
+		header { display: flex; align-items: flex-end; justify-content: space-between; gap: 20px; margin-bottom: 20px; }
+		.eyebrow { color: var(--cyan); font-size: .73rem; font-weight: 750; letter-spacing: .19em; text-transform: uppercase; }
+		h1 { margin: 5px 0 0; font-size: clamp(2rem, 5vw, 3.2rem); line-height: 1.05; letter-spacing: -.045em; }
+		.intro { max-width: 430px; margin: 0; color: var(--muted); }
+		.stage {
+			position: relative; overflow: hidden; min-height: 440px; height: min(60vh, 590px);
+			border: 1px solid var(--line); border-radius: 20px;
+			background: radial-gradient(ellipse at 50% 50%, rgba(35, 75, 110, .28), rgba(4, 12, 23, .7) 70%);
+			box-shadow: 0 24px 80px #0005, inset 0 0 70px #0005;
+		}
+		canvas { display: block; width: 100%; height: 100%; }
+		.stage-label { position: absolute; top: 18px; left: 20px; color: #b6c8dc; font-size: .75rem; letter-spacing: .12em; text-transform: uppercase; pointer-events: none; }
+		.legend { position: absolute; right: 20px; top: 18px; display: flex; gap: 14px; color: #b6c8dc; font-size: .76rem; pointer-events: none; }
+		.legend span { display: flex; align-items: center; gap: 6px; }
+		.dot { width: 8px; height: 8px; border-radius: 50%; background: var(--cyan); box-shadow: 0 0 10px currentColor; }
+		.dot.violet { background: var(--violet); }
+		.controls { display: grid; grid-template-columns: auto minmax(180px, 1fr) auto; align-items: center; gap: 20px; padding: 17px 19px; margin-top: 12px; border: 1px solid var(--line); border-radius: 14px; background: var(--panel); }
+		button { min-width: 112px; padding: 10px 15px; border: 1px solid #58e3f270; border-radius: 9px; color: var(--text); background: #58e3f214; font: inherit; font-weight: 650; cursor: pointer; transition: background .2s, transform .2s; }
+		button:hover { background: #58e3f22b; }
+		button:active { transform: scale(.97); }
+		button:focus-visible, input:focus-visible { outline: 2px solid var(--cyan); outline-offset: 3px; }
+		.energy { display: grid; grid-template-columns: auto 1fr auto; align-items: center; gap: 12px; color: var(--muted); font-size: .85rem; }
+		input[type="range"] { width: 100%; accent-color: var(--cyan); }
+		output { min-width: 48px; color: var(--text); text-align: right; font-variant-numeric: tabular-nums; }
+		.readout { color: var(--muted); font-size: .8rem; text-align: right; white-space: nowrap; }
+		.readout strong { display: block; color: var(--cyan); font-size: .95rem; font-weight: 650; }
+		.note { margin: 14px 3px 0; color: #899db3; font-size: .83rem; }
+		@media (max-width: 680px) {
+			.page { width: min(100% - 24px, 560px); padding-top: 25px; }
+			header { display: block; }
+			.intro { margin-top: 12px; }
+			.stage { min-height: 370px; height: 52vh; }
+			.controls { grid-template-columns: auto 1fr; gap: 15px; }
+			.readout { grid-column: 1 / -1; display: flex; justify-content: space-between; align-items: center; text-align: left; }
+			.readout strong { display: inline; }
+			.legend { top: auto; right: 14px; bottom: 14px; }
+			.stage-label { top: 14px; left: 14px; }
+		}
+		@media (prefers-reduced-motion: reduce) { *, *::before, *::after { scroll-behavior: auto !important; } }
+	</style>
+</head>
+<body>
+	<main class="page">
+		<header>
+			<div>
+				<div class="eyebrow">Particle physics · interactive model</div>
+				<h1>The boson in a field</h1>
+			</div>
+			<p class="intro">Explore a simplified Higgs-field excitation. Adjust the collision energy and watch a localized ripple form and travel through the field.</p>
+		</header>
+
+		<section class="stage" aria-label="Animated visualization of a boson excitation moving through a field">
+			<canvas id="simulation" aria-hidden="true"></canvas>
+			<div class="stage-label">Higgs field · conceptual visualization</div>
+			<div class="legend"><span><i class="dot"></i> Field</span><span><i class="dot violet"></i> Excitation</span></div>
+		</section>
+
+		<section class="controls" aria-label="Simulation controls">
+			<button id="toggle" type="button" aria-pressed="false">Pause simulation</button>
+			<label class="energy" for="energy">
+				<span>Collision energy</span>
+				<input id="energy" type="range" min="1" max="10" value="6">
+				<output id="energyValue" for="energy">6.0 TeV</output>
+			</label>
+			<div class="readout"><span>Model state</span><strong id="state">Excitation forming</strong></div>
+		</section>
+		<p class="note">Illustrative only: bosons are quantum field excitations; this animation is not to scale and does not depict a real collision.</p>
+	</main>
+	<script>
+		(() => {
+			const canvas = document.getElementById('simulation');
+			const ctx = canvas.getContext('2d');
+			const energy = document.getElementById('energy');
+			const energyValue = document.getElementById('energyValue');
+			const toggle = document.getElementById('toggle');
+			const stateLabel = document.getElementById('state');
+			let width = 0, height = 0, dpr = 1, time = 0, paused = false, last = 0;
+			let particles = [];
+
+			function resize() {
+				const rect = canvas.getBoundingClientRect();
+				dpr = Math.min(window.devicePixelRatio || 1, 2);
+				width = rect.width; height = rect.height;
+				canvas.width = Math.round(width * dpr);
+				canvas.height = Math.round(height * dpr);
+				ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
+			}
+			function draw(now) {
+				requestAnimationFrame(draw);
+				if (!last) last = now;
+				const dt = Math.min((now - last) / 1000, .04);
+				last = now;
+				if (!paused) time += dt * (.55 + Number(energy.value) * .075);
+				const e = Number(energy.value) / 10;
+				const cx = width * .5, cy = height * .53;
+				ctx.clearRect(0, 0, width, height);
+
+				// A rippling field represented by softly pulsing lattice points.
+				const spacing = Math.max(27, Math.min(37, width / 25));
+				for (let y = 55; y < height - 20; y += spacing) {
+					for (let x = 20; x < width - 10; x += spacing) {
+						const dx = x - cx, dy = y - cy;
+						const dist = Math.hypot(dx, dy);
+						const wave = Math.sin(dist * .045 - time * 2.4) * Math.exp(-dist / (145 + e * 75));
+						const shimmer = Math.sin(x * .025 + y * .02 + time) * .12;
+						const radius = 1.1 + Math.max(0, wave) * (2.1 + e * 2.1);
+						ctx.beginPath(); ctx.arc(x, y, radius, 0, Math.PI * 2);
+						ctx.fillStyle = `rgba(88, 227, 242, ${.16 + Math.max(0, wave) * .44 + shimmer})`;
+						ctx.fill();
+					}
+				}
+
+				// Expanding rings visualize the disturbance propagating through the field.
+				for (let i = 0; i < 3; i++) {
+					const radius = ((time * (34 + e * 23) + i * 70) % 310);
+					const alpha = Math.max(0, 1 - radius / 310) * .21;
+					ctx.beginPath(); ctx.arc(cx, cy, radius, 0, Math.PI * 2);
+					ctx.strokeStyle = `rgba(173, 140, 255, ${alpha})`;
+					ctx.lineWidth = 1.2; ctx.stroke();
+				}
+
+				// Boson-like excitation and its conceptual decay products.
+				const pulse = 1 + .11 * Math.sin(time * 4);
+				const core = 12 * pulse + e * 7;
+				const glow = ctx.createRadialGradient(cx, cy, 1, cx, cy, core * 4.5);
+				glow.addColorStop(0, 'rgba(205, 178, 255, .85)');
+				glow.addColorStop(.24, 'rgba(173, 140, 255, .35)');
+				glow.addColorStop(1, 'rgba(173, 140, 255, 0)');
+				ctx.fillStyle = glow; ctx.beginPath(); ctx.arc(cx, cy, core * 4.5, 0, Math.PI * 2); ctx.fill();
+				ctx.beginPath(); ctx.arc(cx, cy, core, 0, Math.PI * 2);
+				ctx.fillStyle = '#d5c2ff'; ctx.shadowColor = '#ad8cff'; ctx.shadowBlur = 24;
+				ctx.fill(); ctx.shadowBlur = 0;
+
+				if (time % 8 < 5) {
+					const orbit = time * (1.05 + e * .4);
+					for (let i = 0; i < 2; i++) {
+						const a = orbit + i * Math.PI;
+						const px = cx + Math.cos(a) * (55 + e * 25);
+						const py = cy + Math.sin(a) * (32 + e * 14);
+						ctx.beginPath(); ctx.moveTo(cx, cy); ctx.lineTo(px, py);
+						ctx.strokeStyle = 'rgba(173, 140, 255, .24)'; ctx.lineWidth = 1; ctx.stroke();
+						ctx.beginPath(); ctx.arc(px, py, 4.2, 0, Math.PI * 2);
+						ctx.fillStyle = i ? '#58e3f2' : '#f0a8ff'; ctx.shadowColor = ctx.fillStyle; ctx.shadowBlur = 12; ctx.fill(); ctx.shadowBlur = 0;
+					}
+				}
+				stateLabel.textContent = time % 8 < 5 ? 'Excitation forming' : 'Field ripple spreading';
+			}
+
+			energy.addEventListener('input', () => { energyValue.value = `${Number(energy.value).toFixed(1)} TeV`; });
+			toggle.addEventListener('click', () => {
+				paused = !paused;
+				toggle.textContent = paused ? 'Resume simulation' : 'Pause simulation';
+				toggle.setAttribute('aria-pressed', String(paused));
+			});
+			window.addEventListener('resize', resize);
+			resize(); requestAnimationFrame(draw);
+		})();
+	</script>
+</body>
+</html>

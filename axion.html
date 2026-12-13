@@ -1,0 +1,244 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+	<meta charset="UTF-8">
+	<meta name="viewport" content="width=device-width, initial-scale=1.0">
+	<title>Axion Field — Interactive Simulation</title>
+	<style>
+		:root {
+			color-scheme: dark;
+			--bg: #080d19;
+			--panel: rgba(15, 24, 43, .88);
+			--line: rgba(151, 185, 231, .16);
+			--text: #edf4ff;
+			--muted: #91a2bd;
+			--cyan: #62e5ee;
+			--violet: #ad8bff;
+		}
+		* { box-sizing: border-box; }
+		body {
+			margin: 0;
+			min-height: 100vh;
+			background: radial-gradient(ellipse at 50% 42%, #152344 0, var(--bg) 67%);
+			color: var(--text);
+			font: 15px/1.5 system-ui, -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif;
+		}
+		main { width: min(1120px, calc(100% - 32px)); margin: 0 auto; padding: 38px 0 28px; }
+		header { margin: 0 0 20px; }
+		.eyebrow { color: var(--cyan); font-size: .75rem; font-weight: 700; letter-spacing: .18em; text-transform: uppercase; }
+		h1 { margin: 5px 0 4px; font-size: clamp(1.7rem, 4vw, 2.5rem); letter-spacing: -.04em; }
+		header p { margin: 0; color: var(--muted); }
+		.sim {
+			overflow: hidden;
+			border: 1px solid var(--line);
+			border-radius: 18px;
+			background: linear-gradient(145deg, rgba(20, 32, 57, .92), rgba(8, 14, 27, .96));
+			box-shadow: 0 24px 80px #0007;
+		}
+		.canvas-wrap { position: relative; height: clamp(300px, 52vw, 520px); }
+		canvas { display: block; width: 100%; height: 100%; }
+		.canvas-label {
+			position: absolute; top: 18px; left: 20px; color: #b7c8e3;
+			font-size: .72rem; letter-spacing: .13em; text-transform: uppercase; pointer-events: none;
+		}
+		.legend { position: absolute; right: 20px; top: 17px; display: flex; gap: 16px; color: #bdc9dc; font-size: .75rem; }
+		.legend span { display: flex; align-items: center; gap: 7px; }
+		.dot { width: 8px; height: 8px; border-radius: 50%; display: inline-block; background: var(--violet); box-shadow: 0 0 12px currentColor; }
+		.dot.photon { background: var(--cyan); }
+		.controls {
+			display: grid; grid-template-columns: repeat(3, minmax(150px, 1fr)) auto;
+			gap: 20px; align-items: end; padding: 20px 22px 22px; border-top: 1px solid var(--line);
+			background: rgba(5, 10, 20, .35);
+		}
+		.control label { display: flex; justify-content: space-between; gap: 10px; margin-bottom: 8px; color: #cbd7e9; font-size: .82rem; }
+		output { color: var(--cyan); font-variant-numeric: tabular-nums; }
+		input[type="range"] { width: 100%; accent-color: var(--cyan); cursor: pointer; }
+		button {
+			min-width: 104px; padding: 10px 16px; border: 1px solid rgba(98, 229, 238, .48); border-radius: 9px;
+			background: rgba(98, 229, 238, .11); color: var(--text); font: inherit; font-weight: 650; cursor: pointer;
+		}
+		button:hover { background: rgba(98, 229, 238, .2); }
+		button:focus-visible, input:focus-visible { outline: 2px solid white; outline-offset: 3px; }
+		.notes { display: grid; grid-template-columns: 1.15fr 1fr; gap: 14px; margin-top: 14px; }
+		.note { padding: 14px 16px; border: 1px solid var(--line); border-radius: 12px; background: var(--panel); color: var(--muted); font-size: .84rem; }
+		.note strong { color: var(--text); }
+		@media (max-width: 700px) {
+			main { padding-top: 24px; }
+			.controls { grid-template-columns: 1fr 1fr; gap: 18px 14px; }
+			.controls button { grid-column: span 2; }
+			.notes { grid-template-columns: 1fr; }
+			.legend { top: auto; right: 14px; bottom: 14px; }
+			.canvas-label { left: 14px; top: 14px; }
+		}
+		@media (prefers-reduced-motion: reduce) { *, *::before, *::after { scroll-behavior: auto !important; } }
+	</style>
+</head>
+<body>
+	<main>
+		<header>
+			<div class="eyebrow">Particle physics · interactive visualization</div>
+			<h1>Axion Field</h1>
+			<p>Explore a simplified axion-like field and its hypothetical conversion into photons in a magnetic region.</p>
+		</header>
+
+		<section class="sim" aria-label="Axion field simulation">
+			<div class="canvas-wrap">
+				<canvas id="scene" aria-label="Animated visualization of a rippling axion field and photon conversion"></canvas>
+				<div class="canvas-label">Illustrative field view</div>
+				<div class="legend" aria-hidden="true"><span><i class="dot"></i> Axion field</span><span><i class="dot photon"></i> Photon signal</span></div>
+			</div>
+			<div class="controls">
+				<div class="control">
+					<label for="mass">Field frequency <output id="massValue">1.2</output></label>
+					<input id="mass" type="range" min="0.4" max="3" value="1.2" step="0.1">
+				</div>
+				<div class="control">
+					<label for="strength">Field amplitude <output id="strengthValue">65%</output></label>
+					<input id="strength" type="range" min="20" max="100" value="65" step="1">
+				</div>
+				<div class="control">
+					<label for="magnet">Magnetic field <output id="magnetValue">70%</output></label>
+					<input id="magnet" type="range" min="0" max="100" value="70" step="1">
+				</div>
+				<button id="toggle" type="button" aria-pressed="false">Pause</button>
+			</div>
+		</section>
+
+		<section class="notes" aria-label="Simulation notes">
+			<div class="note"><strong>What you're seeing:</strong> The moving surface represents a toy scalar field oscillating through space. Bright pulses indicate a possible photon-like signal in the shaded magnetic region.</div>
+			<div class="note"><strong>Important:</strong> This is a conceptual animation, not a numerical solution or a prediction of axion detection rates. Axions remain hypothetical.</div>
+		</section>
+	</main>
+	<script>
+		(() => {
+			const canvas = document.getElementById('scene');
+			const ctx = canvas.getContext('2d');
+			const mass = document.getElementById('mass');
+			const strength = document.getElementById('strength');
+			const magnet = document.getElementById('magnet');
+			const toggle = document.getElementById('toggle');
+			const reducedMotion = window.matchMedia('(prefers-reduced-motion: reduce)');
+			let width = 0, height = 0, dpr = 1, time = 0, last = 0, running = !reducedMotion.matches;
+
+			function resize() {
+				const rect = canvas.getBoundingClientRect();
+				dpr = Math.min(window.devicePixelRatio || 1, 2);
+				width = rect.width; height = rect.height;
+				canvas.width = Math.round(width * dpr);
+				canvas.height = Math.round(height * dpr);
+				ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
+			}
+
+			function draw(timestamp) {
+				if (!last) last = timestamp;
+				const dt = Math.min((timestamp - last) / 1000, .05);
+				last = timestamp;
+				if (running) time += dt;
+				ctx.clearRect(0, 0, width, height);
+
+				const cx = width * .5, horizon = height * .37;
+				const amp = Number(strength.value) / 100;
+				const freq = Number(mass.value);
+				const field = Number(magnet.value) / 100;
+				const gridColor = 'rgba(116, 153, 202, .13)';
+
+				// Magnetic conversion region
+				const regionX = width * .59, regionW = width * .24;
+				const magnetGlow = ctx.createLinearGradient(regionX, 0, regionX + regionW, 0);
+				magnetGlow.addColorStop(0, 'rgba(98,229,238,0)');
+				magnetGlow.addColorStop(.5, `rgba(98,229,238,${.035 + field * .12})`);
+				magnetGlow.addColorStop(1, 'rgba(98,229,238,0)');
+				ctx.fillStyle = magnetGlow;
+				ctx.fillRect(regionX, horizon - 14, regionW, height - horizon + 14);
+				ctx.strokeStyle = `rgba(98,229,238,${.18 + field * .28})`;
+				ctx.setLineDash([5, 7]);
+				ctx.strokeRect(regionX + 8, horizon + 4, regionW - 16, height - horizon - 26);
+				ctx.setLineDash([]);
+				ctx.fillStyle = 'rgba(169, 214, 231, .7)';
+				ctx.font = '11px system-ui, sans-serif';
+				ctx.textAlign = 'center';
+				ctx.fillText('MAGNETIC REGION', regionX + regionW / 2, horizon + 22);
+
+				// Perspective grid
+				ctx.strokeStyle = gridColor;
+				ctx.lineWidth = 1;
+				for (let i = -10; i <= 10; i++) {
+					const x = cx + i * width * .055;
+					ctx.beginPath(); ctx.moveTo(cx + (x - cx) * .15, horizon); ctx.lineTo(x, height); ctx.stroke();
+				}
+				for (let j = 0; j < 11; j++) {
+					const p = j / 10;
+					const y = horizon + Math.pow(p, 1.65) * (height - horizon);
+					ctx.beginPath(); ctx.moveTo(width * .12 + p * width * .04, y); ctx.lineTo(width * .88 - p * width * .04, y); ctx.stroke();
+				}
+
+				// Oscillating axion-like field surface
+				const cols = Math.max(50, Math.floor(width / 9));
+				const rows = 29;
+				for (let row = rows; row >= 0; row--) {
+					const depth = row / rows;
+					const yBase = horizon + Math.pow(depth, 1.65) * (height - horizon - 14);
+					const perspective = .18 + depth * .82;
+					ctx.beginPath();
+					for (let col = 0; col <= cols; col++) {
+						const u = col / cols;
+						const x = width * (.12 + .76 * u);
+						const wave = Math.sin(u * Math.PI * 8 * freq - time * (1.4 + freq) + row * .17)
+							+ .35 * Math.sin(u * Math.PI * 3 * freq + time * .8 + row * .11);
+						const y = yBase + wave * amp * 11 * perspective;
+						if (col === 0) ctx.moveTo(x, y); else ctx.lineTo(x, y);
+					}
+					const alpha = .12 + depth * .45;
+					ctx.strokeStyle = `rgba(173,139,255,${alpha})`;
+					ctx.lineWidth = .7 + depth * 1.1;
+					ctx.stroke();
+				}
+
+				// A pulsing, illustrative conversion signal
+				const signalX = regionX + regionW * .53;
+				const pulse = (time * (.34 + freq * .11)) % 1;
+				const signalY = horizon + 49 + pulse * Math.max(70, height - horizon - 100);
+				const visibility = field * amp;
+				if (visibility > 0) {
+					const glow = ctx.createRadialGradient(signalX, signalY, 1, signalX, signalY, 26 + visibility * 32);
+					glow.addColorStop(0, `rgba(140,250,255,${.85 * visibility})`);
+					glow.addColorStop(.22, `rgba(98,229,238,${.38 * visibility})`);
+					glow.addColorStop(1, 'rgba(98,229,238,0)');
+					ctx.fillStyle = glow;
+					ctx.beginPath(); ctx.arc(signalX, signalY, 26 + visibility * 32, 0, Math.PI * 2); ctx.fill();
+					ctx.fillStyle = `rgba(210,255,255,${.45 + .5 * visibility})`;
+					ctx.beginPath(); ctx.arc(signalX, signalY, 2.5 + visibility * 2, 0, Math.PI * 2); ctx.fill();
+					ctx.strokeStyle = `rgba(98,229,238,${.15 + visibility * .4})`;
+					ctx.beginPath(); ctx.moveTo(signalX, signalY); ctx.lineTo(width * .91, signalY - 13); ctx.stroke();
+				}
+
+				// Small star-like reference points
+				for (let i = 0; i < 34; i++) {
+					const x = (i * 97.31 % width);
+					const y = (i * 53.17 % Math.max(1, horizon - 20)) + 18;
+					const twinkle = .25 + .45 * (Math.sin(time * 1.4 + i) + 1) / 2;
+					ctx.fillStyle = `rgba(202,220,255,${twinkle})`;
+					ctx.fillRect(x, y, i % 7 === 0 ? 2 : 1, i % 7 === 0 ? 2 : 1);
+				}
+
+				requestAnimationFrame(draw);
+			}
+
+			function updateLabels() {
+				document.getElementById('massValue').textContent = Number(mass.value).toFixed(1);
+				document.getElementById('strengthValue').textContent = `${strength.value}%`;
+				document.getElementById('magnetValue').textContent = `${magnet.value}%`;
+			}
+
+			[mass, strength, magnet].forEach(input => input.addEventListener('input', updateLabels));
+			toggle.addEventListener('click', () => {
+				running = !running;
+				toggle.textContent = running ? 'Pause' : 'Resume';
+				toggle.setAttribute('aria-pressed', String(!running));
+			});
+			window.addEventListener('resize', resize);
+			resize(); updateLabels(); requestAnimationFrame(draw);
+		})();
+	</script>
+</body>
+</html>

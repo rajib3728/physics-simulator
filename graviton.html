@@ -1,0 +1,77 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+	<meta charset="UTF-8">
+	<meta name="viewport" content="width=device-width, initial-scale=1">
+	<title>Graviton | Spacetime Simulation</title>
+	<style>
+		*{box-sizing:border-box} body{margin:0;overflow:hidden;background:#070b18;color:#edf3ff;font:15px system-ui,-apple-system,"Segoe UI",sans-serif}
+		canvas{position:fixed;inset:0;width:100%;height:100%}.overlay{position:fixed;inset:0;pointer-events:none;background:radial-gradient(ellipse at center,transparent 25%,#070b1880 100%)}
+		header{position:fixed;top:24px;left:28px;right:28px;display:flex;justify-content:space-between;align-items:center}
+		.brand{font-size:13px;font-weight:700;letter-spacing:.2em}.brand small{display:block;margin-top:4px;color:#91a1c2;font-size:10px;font-weight:400;letter-spacing:.14em;text-transform:uppercase}
+		.live{color:#8cebd1;font-size:10px;letter-spacing:.14em;text-transform:uppercase}.live:before{content:"";display:inline-block;width:6px;height:6px;margin-right:8px;border-radius:50%;background:#76edc5;box-shadow:0 0 9px #76edc5}
+		.intro{position:fixed;bottom:30px;left:30px;max-width:320px;pointer-events:none}.intro span{color:#70e7ff;font-size:10px;letter-spacing:.2em;text-transform:uppercase}.intro h1{margin:8px 0;font-size:clamp(25px,4vw,38px);font-weight:500;letter-spacing:-.04em}.intro p{margin:0;color:#a5b1ca;font-size:12px;line-height:1.6}
+		.panel{position:fixed;right:24px;bottom:24px;width:270px;padding:17px;border:1px solid #a7c1ff25;border-radius:13px;background:#10182bd9;backdrop-filter:blur(16px)}
+		.panel h2{margin:0 0 15px;font-size:11px;letter-spacing:.15em;text-transform:uppercase}.row{margin:13px 0}.label{display:flex;justify-content:space-between;margin-bottom:7px;color:#c2cce0;font-size:11px}.label output{color:#70e7ff}input{width:100%;accent-color:#70e7ff;cursor:pointer}
+		.buttons{display:flex;gap:8px;margin-top:16px}button{flex:1;padding:9px;border:1px solid #a7c1ff30;border-radius:7px;background:#ffffff0a;color:#edf3ff;cursor:pointer}button:hover{border-color:#70e7ff}button.primary{background:#70e7ff;color:#071018;border-color:#70e7ff;font-weight:700}.note{margin:12px 0 0;color:#8290aa;font-size:9px;line-height:1.5}
+		@media(max-width:620px){header{top:17px;left:18px;right:18px}.intro{left:18px;bottom:218px;max-width:280px}.panel{left:12px;right:12px;bottom:12px;width:auto;padding:12px 15px}.row{display:inline-block;width:47%;margin:7px 2% 5px 0}.buttons{margin-top:10px}}
+	</style>
+</head>
+<body>
+	<canvas id="scene" aria-label="Conceptual animation of gravitational waves from orbiting bodies"></canvas>
+	<div class="overlay"></div>
+	<header><div class="brand">GRAVITON<small>Interactive field visualization</small></div><div class="live" id="status">Simulation running</div></header>
+	<section class="intro"><span>A glimpse of the unseen</span><h1>Ripples in spacetime</h1><p>Two massive bodies orbit and disturb the surrounding field. This is a conceptual illustration: gravitons are hypothetical and have not been detected.</p></section>
+	<section class="panel" aria-label="Simulation controls">
+		<h2>Wave parameters</h2>
+		<div class="row"><div class="label"><label for="speed">Orbital frequency</label><output id="speedOut">1.0×</output></div><input id="speed" type="range" min="0.5" max="2" step="0.1" value="1"></div>
+		<div class="row"><div class="label"><label for="amplitude">Wave amplitude</label><output id="ampOut">70%</output></div><input id="amplitude" type="range" min="20" max="100" step="5" value="70"></div>
+		<div class="buttons"><button class="primary" id="toggle">Pause</button><button id="reset">Reset</button></div>
+		<p class="note">Glowing dots are artistic markers, not measured particles or a physically exact model.</p>
+	</section>
+	<script>
+		(()=>{
+			const canvas=document.getElementById('scene'),ctx=canvas.getContext('2d');
+			const speed=document.getElementById('speed'),amp=document.getElementById('amplitude');
+			let w=0,h=0,dpr=1,time=0,last=0,paused=false,stars=[];
+			function resize(){
+				dpr=Math.min(devicePixelRatio||1,2);w=innerWidth;h=innerHeight;
+				canvas.width=w*dpr;canvas.height=h*dpr;ctx.setTransform(dpr,0,0,dpr,0,0);
+				let seed=391;const random=()=>((seed=(seed*16807)%2147483647)-1)/2147483646;
+				stars=Array.from({length:Math.floor(w*h/4200)},()=>({x:random()*w,y:random()*h,r:.3+random(),a:.12+random()*.4}));
+			}
+			function frame(now){
+				if(!last)last=now;const dt=Math.min((now-last)/1000,.05);last=now;if(!paused)time+=dt;
+				const cx=w/2,cy=h*.49,amount=Number(amp.value)/100,orbit=Math.min(w,h)*.105,phase=time*Number(speed.value)*.72;
+				ctx.clearRect(0,0,w,h);const bg=ctx.createRadialGradient(cx,cy,0,cx,cy,Math.max(w,h)*.72);bg.addColorStop(0,'#121b34');bg.addColorStop(1,'#070b18');ctx.fillStyle=bg;ctx.fillRect(0,0,w,h);
+				for(const s of stars){ctx.fillStyle=`rgba(193,217,255,${s.a})`;ctx.beginPath();ctx.arc(s.x,s.y,s.r,0,Math.PI*2);ctx.fill()}
+				// Draw a warped coordinate grid: the traveling distortion represents a gravity wave.
+				const spacing=Math.max(34,Math.min(52,w/24));
+				for(let family=0;family<2;family++)for(let line=-h;line<w+h;line+=spacing){
+					ctx.beginPath();let started=false;
+					for(let p=-h;p<2*h;p+=12){let x=family===0?line:p,y=family===0?p:line,dx=x-cx,dy=y-cy,r=Math.hypot(dx,dy)+1;
+						let wave=Math.sin(r*.035-time*3.2)*Math.exp(-r/340)*amount*15;
+						let bx=dx/r*wave,by=dy/r*wave;
+						for(const sign of [-1,1]){const ox=sign*Math.cos(phase)*orbit,oy=sign*Math.sin(phase)*orbit,u=x-cx-ox,v=y-cy-oy,d=u*u+v*v+1800,well=95/d;bx-=u*well;by-=v*well}
+						if(!started){ctx.moveTo(x+bx,y+by);started=true}else ctx.lineTo(x+bx,y+by)
+					}
+					ctx.strokeStyle=family?'rgba(147,126,244,.12)':'rgba(96,170,235,.14)';ctx.lineWidth=1;ctx.stroke();
+				}
+				// Expanding rings and symbolic quanta markers.
+				const maxR=Math.max(w,h)*.68;
+				for(let i=0;i<5;i++){const r=(time*75+i*maxR/5)%maxR;ctx.beginPath();ctx.arc(cx,cy,r,0,Math.PI*2);ctx.strokeStyle=`rgba(99,219,255,${(1-r/maxR)*.2*amount})`;ctx.lineWidth=1.5;ctx.stroke()}
+				for(let i=0;i<26;i++){const r=(time*62+i*31)%maxR,a=i*Math.PI*2/26+.18,fade=Math.max(0,1-r/maxR);ctx.fillStyle=`rgba(161,239,255,${fade*.72*amount})`;ctx.shadowColor='#68dcff';ctx.shadowBlur=7;ctx.beginPath();ctx.arc(cx+Math.cos(a)*r,cy+Math.sin(a)*r,1+fade,0,Math.PI*2);ctx.fill()}ctx.shadowBlur=0;
+				// Orbiting bodies with luminous halos and an orbit guide.
+				ctx.setLineDash([3,8]);ctx.strokeStyle='#c2cdff38';ctx.beginPath();ctx.ellipse(cx,cy,orbit,orbit*.55,phase,0,Math.PI*2);ctx.stroke();ctx.setLineDash([]);
+				for(const [sign,radius,color] of [[1,12,'#b5f5ff'],[-1,16,'#a49aff']]){const x=cx+sign*Math.cos(phase)*orbit,y=cy+sign*Math.sin(phase)*orbit;const glow=ctx.createRadialGradient(x,y,1,x,y,radius*4);glow.addColorStop(0,color+'bb');glow.addColorStop(.3,color+'35');glow.addColorStop(1,color+'00');ctx.fillStyle=glow;ctx.beginPath();ctx.arc(x,y,radius*4,0,Math.PI*2);ctx.fill();ctx.fillStyle=color;ctx.shadowColor=color;ctx.shadowBlur=18;ctx.beginPath();ctx.arc(x,y,radius*.7,0,Math.PI*2);ctx.fill()}ctx.shadowBlur=0;
+				requestAnimationFrame(frame);
+			}
+			speed.addEventListener('input',()=>document.getElementById('speedOut').value=Number(speed.value).toFixed(1)+'×');
+			amp.addEventListener('input',()=>document.getElementById('ampOut').value=amp.value+'%');
+			document.getElementById('toggle').addEventListener('click',e=>{paused=!paused;e.currentTarget.textContent=paused?'Resume':'Pause';document.getElementById('status').textContent=paused?'Simulation paused':'Simulation running'});
+			document.getElementById('reset').addEventListener('click',()=>{time=0;speed.value=1;amp.value=70;document.getElementById('speedOut').value='1.0×';document.getElementById('ampOut').value='70%';paused=false;document.getElementById('toggle').textContent='Pause';document.getElementById('status').textContent='Simulation running'});
+			addEventListener('resize',resize);resize();requestAnimationFrame(frame);
+		})();
+	</script>
+</body>
+</html>

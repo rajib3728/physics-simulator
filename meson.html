@@ -1,0 +1,157 @@
+<!doctype html>
+<html lang="en">
+<head>
+	<meta charset="utf-8">
+	<meta name="viewport" content="width=device-width, initial-scale=1">
+	<title>Meson Simulation</title>
+	<style>
+		:root { color-scheme: dark; --cyan:#62e5ff; --pink:#ff76b7; --gold:#ffd36d; --muted:#a9bad3; }
+		* { box-sizing:border-box; }
+		body {
+			margin:0; min-height:100vh; display:grid; place-items:center; padding:24px;
+			color:#eaf3ff; font:16px/1.5 system-ui,-apple-system,Segoe UI,sans-serif;
+			background:radial-gradient(ellipse at 50% 40%,#1a2c4c,#0b1325 55%,#060a14);
+		}
+		main { width:min(900px,100%); }
+		header { margin-bottom:16px; }
+		.eyebrow { color:var(--cyan); text-transform:uppercase; letter-spacing:.15em; font-size:.72rem; font-weight:700; }
+		h1 { margin:4px 0; font-size:clamp(1.8rem,5vw,2.5rem); letter-spacing:-.04em; }
+		header p { margin:0; color:var(--muted); }
+		.stage { overflow:hidden; border:1px solid #adcfff2b; border-radius:20px; background:linear-gradient(145deg,#121f39,#080e1c); box-shadow:0 24px 70px #0008; }
+		.visual { position:relative; }
+		canvas { display:block; width:100%; height:clamp(300px,52vw,450px); }
+		.label { position:absolute; top:15px; left:18px; color:#b7c8e3; font-size:.74rem; text-transform:uppercase; letter-spacing:.1em; }
+		.legend { position:absolute; top:14px; right:17px; display:flex; gap:13px; color:#c4d2e7; font-size:.76rem; }
+		.legend span { display:flex; align-items:center; gap:6px; }
+		.dot { width:9px; height:9px; border-radius:50%; }
+		.controls { display:flex; align-items:center; gap:12px; flex-wrap:wrap; padding:14px 17px; border-top:1px solid #adcfff20; background:#080e1bcc; }
+		button { padding:8px 14px; border:1px solid #79dfff55; border-radius:9px; background:#17314c; color:#eaf3ff; font:inherit; font-weight:650; cursor:pointer; }
+		button:hover { background:#204563; }
+		button:focus-visible,input:focus-visible { outline:2px solid var(--cyan); outline-offset:3px; }
+		.speed { display:flex; align-items:center; gap:9px; color:var(--muted); font-size:.85rem; }
+		input { width:min(180px,30vw); accent-color:var(--cyan); }
+		#speedValue { min-width:3em; color:#eaf3ff; }
+		#status { margin-left:auto; color:var(--muted); font-size:.82rem; }
+		.details { display:grid; grid-template-columns:1fr 1fr; gap:12px; margin-top:13px; }
+		article { padding:14px 16px; border:1px solid #adcfff20; border-radius:13px; background:#0f192fcc; }
+		h2 { margin:0 0 4px; font-size:.92rem; }
+		article p,.note { margin:0; color:var(--muted); font-size:.84rem; }
+		.note { margin:12px 2px 0; color:#8495ad; font-size:.75rem; }
+		@media(max-width:540px) { body{padding:16px 11px}.details{grid-template-columns:1fr}.legend{top:auto;bottom:12px;left:16px;right:auto}#status{width:100%;margin-left:0} }
+	</style>
+</head>
+<body>
+	<main>
+		<header>
+			<div class="eyebrow">Particle physics · interactive model</div>
+			<h1>Inside a meson</h1>
+			<p>A meson is a hadron made from a quark and an antiquark.</p>
+		</header>
+		<section class="stage" aria-label="Schematic meson animation">
+			<div class="visual">
+				<div class="label">Quark–antiquark pair</div>
+				<div class="legend" aria-hidden="true">
+					<span><i class="dot" style="background:var(--cyan)"></i>Quark</span>
+					<span><i class="dot" style="background:var(--pink)"></i>Antiquark</span>
+					<span><i class="dot" style="background:var(--gold)"></i>Gluon</span>
+				</div>
+				<canvas id="scene" role="img" aria-label="Animated quark and antiquark connected by a strong-interaction field"></canvas>
+			</div>
+			<div class="controls">
+				<button id="play" type="button" aria-pressed="false">Pause</button>
+				<button id="reset" type="button">Reset</button>
+				<label class="speed" for="speed">Speed
+					<input id="speed" type="range" min="0.25" max="2" step="0.05" value="1">
+					<span id="speedValue">1.00×</span>
+				</label>
+				<span id="status" aria-live="polite">In motion</span>
+			</div>
+		</section>
+		<section class="details" aria-label="Meson facts">
+			<article><h2>Quark–antiquark pair</h2><p>The orbiting symbols represent the two constituents. Their paths are illustrative, not literal particle trajectories.</p></article>
+			<article><h2>Strong interaction</h2><p>Quarks interact through gluons and carry color charge. A meson as a whole is color-neutral.</p></article>
+		</section>
+		<p class="note">Schematic only: particles are not tiny balls, and this drawing is not to scale.</p>
+	</main>
+	<script>
+		(() => {
+			const canvas = document.getElementById('scene');
+			const ctx = canvas.getContext('2d');
+			const playButton = document.getElementById('play');
+			const resetButton = document.getElementById('reset');
+			const speedSlider = document.getElementById('speed');
+			const speedValue = document.getElementById('speedValue');
+			const status = document.getElementById('status');
+			const reduceMotion = matchMedia('(prefers-reduced-motion: reduce)');
+			let w = 0, h = 0, t = 0, speed = 1, running = !reduceMotion.matches, previous = 0;
+			let stars = [];
+
+			function resize() {
+				const box = canvas.getBoundingClientRect();
+				const dpr = Math.min(devicePixelRatio || 1, 2);
+				w = box.width; h = box.height;
+				canvas.width = Math.round(w * dpr); canvas.height = Math.round(h * dpr);
+				ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
+				stars = Array.from({length:Math.floor(w*h/9000)},(_,i)=>({x:(i*173.7+37)%w,y:(i*97.3+61)%h,r:.5+(i%3)*.35,a:.18+(i%5)*.07}));
+				draw();
+			}
+
+			function drawParticle(x,y,color,label,phase) {
+				const radius=27*(1+.05*Math.sin(t*2.4+phase));
+				const glow=ctx.createRadialGradient(x,y,2,x,y,radius*2.5);
+				glow.addColorStop(0,color+'66'); glow.addColorStop(1,color+'00');
+				ctx.fillStyle=glow; ctx.beginPath(); ctx.arc(x,y,radius*2.5,0,Math.PI*2); ctx.fill();
+				ctx.fillStyle=color; ctx.beginPath(); ctx.arc(x,y,radius,0,Math.PI*2); ctx.fill();
+				ctx.strokeStyle='#ffffff88'; ctx.lineWidth=1.5; ctx.stroke();
+				ctx.fillStyle='#07101e'; ctx.font='700 18px system-ui,sans-serif';
+				ctx.textAlign='center'; ctx.textBaseline='middle'; ctx.fillText(label,x,y);
+			}
+
+			function draw() {
+				if(!w||!h) return;
+				ctx.clearRect(0,0,w,h);
+				stars.forEach(s=>{ctx.globalAlpha=s.a;ctx.fillStyle='#c9e6ff';ctx.beginPath();ctx.arc(s.x,s.y,s.r,0,Math.PI*2);ctx.fill();});
+				ctx.globalAlpha=1;
+				const cx=w/2,cy=h/2,ox=Math.min(w*.24,180),oy=Math.min(h*.2,78),a=t*1.15;
+				const qx=cx+Math.cos(a)*ox,qy=cy+Math.sin(a)*oy;
+				const ax=cx-Math.cos(a)*ox,ay=cy-Math.sin(a)*oy;
+
+				ctx.setLineDash([3,8]); ctx.strokeStyle='#afc8e52b'; ctx.lineWidth=1;
+				ctx.beginPath(); ctx.ellipse(cx,cy,ox,oy,0,0,Math.PI*2); ctx.stroke(); ctx.setLineDash([]);
+				const field=ctx.createLinearGradient(qx,qy,ax,ay);
+				field.addColorStop(0,'#62e5ff33'); field.addColorStop(.5,'#a78bfa99'); field.addColorStop(1,'#ff76b733');
+				ctx.strokeStyle=field; ctx.lineWidth=3+Math.sin(t*3)*.7; ctx.shadowBlur=18; ctx.shadowColor='#a78bfa';
+				ctx.beginPath(); ctx.moveTo(qx,qy); ctx.quadraticCurveTo(cx,cy+Math.sin(t*2)*16,ax,ay); ctx.stroke(); ctx.shadowBlur=0;
+
+				for(let i=0;i<3;i++) {
+					const u=(t*.38+i/3)%1,v=1-u;
+					const gx=v*v*qx+2*v*u*cx+u*u*ax;
+					const gy=v*v*qy+2*v*u*(cy+Math.sin(t*2)*16)+u*u*ay;
+					ctx.fillStyle='#ffd36d'; ctx.shadowBlur=15; ctx.shadowColor='#ffd36d';
+					ctx.beginPath(); ctx.arc(gx,gy,4,0,Math.PI*2); ctx.fill(); ctx.shadowBlur=0;
+				}
+				drawParticle(qx,qy,'#62e5ff','q',0);
+				drawParticle(ax,ay,'#ff76b7','q̄',Math.PI);
+				ctx.fillStyle='#d1def2'; ctx.font='12px system-ui,sans-serif'; ctx.textAlign='center';
+				ctx.fillText('strong interaction',cx,cy+oy+34);
+			}
+
+			function frame(now) {
+				if(running) { if(previous) t+=Math.min((now-previous)/1000,.05)*speed; draw(); }
+				previous=now; requestAnimationFrame(frame);
+			}
+			function updateControls() {
+				playButton.textContent=running?'Pause':'Play';
+				playButton.setAttribute('aria-pressed',String(!running));
+				status.textContent=running?'In motion':'Paused';
+			}
+			playButton.addEventListener('click',()=>{running=!running;updateControls();});
+			resetButton.addEventListener('click',()=>{t=0;draw();});
+			speedSlider.addEventListener('input',()=>{speed=Number(speedSlider.value);speedValue.textContent=speed.toFixed(2)+'×';});
+			reduceMotion.addEventListener?.('change',event=>{if(event.matches){running=false;updateControls();}});
+			window.addEventListener('resize',resize);
+			updateControls(); resize(); requestAnimationFrame(frame);
+		})();
+	</script>
+</body>
+</html>

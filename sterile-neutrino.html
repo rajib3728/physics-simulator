@@ -1,0 +1,284 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+	<meta charset="UTF-8">
+	<meta name="viewport" content="width=device-width, initial-scale=1.0">
+	<meta name="theme-color" content="#07111f">
+	<title>Sterile Neutrino Oscillation — Interactive Simulation</title>
+	<style>
+		:root {
+			color-scheme: dark;
+			--bg: #07111f;
+			--panel: #101d2d;
+			--line: #25364a;
+			--text: #e7f0fb;
+			--muted: #9aacc1;
+			--cyan: #45d9e8;
+			--violet: #bf91ff;
+			--green: #83e7b0;
+		}
+		* { box-sizing: border-box; }
+		body {
+			margin: 0;
+			min-height: 100vh;
+			padding: 28px 18px 40px;
+			color: var(--text);
+			background: radial-gradient(ellipse at 50% -20%, #172b45 0, var(--bg) 62%);
+			font: 15px/1.5 system-ui, -apple-system, Segoe UI, sans-serif;
+		}
+		.page { width: min(1050px, 100%); margin: 0 auto; }
+		header { margin: 0 0 22px; }
+		.eyebrow { color: var(--cyan); font-size: .75rem; font-weight: 700; letter-spacing: .15em; text-transform: uppercase; }
+		h1 { margin: 5px 0 7px; font-size: clamp(1.65rem, 4vw, 2.45rem); line-height: 1.15; }
+		header p { max-width: 720px; margin: 0; color: var(--muted); }
+		.layout { display: grid; grid-template-columns: minmax(0, 1.65fr) minmax(265px, .85fr); gap: 16px; }
+		.card { overflow: hidden; border: 1px solid var(--line); border-radius: 14px; background: rgba(16, 29, 45, .92); box-shadow: 0 16px 45px #0003; }
+		.card-title { display: flex; align-items: center; justify-content: space-between; gap: 12px; padding: 16px 18px 12px; }
+		.card-title h2 { margin: 0; font-size: 1rem; }
+		.tag { padding: 4px 8px; border: 1px solid #34516a; border-radius: 99px; color: #b7c8da; font-size: .7rem; white-space: nowrap; }
+		canvas { display: block; width: 100%; height: auto; aspect-ratio: 1.75; background: linear-gradient(180deg, #0b1725, #0b1421); }
+		.legend { display: flex; flex-wrap: wrap; gap: 16px; padding: 12px 18px 16px; color: var(--muted); font-size: .78rem; }
+		.legend span { display: inline-flex; align-items: center; gap: 7px; }
+		.dot { width: 9px; height: 9px; border-radius: 50%; display: inline-block; }
+		.controls { padding: 17px 18px 18px; }
+		.control { margin-bottom: 19px; }
+		.control-head { display: flex; justify-content: space-between; gap: 10px; margin-bottom: 8px; font-size: .85rem; }
+		.control-head label { color: #d7e3ef; }
+		output { color: var(--cyan); font-variant-numeric: tabular-nums; }
+		input[type="range"] { width: 100%; accent-color: var(--cyan); cursor: pointer; }
+		.range-labels { display: flex; justify-content: space-between; color: #8296ad; font-size: .7rem; }
+		.buttons { display: flex; gap: 9px; margin-top: 5px; }
+		button { border: 1px solid #34516a; border-radius: 8px; padding: 9px 13px; color: var(--text); background: #17283b; font: inherit; font-size: .83rem; cursor: pointer; }
+		button:hover { border-color: var(--cyan); }
+		button:focus-visible, input:focus-visible { outline: 2px solid var(--cyan); outline-offset: 3px; }
+		button.primary { color: #07111f; border-color: var(--cyan); background: var(--cyan); font-weight: 700; }
+		.readout { margin-top: 17px; padding: 13px; border: 1px solid #263d52; border-radius: 9px; background: #0b1725; }
+		.readout small { display: block; color: var(--muted); }
+		.readout strong { display: block; margin-top: 2px; color: var(--green); font-size: 1.15rem; font-variant-numeric: tabular-nums; }
+		.formula { margin: 15px 0 0; color: var(--muted); font-size: .8rem; }
+		.formula code { color: #d3c0ff; font-family: ui-monospace, SFMono-Regular, Consolas, monospace; }
+		.note { margin: 16px 2px 0; color: #8fa2b8; font-size: .77rem; }
+		@media (max-width: 720px) {
+			body { padding: 22px 13px 30px; }
+			.layout { grid-template-columns: 1fr; }
+			canvas { aspect-ratio: 1.35; }
+		}
+		@media (prefers-reduced-motion: reduce) { *, *::before, *::after { scroll-behavior: auto !important; } }
+	</style>
+</head>
+<body>
+	<main class="page">
+		<header>
+			<div class="eyebrow">Particle physics · interactive model</div>
+			<h1>Sterile neutrino oscillation</h1>
+			<p>Follow a neutrino beam as its flavor changes with distance. Adjust the model parameters and watch the active-to-sterile probability update.</p>
+		</header>
+
+		<div class="layout">
+			<section class="card" aria-labelledby="scene-title">
+				<div class="card-title">
+					<h2 id="scene-title">Beam propagation</h2>
+					<span class="tag">3+1 simplified model</span>
+				</div>
+				<canvas id="scene" aria-label="Animated neutrino beam with oscillating active and sterile probabilities"></canvas>
+				<div class="legend" aria-label="Legend">
+					<span><i class="dot" style="background:#45d9e8"></i>Active neutrino</span>
+					<span><i class="dot" style="background:#bf91ff"></i>Sterile component</span>
+					<span><i class="dot" style="background:#83e7b0"></i>Detector</span>
+				</div>
+			</section>
+
+			<section class="card" aria-labelledby="controls-title">
+				<div class="card-title"><h2 id="controls-title">Model controls</h2></div>
+				<div class="controls">
+					<div class="control">
+						<div class="control-head"><label for="mixing">Mixing amplitude, sin²(2θ₁₄)</label><output id="mixing-value" for="mixing">0.15</output></div>
+						<input id="mixing" type="range" min="0" max="0.5" step="0.01" value="0.15">
+						<div class="range-labels"><span>0</span><span>0.5</span></div>
+					</div>
+					<div class="control">
+						<div class="control-head"><label for="mass">Mass splitting, Δm²₄₁ (eV²)</label><output id="mass-value" for="mass">1.00</output></div>
+						<input id="mass" type="range" min="0.1" max="3" step="0.05" value="1">
+						<div class="range-labels"><span>0.1</span><span>3.0</span></div>
+					</div>
+					<div class="control">
+						<div class="control-head"><label for="energy">Neutrino energy, E (MeV)</label><output id="energy-value" for="energy">3.0</output></div>
+						<input id="energy" type="range" min="0.5" max="10" step="0.1" value="3">
+						<div class="range-labels"><span>0.5</span><span>10</span></div>
+					</div>
+					<div class="control">
+						<div class="control-head"><label for="baseline">Baseline, L (m)</label><output id="baseline-value" for="baseline">20</output></div>
+						<input id="baseline" type="range" min="1" max="50" step="1" value="20">
+						<div class="range-labels"><span>1 m</span><span>50 m</span></div>
+					</div>
+					<div class="buttons">
+						<button class="primary" id="play" type="button">Pause animation</button>
+						<button id="reset" type="button">Reset</button>
+					</div>
+					<div class="readout" aria-live="polite">
+						<small>Active → sterile conversion probability at detector</small>
+						<strong id="probability">0.0%</strong>
+					</div>
+					<p class="formula">Short-baseline approximation:<br><code>P(νₐ → νₛ) ≈ sin²(2θ₁₄) sin²(1.27 Δm²₄₁ L / E)</code></p>
+				</div>
+			</section>
+		</div>
+		<p class="note">Illustrative two-state approximation: the phase uses L in meters and E in MeV. Real neutrino propagation involves multiple flavors, matter effects, and experimental energy resolution.</p>
+	</main>
+
+	<script>
+		(() => {
+			const canvas = document.getElementById('scene');
+			const ctx = canvas.getContext('2d');
+			const controls = {
+				mixing: document.getElementById('mixing'),
+				mass: document.getElementById('mass'),
+				energy: document.getElementById('energy'),
+				baseline: document.getElementById('baseline')
+			};
+			const outputs = {
+				mixing: document.getElementById('mixing-value'),
+				mass: document.getElementById('mass-value'),
+				energy: document.getElementById('energy-value'),
+				baseline: document.getElementById('baseline-value')
+			};
+			const defaults = { mixing: '0.15', mass: '1', energy: '3', baseline: '20' };
+			let running = true;
+			let time = 0;
+			let lastTime = 0;
+			let width = 0;
+			let height = 0;
+
+			function values() {
+				return {
+					mixing: Number(controls.mixing.value),
+					mass: Number(controls.mass.value),
+					energy: Number(controls.energy.value),
+					baseline: Number(controls.baseline.value)
+				};
+			}
+
+			function probability(distance, v) {
+				const phase = 1.27 * v.mass * distance / v.energy;
+				return v.mixing * Math.sin(phase) ** 2;
+			}
+
+			function updateReadouts() {
+				const v = values();
+				outputs.mixing.value = v.mixing.toFixed(2);
+				outputs.mass.value = v.mass.toFixed(2);
+				outputs.energy.value = v.energy.toFixed(1);
+				outputs.baseline.value = String(v.baseline);
+				document.getElementById('probability').textContent = `${(probability(v.baseline, v) * 100).toFixed(1)}%`;
+			}
+
+			function resize() {
+				const rect = canvas.getBoundingClientRect();
+				const dpr = Math.min(window.devicePixelRatio || 1, 2);
+				width = rect.width;
+				height = rect.height;
+				canvas.width = Math.round(width * dpr);
+				canvas.height = Math.round(height * dpr);
+				ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
+			}
+
+			function draw(now) {
+				if (running && lastTime) time += Math.min((now - lastTime) / 1000, 0.05);
+				lastTime = now;
+				const v = values();
+				ctx.clearRect(0, 0, width, height);
+
+				const left = Math.max(52, width * 0.11);
+				const right = width - Math.max(44, width * 0.09);
+				const axisY = height * 0.48;
+				const beamLength = right - left;
+				const detectorX = right;
+				const gradient = ctx.createLinearGradient(left, 0, right, 0);
+				gradient.addColorStop(0, 'rgba(69,217,232,.02)');
+				gradient.addColorStop(1, 'rgba(69,217,232,.10)');
+				ctx.fillStyle = gradient;
+				ctx.fillRect(left, axisY - 38, beamLength, 76);
+
+				// Probability curve along the baseline.
+				ctx.beginPath();
+				for (let i = 0; i <= 160; i++) {
+					const fraction = i / 160;
+					const x = left + fraction * beamLength;
+					const p = probability(fraction * v.baseline, v);
+					const y = axisY + 27 - p * 110;
+					if (i === 0) ctx.moveTo(x, y); else ctx.lineTo(x, y);
+				}
+				ctx.strokeStyle = '#bf91ff';
+				ctx.lineWidth = 2;
+				ctx.stroke();
+
+				// Beam axis and source.
+				ctx.setLineDash([4, 6]);
+				ctx.strokeStyle = '#3a5066';
+				ctx.lineWidth = 1;
+				ctx.beginPath(); ctx.moveTo(left, axisY); ctx.lineTo(right, axisY); ctx.stroke();
+				ctx.setLineDash([]);
+				ctx.fillStyle = '#45d9e8';
+				ctx.beginPath(); ctx.arc(left - 17, axisY, 8, 0, Math.PI * 2); ctx.fill();
+				ctx.fillStyle = '#c9d8e8';
+				ctx.font = '12px system-ui, sans-serif';
+				ctx.textAlign = 'center';
+				ctx.fillText('Source', left - 17, axisY + 29);
+
+				// Detector.
+				ctx.fillStyle = '#83e7b0';
+				ctx.fillRect(detectorX - 3, axisY - 38, 6, 76);
+				ctx.fillStyle = '#c9d8e8';
+				ctx.fillText('Detector', detectorX, axisY + 57);
+				ctx.fillStyle = '#8fa2b8';
+				ctx.font = '11px system-ui, sans-serif';
+				ctx.fillText(`${v.baseline} m`, (left + right) / 2, axisY + 56);
+
+				// Traveling particles change appearance with the local conversion probability.
+				for (let i = 0; i < 5; i++) {
+					const fraction = ((time * 0.23 + i * 0.21) % 1);
+					const x = left + fraction * (beamLength - 7);
+					const p = probability(fraction * v.baseline, v);
+					const sterile = ((i * 0.37 + time * 0.18) % 1) < p;
+					const color = sterile ? '#bf91ff' : '#45d9e8';
+					ctx.globalAlpha = 0.45 + 0.55 * Math.sin(Math.PI * fraction);
+					ctx.shadowBlur = 12;
+					ctx.shadowColor = color;
+					ctx.fillStyle = color;
+					ctx.beginPath(); ctx.arc(x, axisY, sterile ? 4.5 : 5, 0, Math.PI * 2); ctx.fill();
+					ctx.shadowBlur = 0;
+				}
+				ctx.globalAlpha = 1;
+
+				// Probability scale and current detector value.
+				const currentP = probability(v.baseline, v);
+				ctx.textAlign = 'left';
+				ctx.fillStyle = '#bf91ff';
+				ctx.font = '12px system-ui, sans-serif';
+				ctx.fillText('P(active → sterile)', left, 22);
+				ctx.textAlign = 'right';
+				ctx.fillStyle = '#e7f0fb';
+				ctx.fillText(`${(currentP * 100).toFixed(1)}%`, right, 22);
+
+				requestAnimationFrame(draw);
+			}
+
+			Object.values(controls).forEach(input => input.addEventListener('input', updateReadouts));
+			document.getElementById('play').addEventListener('click', event => {
+				running = !running;
+				event.currentTarget.textContent = running ? 'Pause animation' : 'Resume animation';
+			});
+			document.getElementById('reset').addEventListener('click', () => {
+				Object.entries(defaults).forEach(([key, value]) => { controls[key].value = value; });
+				running = true;
+				document.getElementById('play').textContent = 'Pause animation';
+				updateReadouts();
+			});
+			window.addEventListener('resize', resize);
+			resize();
+			updateReadouts();
+			requestAnimationFrame(draw);
+		})();
+	</script>
+</body>
+</html>

@@ -1,0 +1,132 @@
+<!doctype html>
+<html lang="en">
+<head>
+	<meta charset="utf-8">
+	<meta name="viewport" content="width=device-width, initial-scale=1">
+	<title>Graviscalar Field Simulation</title>
+	<style>
+		:root { color-scheme: dark; --bg:#080d18; --panel:#111a2b; --line:#263550; --cyan:#56e0db; --violet:#a88bff; --text:#eaf1ff; --muted:#9baac4; }
+		* { box-sizing:border-box }
+		body { margin:0; min-height:100vh; display:grid; place-items:center; padding:24px; color:var(--text); font:15px/1.5 system-ui,-apple-system,Segoe UI,sans-serif; background:radial-gradient(ellipse at 50% 0%,#172642 0%,var(--bg) 62%); }
+		main { width:min(100%,1000px) }
+		header { margin:0 0 18px; }
+		h1 { margin:0; font-size:clamp(1.7rem,4vw,2.4rem); letter-spacing:-.04em }
+		header p { margin:5px 0 0; color:var(--muted) }
+		.card { overflow:hidden; background:rgba(17,26,43,.92); border:1px solid var(--line); border-radius:18px; box-shadow:0 22px 65px #0006 }
+		.canvas-wrap { position:relative; height:min(58vh,520px); min-height:310px; background:#090f1d }
+		canvas { display:block; width:100%; height:100% }
+		.legend { position:absolute; left:16px; top:14px; padding:8px 11px; border:1px solid #ffffff20; border-radius:9px; background:#09101dcc; color:#c1cee4; font-size:.78rem; backdrop-filter:blur(8px) }
+		.legend i { display:inline-block; width:8px; height:8px; margin-right:6px; border-radius:50%; background:var(--cyan); box-shadow:0 0 10px var(--cyan) }
+		.controls { display:grid; grid-template-columns:repeat(3,minmax(120px,1fr)) auto; gap:18px; align-items:end; padding:18px 20px; border-top:1px solid var(--line) }
+		label { display:grid; gap:7px; color:var(--muted); font-size:.82rem }
+		label span { display:flex; justify-content:space-between; color:var(--text); font-size:.88rem }
+		input[type=range] { width:100%; accent-color:var(--cyan) }
+		button { min-height:40px; padding:0 15px; color:var(--text); background:#1b2941; border:1px solid #344562; border-radius:9px; cursor:pointer; font:inherit; font-weight:600 }
+		button:hover { background:#253858 }
+		.note { padding:0 20px 17px; color:var(--muted); font-size:.78rem }
+		@media(max-width:680px) { body{padding:14px}.controls{grid-template-columns:1fr 1fr}.canvas-wrap{height:52vh}.note{padding-top:0} }
+		@media(prefers-reduced-motion:reduce) { * { scroll-behavior:auto } }
+	</style>
+</head>
+<body>
+	<main>
+		<header>
+			<h1>Graviscalar Field</h1>
+			<p>An interactive visualization of a scalar-like field around a massive body.</p>
+		</header>
+		<section class="card" aria-label="Graviscalar simulation">
+			<div class="canvas-wrap">
+				<canvas id="scene" aria-label="Animated visualization of a central mass, field contours, and orbiting test particles"></canvas>
+				<div class="legend"><i></i> Field intensity &nbsp;·&nbsp; particles trace curved paths</div>
+			</div>
+			<div class="controls">
+				<label><span>Mass <output id="massOut">1.0</output></span><input id="mass" type="range" min="0.5" max="2" step="0.1" value="1" aria-label="Central mass"></label>
+				<label><span>Field strength <output id="fieldOut">1.0</output></span><input id="field" type="range" min="0.5" max="2" step="0.1" value="1" aria-label="Field strength"></label>
+				<label><span>Animation speed <output id="speedOut">1.0×</output></span><input id="speed" type="range" min="0.2" max="2" step="0.1" value="1" aria-label="Animation speed"></label>
+				<button id="toggle" type="button">Pause</button>
+			</div>
+			<div class="note">Illustrative model only: color and contours represent a conceptual field, not a numerically exact solution.</div>
+		</section>
+	</main>
+	<script>
+		(() => {
+			const canvas = document.querySelector('#scene');
+			const ctx = canvas.getContext('2d');
+			const mass = document.querySelector('#mass');
+			const field = document.querySelector('#field');
+			const speed = document.querySelector('#speed');
+			const toggle = document.querySelector('#toggle');
+			const particles = Array.from({length: 34}, (_, i) => ({
+				orbit: 0.19 + ((i * 37) % 70) / 100,
+				angle: i * 2.399,
+				size: 1 + (i % 3) * .55,
+				phase: i * .73
+			}));
+			let w = 0, h = 0, dpr = 1, time = 0, running = true, last = 0;
+
+			function resize() {
+				const box = canvas.getBoundingClientRect();
+				dpr = Math.min(window.devicePixelRatio || 1, 2);
+				w = box.width; h = box.height;
+				canvas.width = Math.round(w * dpr); canvas.height = Math.round(h * dpr);
+				ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
+			}
+			function draw(now) {
+				const dt = Math.min((now - last) / 1000 || 0, .04); last = now;
+				if (running) time += dt * Number(speed.value);
+				ctx.clearRect(0, 0, w, h);
+				const cx = w * .5, cy = h * .51, scale = Math.min(w, h), m = Number(mass.value), strength = Number(field.value);
+				const radius = scale * (.055 + m * .009);
+
+				// Soft scalar-field glow, with concentric contours indicating field strength.
+				const glow = ctx.createRadialGradient(cx, cy, radius * .4, cx, cy, scale * .53);
+				glow.addColorStop(0, `rgba(77,222,215,${.27 * strength})`);
+				glow.addColorStop(.24, `rgba(91,124,224,${.11 * strength})`);
+				glow.addColorStop(1, 'rgba(9,15,29,0)');
+				ctx.fillStyle = glow; ctx.fillRect(0, 0, w, h);
+				for (let i = 1; i <= 8; i++) {
+					const r = radius * (1.45 + i * .58);
+					ctx.beginPath(); ctx.ellipse(cx, cy, r * 1.18, r * .78, 0, 0, Math.PI * 2);
+					ctx.strokeStyle = `rgba(91,202,218,${(.2 / i) * strength})`; ctx.lineWidth = 1; ctx.stroke();
+				}
+
+				// Faint grid bends toward the central mass to suggest curved field geometry.
+				ctx.lineWidth = 1; ctx.strokeStyle = 'rgba(99,135,180,.12)';
+				const step = Math.max(28, scale / 14);
+				for (let x = step / 2; x < w; x += step) {
+					ctx.beginPath();
+					for (let y = 0; y <= h; y += 8) {
+						const dx = x - cx, dy = y - cy, r2 = dx * dx + dy * dy + 900;
+						const bend = Math.min(scale * .12, m * strength * scale * scale * .025 / r2);
+						const px = x - dx * bend;
+						if (y === 0) ctx.moveTo(px, y); else ctx.lineTo(px, y);
+					}
+					ctx.stroke();
+				}
+				for (const p of particles) {
+					const orbit = p.orbit * scale * (1 + .055 * Math.sin(time * .65 + p.phase));
+					const a = p.angle + time * (.75 + m * .35) / Math.sqrt(p.orbit);
+					const x = cx + Math.cos(a) * orbit * 1.18, y = cy + Math.sin(a) * orbit * .78;
+					ctx.beginPath(); ctx.arc(x, y, p.size, 0, Math.PI * 2);
+					ctx.fillStyle = '#b7fff5'; ctx.shadowColor = '#55e0db'; ctx.shadowBlur = 9; ctx.fill(); ctx.shadowBlur = 0;
+				}
+
+				const core = ctx.createRadialGradient(cx - radius * .25, cy - radius * .3, 1, cx, cy, radius * 1.4);
+				core.addColorStop(0, '#f4ffff'); core.addColorStop(.18, '#7ce9e0'); core.addColorStop(.52, '#33869a'); core.addColorStop(1, '#14243b');
+				ctx.beginPath(); ctx.arc(cx, cy, radius, 0, Math.PI * 2); ctx.fillStyle = core; ctx.shadowColor = '#57ddd8'; ctx.shadowBlur = 28; ctx.fill(); ctx.shadowBlur = 0;
+				ctx.beginPath(); ctx.arc(cx, cy, radius * 1.55, 0, Math.PI * 2); ctx.strokeStyle = 'rgba(120,242,231,.5)'; ctx.lineWidth = 1.5; ctx.stroke();
+				requestAnimationFrame(draw);
+			}
+			function updateLabels() {
+				document.querySelector('#massOut').value = Number(mass.value).toFixed(1);
+				document.querySelector('#fieldOut').value = Number(field.value).toFixed(1);
+				document.querySelector('#speedOut').value = Number(speed.value).toFixed(1) + '×';
+			}
+			[mass, field, speed].forEach(input => input.addEventListener('input', updateLabels));
+			toggle.addEventListener('click', () => { running = !running; toggle.textContent = running ? 'Pause' : 'Resume'; });
+			window.addEventListener('resize', resize);
+			resize(); updateLabels(); requestAnimationFrame(draw);
+		})();
+	</script>
+</body>
+</html>

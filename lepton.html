@@ -1,0 +1,130 @@
+<!doctype html>
+<html lang="en">
+<head>
+	<meta charset="utf-8">
+	<meta name="viewport" content="width=device-width, initial-scale=1">
+	<title>Lepton Track Simulation</title>
+	<style>
+		:root { color-scheme: dark; --bg:#080d18; --panel:#111a2c; --line:#28364c; --muted:#91a0ba; --cyan:#63e6ff; --violet:#c28cff; --green:#84f3bc; }
+		* { box-sizing:border-box; }
+		body { margin:0; min-height:100vh; display:grid; place-items:center; padding:24px; color:#edf4ff; font:15px/1.5 system-ui,sans-serif; background:radial-gradient(ellipse at 50% 0%,#172643,var(--bg) 60%); }
+		main { width:min(950px,100%); }
+		header { margin-bottom:16px; }
+		.eyebrow { color:var(--cyan); text-transform:uppercase; letter-spacing:.16em; font-size:11px; font-weight:700; }
+		h1 { margin:4px 0; font-size:clamp(26px,5vw,36px); letter-spacing:-.04em; }
+		p { margin:0; color:var(--muted); }
+		.stage { overflow:hidden; border:1px solid var(--line); border-radius:16px; background:#0c1422; box-shadow:0 20px 70px #0005; }
+		canvas { display:block; width:100%; height:clamp(280px,46vw,440px); }
+		.controls { display:grid; grid-template-columns:1fr 1fr auto; gap:16px; align-items:end; padding:16px; border-top:1px solid var(--line); }
+		label { display:block; margin-bottom:6px; color:var(--muted); font-size:12px; }
+		select,button { height:42px; border:1px solid var(--line); border-radius:9px; color:#edf4ff; background:#111b2d; font:inherit; }
+		select { width:100%; padding:0 10px; }
+		input[type=range] { width:100%; height:42px; accent-color:var(--cyan); }
+		.buttons { display:flex; gap:8px; }
+		button { padding:0 14px; cursor:pointer; }
+		button:hover { border-color:var(--cyan); }
+		button.primary { color:#07131d; background:var(--cyan); border-color:var(--cyan); font-weight:700; }
+		.readouts { display:grid; grid-template-columns:repeat(3,1fr); gap:10px; margin-top:12px; }
+		.readout { padding:11px 14px; border:1px solid var(--line); border-radius:10px; background:#10192a; }
+		.readout span { display:block; color:var(--muted); font-size:11px; }
+		.readout strong { display:block; margin-top:3px; font-size:15px; }
+		.note { margin:12px 2px 0; color:#8491a8; font-size:11px; }
+		@media(max-width:600px) { body{padding:16px 12px}.controls{grid-template-columns:1fr 1fr}.buttons{grid-column:1/-1}.buttons button{flex:1}.readouts{gap:6px}.readout{padding:9px}.readout strong{font-size:13px} }
+	</style>
+</head>
+<body>
+	<main>
+		<header>
+			<div class="eyebrow">Interactive particle physics</div>
+			<h1>Lepton Track</h1>
+			<p>Explore how charged leptons curve in a magnetic detector.</p>
+		</header>
+		<section class="stage" aria-label="Lepton particle detector simulation">
+			<canvas id="detector" aria-label="Animated lepton track in a magnetic field"></canvas>
+			<div class="controls">
+				<div><label for="particle">Particle</label>
+					<select id="particle">
+						<option value="electron">Electron (e⁻)</option><option value="positron">Positron (e⁺)</option>
+						<option value="muon">Muon (μ⁻)</option><option value="antimuon">Antimuon (μ⁺)</option>
+						<option value="neutrino">Neutrino (ν)</option>
+					</select>
+				</div>
+				<div><label for="field">Magnetic field: <output id="fieldValue">1.0 T</output></label>
+					<input id="field" type="range" min="0.3" max="2" step="0.1" value="1">
+				</div>
+				<div class="buttons"><button class="primary" id="play">Pause</button><button id="restart">Restart</button></div>
+			</div>
+		</section>
+		<section class="readouts" aria-live="polite">
+			<div class="readout"><span>Particle</span><strong id="name">Electron (e⁻)</strong></div>
+			<div class="readout"><span>Electric charge</span><strong id="charge">−1 e</strong></div>
+			<div class="readout"><span>Track curvature</span><strong id="curvature">High</strong></div>
+		</section>
+		<p class="note">Illustrative model, not to scale. Track curvature depends on charge, momentum and field strength. Neutrinos are neutral and interact only very weakly.</p>
+	</main>
+	<script>
+		(() => {
+			const canvas = document.getElementById('detector');
+			const ctx = canvas.getContext('2d');
+			const choice = document.getElementById('particle');
+			const field = document.getElementById('field');
+			const types = {
+				electron:{name:'Electron (e⁻)',charge:'−1 e',sign:-1,color:'#63e6ff',curvature:'High',mass:.16},
+				positron:{name:'Positron (e⁺)',charge:'+1 e',sign:1,color:'#ff9d75',curvature:'High',mass:.16},
+				muon:{name:'Muon (μ⁻)',charge:'−1 e',sign:-1,color:'#c28cff',curvature:'Moderate',mass:.065},
+				antimuon:{name:'Antimuon (μ⁺)',charge:'+1 e',sign:1,color:'#f39cff',curvature:'Moderate',mass:.065},
+				neutrino:{name:'Neutrino (ν)',charge:'0 e',sign:0,color:'#84f3bc',curvature:'None',mass:0}
+			};
+			let w=0,h=0,dpr=1,time=0,running=true,last=0;
+			function resize(){
+				const r=canvas.getBoundingClientRect(); w=r.width; h=r.height; dpr=Math.min(devicePixelRatio||1,2);
+				canvas.width=Math.round(w*dpr); canvas.height=Math.round(h*dpr); ctx.setTransform(dpr,0,0,dpr,0,0);
+			}
+			function draw(){
+				ctx.clearRect(0,0,w,h);
+				const cx=w/2, cy=h*.55, rx=Math.min(w*.38,h*.43), ry=rx*.72;
+				// Detector layers
+				ctx.lineWidth=1;
+				[.99,.82,.65,.48,.31].forEach(s=>{
+					ctx.beginPath(); ctx.ellipse(cx,cy,rx*s,ry*s,0,0,Math.PI*2);
+					ctx.strokeStyle='rgba(137,168,214,.25)'; ctx.stroke();
+				});
+				// Magnetic-field symbols, into the page
+				for(let x=cx-rx*.87;x<cx+rx*.87;x+=30) for(let y=cy-ry*.78;y<cy+ry*.78;y+=27){
+					if(((x-cx)/rx)**2+((y-cy)/ry)**2>.83) continue;
+					ctx.globalAlpha=.55; ctx.strokeStyle='#c28cff'; ctx.lineWidth=1;
+					ctx.beginPath(); ctx.arc(x,y,2.4,0,Math.PI*2); ctx.moveTo(x-4,y);ctx.lineTo(x+4,y);ctx.moveTo(x,y-4);ctx.lineTo(x,y+4);ctx.stroke();
+				}
+				ctx.globalAlpha=1;
+				const particle=types[choice.value], strength=Number(field.value);
+				const startX=cx-rx*.88, startY=cy+ry*.15, endX=cx+rx*.88;
+				const bend=particle.sign*particle.mass*strength*ry*2.7;
+				const points=[];
+				for(let i=0;i<=120;i++){
+					const t=i/120;
+					points.push({x:startX+(endX-startX)*t,y:startY-ry*.36*t+bend*t*t});
+				}
+				// Track glow and dashed center line
+				ctx.beginPath(); points.forEach((p,i)=>i?ctx.lineTo(p.x,p.y):ctx.moveTo(p.x,p.y));
+				ctx.lineCap='round'; ctx.strokeStyle=particle.color; ctx.globalAlpha=.18; ctx.lineWidth=10; ctx.stroke();
+				ctx.globalAlpha=.9; ctx.setLineDash([5,6]); ctx.lineWidth=2; ctx.stroke(); ctx.setLineDash([]); ctx.globalAlpha=1;
+				const progress=(time*.00015)%1, p=points[Math.floor(progress*120)];
+				const glow=ctx.createRadialGradient(p.x,p.y,1,p.x,p.y,22);
+				glow.addColorStop(0,particle.color+'dd'); glow.addColorStop(1,particle.color+'00');
+				ctx.fillStyle=glow;ctx.beginPath();ctx.arc(p.x,p.y,22,0,Math.PI*2);ctx.fill();
+				ctx.fillStyle=particle.color;ctx.beginPath();ctx.arc(p.x,p.y,5,0,Math.PI*2);ctx.fill();
+				ctx.strokeStyle='#fff';ctx.lineWidth=1.5;ctx.beginPath();ctx.arc(p.x,p.y,8,0,Math.PI*2);ctx.stroke();
+				document.getElementById('name').textContent=particle.name;
+				document.getElementById('charge').textContent=particle.charge;
+				document.getElementById('curvature').textContent=particle.curvature;
+				document.getElementById('fieldValue').textContent=strength.toFixed(1)+' T';
+			}
+			function animate(now){if(running)time+=Math.min(now-last||16,40);last=now;draw();requestAnimationFrame(animate)}
+			document.getElementById('play').addEventListener('click',e=>{running=!running;e.currentTarget.textContent=running?'Pause':'Play'});
+			document.getElementById('restart').addEventListener('click',()=>{time=0;running=true;document.getElementById('play').textContent='Pause'});
+			choice.addEventListener('change',()=>{time=0;draw()}); field.addEventListener('input',draw);
+			window.addEventListener('resize',()=>{resize();draw()}); resize(); requestAnimationFrame(animate);
+		})();
+	</script>
+</body>
+</html>

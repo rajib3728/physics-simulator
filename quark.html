@@ -1,0 +1,63 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+	<meta charset="UTF-8">
+	<meta name="viewport" content="width=device-width, initial-scale=1">
+	<title>Quark Field | Interactive Explorer</title>
+	<style>
+		:root{color-scheme:dark;--bg:#090c19;--panel:#13182b;--muted:#9ba6c2;--text:#f2f4ff;--accent:#a98bff}
+		*{box-sizing:border-box}body{margin:0;min-height:100vh;background:radial-gradient(ellipse at 50% -20%,#252957,#0c1022 55%,var(--bg));color:var(--text);font:15px/1.5 system-ui,-apple-system,"Segoe UI",sans-serif}
+		.wrap{width:min(1060px,calc(100% - 32px));margin:auto;padding:30px 0}.header{display:flex;justify-content:space-between;align-items:center;margin-bottom:22px}.eyebrow,.label{font-size:10px;letter-spacing:.15em;text-transform:uppercase;color:#aab2d1}.header h1{font-size:21px;margin:2px 0 0}.header p{font-size:12px;color:var(--muted);text-align:right}
+		.layout{display:grid;grid-template-columns:minmax(0,1.55fr) minmax(270px,.85fr);gap:16px}.panel{border:1px solid #aebeff20;border-radius:17px;background:#13182bdc;box-shadow:0 18px 48px #0003;overflow:hidden}.stage-head{display:flex;justify-content:space-between;padding:16px 18px;font-size:13px;font-weight:600}.live{font-size:11px;color:#b9c3d9;font-weight:400}.live:before{content:"";display:inline-block;width:7px;height:7px;border-radius:50%;background:#71e7b5;box-shadow:0 0 9px #71e7b5;margin-right:8px}
+		canvas{display:block;width:100%;height:360px}.caption{font-size:10px;color:#929dbb;padding:0 18px 15px}.controls{border-top:1px solid #aebeff20;padding:12px 16px;display:flex;gap:11px;align-items:center}.controls button{width:36px;height:34px;border:1px solid #aebeff30;border-radius:9px;color:white;background:#ffffff09;cursor:pointer}.controls button:hover,.choice:hover{border-color:var(--accent)}.controls label{font-size:10px;color:var(--muted)}input[type=range]{accent-color:#aa92ff;flex:1;min-width:50px}.value{font-size:11px;color:#d9d0ff;width:32px;text-align:right}.side{display:grid;align-content:start;gap:16px}.info,.picker{padding:18px}.particle{display:flex;align-items:center;gap:13px;margin:14px 0}.symbol{width:52px;height:52px;border-radius:16px;display:grid;place-items:center;background:color-mix(in srgb,var(--accent) 18%,transparent);color:var(--accent);font:700 26px Georgia,serif}.particle h2{margin:0;font-size:24px}.sub{color:var(--muted);font-size:11px}.stats{display:grid;grid-template-columns:1fr 1fr;gap:8px}.stat{padding:10px;border:1px solid #ffffff0e;background:#ffffff06;border-radius:10px}.stat span{display:block;font-size:10px;color:var(--muted)}.stat strong{display:block;font-size:12px;margin-top:3px}.description{color:#b5bfd8;font-size:12px;min-height:38px;margin:13px 0 0}.grid{display:grid;grid-template-columns:repeat(3,1fr);gap:8px;margin-top:12px}.choice{height:59px;border:1px solid #aebeff24;border-radius:10px;background:#ffffff06;color:white;cursor:pointer;display:flex;flex-direction:column;align-items:center;justify-content:center}.choice b{font:700 16px Georgia,serif}.choice span{font-size:10px;color:var(--muted)}.choice[aria-pressed=true]{border-color:var(--accent);background:#a98bff18}.note{font-size:10px;color:#929db7;line-height:1.55;margin:13px 0 0}footer{text-align:center;color:#7f8aa7;font-size:10px;padding:17px 0}
+		@media(max-width:740px){.wrap{padding-top:20px}.layout{grid-template-columns:1fr}canvas{height:min(340px,72vw)}}@media(max-width:420px){.header p{display:none}.controls{gap:7px}}
+	</style>
+</head>
+<body>
+	<main class="wrap">
+		<header class="header"><div><div class="eyebrow">Particle physics · interactive lab</div><h1>Quark Field</h1></div><p>Explore the six flavours<br>of fundamental quarks</p></header>
+		<div class="layout">
+			<section class="panel" aria-label="Quark field animation">
+				<div class="stage-head"><span>Quantum field visualization</span><span class="live" id="status">Simulation running</span></div>
+				<canvas id="field" aria-label="Illustrative animation of quarks and gluon exchange"></canvas>
+				<div class="caption">Conceptual field animation · particles and distances are not to scale</div>
+				<div class="controls"><button id="toggle" type="button" aria-label="Pause animation">Ⅱ</button><label for="speed">FIELD SPEED</label><input id="speed" type="range" min="0" max="2" step="0.1" value="1"><span class="value" id="speedValue">1.0×</span></div>
+			</section>
+			<aside class="side">
+				<section class="panel info" aria-live="polite"><div class="label">Selected flavour</div><div class="particle"><div class="symbol" id="symbol">u</div><div><h2 id="name">Up</h2><div class="sub" id="generation">Generation 1 · light quark</div></div></div>
+					<div class="stats"><div class="stat"><span>Electric charge</span><strong id="charge">+⅔ e</strong></div><div class="stat"><span>Mass (approx.)</span><strong id="mass">2.2 MeV/c²</strong></div><div class="stat"><span>Family</span><strong>Matter</strong></div><div class="stat"><span>Antiparticle</span><strong id="anti">Anti-up (ū)</strong></div></div><p class="description" id="description">An up quark is a common constituent of protons and neutrons.</p>
+				</section>
+				<section class="panel picker"><div class="label">Choose a quark</div><div class="grid" id="quarks" aria-label="Quark flavours"></div><p class="note">All six flavours experience the strong interaction and carry one of three colour charges. “Colour” is a physics label, not a visible colour.</p></section>
+			</aside>
+		</div>
+		<footer>Quarks are elementary particles in the Standard Model. This visualization is conceptual and not to scale.</footer>
+	</main>
+	<script>
+		(()=>{
+			const data=[
+				{name:'Up',s:'u',charge:'+⅔ e',mass:'2.2 MeV/c²',gen:'Generation 1 · light quark',anti:'Anti-up (ū)',desc:'An up quark is a common constituent of protons and neutrons.',color:'#a98bff'},
+				{name:'Down',s:'d',charge:'−⅓ e',mass:'4.7 MeV/c²',gen:'Generation 1 · light quark',anti:'Anti-down (d̄)',desc:'A down quark combines with up quarks in protons and neutrons.',color:'#54d8e8'},
+				{name:'Charm',s:'c',charge:'+⅔ e',mass:'≈1.27 GeV/c²',gen:'Generation 2 · heavier quark',anti:'Anti-charm (c̄)',desc:'Charm is a second-generation quark, much heavier than up and down.',color:'#ff83ba'},
+				{name:'Strange',s:'s',charge:'−⅓ e',mass:'≈93 MeV/c²',gen:'Generation 2 · heavier quark',anti:'Anti-strange (s̄)',desc:'Strange quarks occur in short-lived particles called strange hadrons.',color:'#78e1ac'},
+				{name:'Top',s:'t',charge:'+⅔ e',mass:'≈172.7 GeV/c²',gen:'Generation 3 · heaviest quark',anti:'Anti-top (t̄)',desc:'The top quark is the heaviest known elementary particle and decays rapidly.',color:'#ffc16e'},
+				{name:'Bottom',s:'b',charge:'−⅓ e',mass:'≈4.18 GeV/c²',gen:'Generation 3 · heavier quark',anti:'Anti-bottom (b̄)',desc:'Bottom quarks are produced in high-energy collisions and form bottom hadrons.',color:'#77a9ff'}
+			];
+			const $=id=>document.getElementById(id), holder=$('quarks');let current=0;
+			data.forEach((q,i)=>{const b=document.createElement('button');b.className='choice';b.type='button';b.setAttribute('aria-pressed',i===0);b.innerHTML=`<b>${q.s}</b><span>${q.name}</span>`;b.addEventListener('click',()=>select(i));holder.appendChild(b)});
+			function select(i){current=i;const q=data[i];$('symbol').textContent=q.s;$('name').textContent=q.name;$('charge').textContent=q.charge;$('mass').textContent=q.mass;$('generation').textContent=q.gen;$('anti').textContent=q.anti;$('description').textContent=q.desc;document.documentElement.style.setProperty('--accent',q.color);[...holder.children].forEach((b,j)=>b.setAttribute('aria-pressed',j===i))}
+			const canvas=$('field'),ctx=canvas.getContext('2d');let w=0,h=0,dpr=1,time=0,last=0,playing=true,rate=1;
+			const nodes=[{x:.29,y:.50,phase:.2,label:'u',color:'#a98bff'},{x:.50,y:.35,phase:2.4,label:'d',color:'#54d8e8'},{x:.71,y:.52,phase:4.3,label:'u',color:'#a98bff'}];
+			function resize(){const r=canvas.getBoundingClientRect();w=r.width;h=r.height;dpr=Math.min(devicePixelRatio||1,2);canvas.width=w*dpr;canvas.height=h*dpr;ctx.setTransform(dpr,0,0,dpr,0,0)}
+			function frame(now){if(!last)last=now;const dt=Math.min((now-last)/1000,.05);last=now;if(playing)time+=dt*rate;ctx.clearRect(0,0,w,h);
+				for(let x=14;x<w;x+=32)for(let y=14;y<h;y+=32){ctx.fillStyle=`rgba(165,180,235,${.045+.025*(1+Math.sin(x*.025+y*.018-time))})`;ctx.beginPath();ctx.arc(x,y,1,0,Math.PI*2);ctx.fill()}
+				const pts=nodes.map(p=>({x:p.x*w+Math.cos(time*.75+p.phase)*7,y:p.y*h+Math.sin(time*.85+p.phase)*8,p})),accent=data[current].color;
+				ctx.lineWidth=1;for(let i=0;i<2;i++){const a=pts[i],b=pts[i+1],bend=Math.sin(time*2+i)*18,mx=(a.x+b.x)/2,my=(a.y+b.y)/2+bend;ctx.beginPath();ctx.moveTo(a.x,a.y);ctx.quadraticCurveTo(mx,my,b.x,b.y);ctx.strokeStyle=accent+'66';ctx.stroke();
+					const t=(time*.22+i*.48)%1,gx=(1-t)*(1-t)*a.x+2*(1-t)*t*mx+t*t*b.x,gy=(1-t)*(1-t)*a.y+2*(1-t)*t*my+t*t*b.y;ctx.save();ctx.shadowBlur=14;ctx.shadowColor='#ffe49a';ctx.fillStyle='#ffe49a';ctx.beginPath();ctx.arc(gx,gy,3,0,Math.PI*2);ctx.fill();ctx.restore()}
+				pts.forEach(({x,y,p},i)=>{const active=i===1,r=(active?24:18)*(1+.12*Math.sin(time*3+p.phase)),c=active?accent:p.color;const g=ctx.createRadialGradient(x,y,1,x,y,r*3);g.addColorStop(0,c+'66');g.addColorStop(1,c+'00');ctx.fillStyle=g;ctx.beginPath();ctx.arc(x,y,r*3,0,Math.PI*2);ctx.fill();ctx.beginPath();ctx.arc(x,y,r,0,Math.PI*2);ctx.fillStyle='#11172b';ctx.fill();ctx.strokeStyle=c;ctx.lineWidth=1.5;ctx.stroke();ctx.fillStyle='#fff';ctx.font='600 16px Georgia';ctx.textAlign='center';ctx.textBaseline='middle';ctx.fillText(active?data[current].s:p.label,x,y);ctx.font='10px system-ui';ctx.fillStyle='#a8b2cf';ctx.fillText(i===1?'field excitation':'colour charge',x,y+r+15)});
+				requestAnimationFrame(frame)}
+			$('toggle').addEventListener('click',()=>{playing=!playing;$('toggle').textContent=playing?'Ⅱ':'▶';$('toggle').setAttribute('aria-label',playing?'Pause animation':'Resume animation');$('status').textContent=playing?'Simulation running':'Simulation paused'});
+			$('speed').addEventListener('input',e=>{rate=Number(e.target.value);$('speedValue').textContent=rate.toFixed(1)+'×'});window.addEventListener('resize',resize);resize();requestAnimationFrame(frame);
+		})();
+	</script>
+</body>
+</html>

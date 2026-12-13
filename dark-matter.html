@@ -1,0 +1,164 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+	<meta charset="UTF-8">
+	<meta name="viewport" content="width=device-width, initial-scale=1">
+	<title>Dark Matter Halo Simulation</title>
+	<style>
+		:root { color-scheme: dark; font-family: system-ui, sans-serif; color: #eef1ff; background: #080b16; }
+		* { box-sizing: border-box; }
+		body { margin: 0; min-height: 100vh; padding: 32px 18px; }
+		main { width: min(1050px, 100%); margin: auto; }
+		header { margin-bottom: 18px; }
+		.eyebrow { color: #79e7f2; font-size: .75rem; font-weight: 700; letter-spacing: .16em; text-transform: uppercase; }
+		h1 { margin: 5px 0; font-size: clamp(1.8rem, 5vw, 2.7rem); letter-spacing: -.04em; }
+		header p { margin: 0; color: #aab3cc; }
+		.scene { position: relative; height: min(65vh, 590px); min-height: 390px; overflow: hidden; border: 1px solid #252b45; border-radius: 16px; background: radial-gradient(ellipse at center, #171933, #090c19 72%); }
+		canvas { display: block; width: 100%; height: 100%; }
+		.legend { position: absolute; top: 16px; left: 17px; display: grid; gap: 8px; color: #d3d9ec; font-size: .78rem; pointer-events: none; }
+		.legend span { display: flex; align-items: center; gap: 8px; }
+		.dot { width: 9px; height: 9px; border-radius: 50%; background: #f0caff; box-shadow: 0 0 9px currentColor; }
+		.dot.halo { background: #a292ff; color: #a292ff; }
+		.dot.galaxy { background: #ffb6d2; color: #ffb6d2; }
+		.dot.tracer { background: #81edff; color: #81edff; }
+		.scale { position: absolute; right: 16px; bottom: 13px; color: #9aa4bd; font-size: .72rem; }
+		.controls { display: flex; align-items: center; gap: 16px; margin-top: 13px; padding: 14px; border: 1px solid #252b45; border-radius: 12px; background: #101426; }
+		button { padding: 9px 13px; border: 1px solid #526082; border-radius: 8px; background: #1a2339; color: #f2f4ff; font: inherit; font-weight: 650; cursor: pointer; }
+		button:hover { background: #263451; }
+		button:focus-visible, input:focus-visible { outline: 2px solid #79e7f2; outline-offset: 3px; }
+		label { display: flex; flex: 1; align-items: center; gap: 12px; color: #bbc4da; font-size: .84rem; }
+		input { flex: 1; min-width: 70px; accent-color: #a292ff; }
+		output { min-width: 42px; color: #e4dcff; text-align: right; }
+		.note { margin: 11px 2px 0; color: #8994ad; font-size: .78rem; }
+		@media (max-width: 600px) { body { padding: 24px 12px; } .controls { flex-wrap: wrap; gap: 12px; } label { order: 3; flex-basis: 100%; } .scene { height: 62vh; } }
+		@media (prefers-reduced-motion: reduce) { * { scroll-behavior: auto !important; } }
+	</style>
+</head>
+<body>
+	<main>
+		<header>
+			<div class="eyebrow">Interactive astrophysics</div>
+			<h1>Inside a dark matter halo</h1>
+			<p>Watch an invisible halo shape the motion of stars around a spiral galaxy.</p>
+		</header>
+		<section class="scene" aria-label="Animated conceptual model of a galaxy in a dark matter halo">
+			<canvas id="universe" aria-label="Galaxy, dark matter halo, and orbiting stars"></canvas>
+			<div class="legend" aria-hidden="true">
+				<span><i class="dot galaxy"></i>Visible galaxy</span>
+				<span><i class="dot halo"></i>Dark matter halo</span>
+				<span><i class="dot tracer"></i>Orbiting stars</span>
+			</div>
+			<div class="scale">Conceptual model · not to scale</div>
+		</section>
+		<section class="controls" aria-label="Simulation controls">
+			<button id="play" type="button" aria-pressed="false">Pause</button>
+			<label for="influence">Halo influence <input id="influence" type="range" min="20" max="100" value="70"><output id="value" for="influence">70%</output></label>
+			<button id="reset" type="button">Reset</button>
+		</section>
+		<p class="note">The halo is invisible in reality. Adjust its modelled influence to see how it affects orbital speeds.</p>
+	</main>
+	<script>
+		(() => {
+			const canvas = document.querySelector('#universe');
+			const ctx = canvas.getContext('2d');
+			const slider = document.querySelector('#influence');
+			const output = document.querySelector('#value');
+			const play = document.querySelector('#play');
+			let w = 0, h = 0, dpr = 1, elapsed = 0, previous = 0;
+			let paused = matchMedia('(prefers-reduced-motion: reduce)').matches;
+			let background = [], stars = [], dust = [];
+
+			function rng(seed) {
+				let n = seed;
+				return () => { n = (n * 1664525 + 1013904223) >>> 0; return n / 4294967296; };
+			}
+			function resize() {
+				const rect = canvas.getBoundingClientRect();
+				w = rect.width; h = rect.height; dpr = Math.min(devicePixelRatio || 1, 2);
+				canvas.width = Math.round(w * dpr); canvas.height = Math.round(h * dpr);
+				ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
+				const random = rng(94517), size = Math.min(w, h);
+				background = Array.from({ length: Math.floor(w * h / 4200) }, () => ({ x: random() * w, y: random() * h, r: .4 + random(), a: .2 + random() * .6, phase: random() * 6.28 }));
+				stars = Array.from({ length: 170 }, () => ({ r: size * (.19 + random() * .37), a: random() * 6.28, speed: (.16 + random() * .22) * (random() > .5 ? 1 : -1), size: .7 + random() * 1.2, hue: random() > .5 ? 190 : 270, alpha: .5 + random() * .45 }));
+				dust = Array.from({ length: 280 }, () => ({ r: size * (.22 + random() * .35), a: random() * 6.28, speed: (.025 + random() * .055) * (random() > .5 ? 1 : -1), size: .5 + random() * 1.2, alpha: .12 + random() * .3 }));
+				draw();
+			}
+			function draw() {
+				if (!w || !h) return;
+				ctx.clearRect(0, 0, w, h);
+				const x0 = w / 2, y0 = h * .51, size = Math.min(w, h), influence = Number(slider.value) / 100;
+				for (const p of background) {
+					ctx.globalAlpha = p.a * (.75 + .25 * Math.sin(elapsed + p.phase));
+					ctx.fillStyle = '#dce7ff'; ctx.beginPath(); ctx.arc(p.x, p.y, p.r, 0, 7); ctx.fill();
+				}
+				ctx.globalAlpha = 1;
+
+				const radius = size * (.37 + influence * .09);
+				const glow = ctx.createRadialGradient(x0, y0, size * .1, x0, y0, radius);
+				glow.addColorStop(0, 'rgba(147,112,255,.17)');
+				glow.addColorStop(.58, 'rgba(108,108,235,.08)');
+				glow.addColorStop(1, 'rgba(82,133,230,0)');
+				ctx.fillStyle = glow; ctx.beginPath(); ctx.arc(x0, y0, radius, 0, 7); ctx.fill();
+				for (let i = 0; i < 3; i++) {
+					ctx.beginPath(); ctx.ellipse(x0, y0, radius * (.68 + i * .12), radius * (.36 + i * .065), -.12, 0, 7);
+					ctx.strokeStyle = `rgba(157,151,255,${.07 - i * .015})`; ctx.lineWidth = 1; ctx.stroke();
+				}
+				for (const p of dust) {
+					const a = p.a + elapsed * p.speed;
+					ctx.globalAlpha = p.alpha * influence; ctx.fillStyle = '#aa9aff';
+					ctx.beginPath(); ctx.arc(x0 + Math.cos(a) * p.r, y0 + Math.sin(a) * p.r * .53, p.size, 0, 7); ctx.fill();
+				}
+				ctx.globalAlpha = 1;
+
+				ctx.save(); ctx.translate(x0, y0); ctx.rotate(-.16);
+				const disk = size * .205;
+				const diskGlow = ctx.createRadialGradient(0, 0, 1, 0, 0, disk);
+				diskGlow.addColorStop(0, 'rgba(255,235,205,.95)');
+				diskGlow.addColorStop(.14, 'rgba(255,173,157,.65)');
+				diskGlow.addColorStop(.5, 'rgba(136,124,255,.2)');
+				diskGlow.addColorStop(1, 'rgba(120,146,255,0)');
+				ctx.fillStyle = diskGlow; ctx.beginPath(); ctx.ellipse(0, 0, disk, disk * .38, 0, 0, 7); ctx.fill();
+				for (let arm = 0; arm < 2; arm++) {
+					ctx.beginPath();
+					for (let i = 0; i <= 120; i++) {
+						const r = .02 + i / 120 * disk, a = arm * Math.PI + i / 120 * 5.4 + elapsed * .12;
+						const px = Math.cos(a) * r, py = Math.sin(a) * r * .38;
+						if (i === 0) ctx.moveTo(px, py); else ctx.lineTo(px, py);
+					}
+					ctx.strokeStyle = arm ? 'rgba(119,220,247,.7)' : 'rgba(255,192,212,.75)';
+					ctx.lineWidth = 2; ctx.shadowBlur = 12; ctx.shadowColor = arm ? '#71dff7' : '#f1a8da'; ctx.stroke();
+				}
+				ctx.restore();
+
+				for (const p of stars) {
+					const orbitalSpeed = p.speed * (1 + influence * (p.r / (size * .56)) * .7);
+					const a = p.a + elapsed * orbitalSpeed;
+					ctx.globalAlpha = p.alpha; ctx.fillStyle = p.hue === 190 ? '#81edff' : '#e1c5ff';
+					ctx.shadowBlur = 7; ctx.shadowColor = ctx.fillStyle;
+					ctx.beginPath(); ctx.arc(x0 + Math.cos(a) * p.r, y0 + Math.sin(a) * p.r * .53, p.size, 0, 7); ctx.fill();
+				}
+				ctx.globalAlpha = 1; ctx.shadowBlur = 0;
+			}
+			function frame(now) {
+				const delta = previous ? Math.min((now - previous) / 1000, .05) : 0;
+				previous = now;
+				if (!paused) { elapsed += delta; draw(); }
+				requestAnimationFrame(frame);
+			}
+			play.addEventListener('click', () => {
+				paused = !paused; play.textContent = paused ? 'Resume' : 'Pause';
+				play.setAttribute('aria-pressed', String(paused));
+				if (!paused) previous = 0;
+			});
+			slider.addEventListener('input', () => { output.value = `${slider.value}%`; output.textContent = `${slider.value}%`; draw(); });
+			document.querySelector('#reset').addEventListener('click', () => {
+				elapsed = 0; slider.value = 70; output.value = '70%'; output.textContent = '70%';
+				paused = false; play.textContent = 'Pause'; play.setAttribute('aria-pressed', 'false'); previous = 0; draw();
+			});
+			window.addEventListener('resize', resize);
+			if (paused) play.textContent = 'Resume';
+			resize(); requestAnimationFrame(frame);
+		})();
+	</script>
+</body>
+</html>

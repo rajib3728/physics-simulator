@@ -1,0 +1,240 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+	<meta charset="UTF-8">
+	<meta name="viewport" content="width=device-width, initial-scale=1.0">
+	<title>Baryon — Quark Motion Simulation</title>
+	<style>
+		:root {
+			color-scheme: dark;
+			--ink: #edf5ff;
+			--muted: #9eafc9;
+			--panel: rgba(15, 25, 48, .82);
+			--line: rgba(174, 203, 255, .16);
+			--cyan: #66e4ff;
+			--pink: #ff6d9d;
+		}
+		* { box-sizing: border-box; }
+		body {
+			margin: 0;
+			min-height: 100vh;
+			display: grid;
+			place-items: center;
+			padding: 28px;
+			overflow-x: hidden;
+			color: var(--ink);
+			font-family: Inter, ui-sans-serif, system-ui, -apple-system, "Segoe UI", sans-serif;
+			background: radial-gradient(ellipse at 50% 42%, #172b50 0, #0b1428 48%, #060b17 100%);
+		}
+		.app { width: min(1050px, 100%); }
+		header { margin: 0 auto 20px; text-align: center; }
+		.eyebrow { color: var(--cyan); font-size: .73rem; font-weight: 750; letter-spacing: .2em; text-transform: uppercase; }
+		h1 { margin: 7px 0 6px; font-size: clamp(2rem, 5vw, 3.2rem); letter-spacing: -.055em; }
+		header p { margin: 0; color: var(--muted); font-size: .95rem; }
+		.stage {
+			position: relative;
+			height: min(58vh, 500px);
+			min-height: 320px;
+			overflow: hidden;
+			border: 1px solid var(--line);
+			border-radius: 22px;
+			background: radial-gradient(ellipse at center, rgba(47, 81, 135, .23), rgba(7, 13, 27, .7) 68%);
+			box-shadow: 0 24px 80px rgba(0, 0, 0, .35), inset 0 0 45px rgba(85, 140, 230, .06);
+		}
+		canvas { display: block; width: 100%; height: 100%; }
+		.stage-label {
+			position: absolute; top: 16px; left: 18px;
+			color: #aebbd2; font-size: .7rem; letter-spacing: .13em; text-transform: uppercase;
+		}
+		.legend {
+			position: absolute; right: 16px; bottom: 14px;
+			display: flex; gap: 14px; padding: 9px 12px;
+			border: 1px solid var(--line); border-radius: 12px;
+			background: rgba(7, 13, 27, .72); color: var(--muted); font-size: .76rem;
+		}
+		.key { display: flex; align-items: center; gap: 6px; }
+		.dot { width: 9px; height: 9px; border-radius: 50%; }
+		.controls {
+			display: flex; align-items: center; gap: 14px; flex-wrap: wrap;
+			margin-top: 14px; padding: 13px 16px;
+			border: 1px solid var(--line); border-radius: 15px;
+			background: var(--panel);
+		}
+		button {
+			min-width: 90px; padding: 9px 15px; border: 1px solid rgba(102, 228, 255, .38);
+			border-radius: 9px; color: #dffaff; background: rgba(40, 116, 150, .2);
+			font: inherit; font-size: .86rem; font-weight: 700; cursor: pointer;
+			transition: background .2s, transform .2s;
+		}
+		button:hover { background: rgba(40, 154, 185, .36); transform: translateY(-1px); }
+		button:focus-visible, input:focus-visible { outline: 2px solid var(--cyan); outline-offset: 3px; }
+		.speed { display: flex; align-items: center; gap: 10px; flex: 1; min-width: 190px; color: var(--muted); font-size: .82rem; }
+		input[type="range"] { width: 100%; accent-color: var(--cyan); }
+		output { min-width: 3.2em; color: var(--ink); text-align: right; font-variant-numeric: tabular-nums; }
+		.status { margin-left: auto; color: #9fb3d2; font-size: .8rem; }
+		.facts { display: grid; grid-template-columns: repeat(3, 1fr); gap: 12px; margin-top: 14px; }
+		.fact { padding: 14px 16px; border: 1px solid var(--line); border-radius: 13px; background: rgba(15, 25, 48, .58); }
+		.fact strong { display: block; margin-bottom: 4px; color: #dceaff; font-size: .84rem; }
+		.fact span { color: var(--muted); font-size: .78rem; line-height: 1.5; }
+		.note { margin: 12px 2px 0; color: #8292ad; font-size: .73rem; line-height: 1.55; }
+		@media (max-width: 620px) {
+			body { padding: 18px 12px; }
+			.stage { min-height: 300px; height: 45vh; }
+			.facts { grid-template-columns: 1fr; gap: 8px; }
+			.fact { padding: 11px 14px; }
+			.status { width: 100%; margin-left: 0; }
+		}
+		@media (prefers-reduced-motion: reduce) { *, *::before, *::after { scroll-behavior: auto !important; } }
+	</style>
+</head>
+<body>
+	<main class="app">
+		<header>
+			<div class="eyebrow">Interactive particle physics</div>
+			<h1>Inside a baryon</h1>
+			<p>A simplified animation of three quarks bound by the strong interaction</p>
+		</header>
+
+		<section class="stage" aria-label="Animated visualization of a baryon">
+			<div class="stage-label">Proton model · not to scale</div>
+			<canvas id="simulation" aria-label="Three animated quarks and gluon exchanges"></canvas>
+			<div class="legend" aria-hidden="true">
+				<span class="key"><i class="dot" style="background:#ff6d9d"></i>up quark</span>
+				<span class="key"><i class="dot" style="background:#66e4ff"></i>down quark</span>
+				<span class="key"><i class="dot" style="background:#d7b4ff"></i>gluon</span>
+			</div>
+		</section>
+
+		<section class="controls" aria-label="Simulation controls">
+			<button id="toggle" type="button">Pause</button>
+			<button id="reset" type="button">Reset</button>
+			<label class="speed" for="speed">Animation speed
+				<input id="speed" type="range" min="0.25" max="2" step="0.05" value="1">
+				<output id="speedValue" for="speed">1.00×</output>
+			</label>
+			<span class="status" id="status" aria-live="polite">Simulation running</span>
+		</section>
+
+		<section class="facts" aria-label="Baryon facts">
+			<div class="fact"><strong>Three valence quarks</strong><span>A proton is made of two up quarks and one down quark (uud).</span></div>
+			<div class="fact"><strong>Color confinement</strong><span>Quarks carry color charge and are not observed in isolation.</span></div>
+			<div class="fact"><strong>Gluon exchange</strong><span>Gluons mediate the strong interaction that binds quarks together.</span></div>
+		</section>
+		<p class="note">Illustrative model only: quarks do not travel on fixed classical orbits. Their behavior is described by quantum chromodynamics, and most of a proton’s mass comes from strong-interaction energy.</p>
+	</main>
+
+	<script>
+		(() => {
+			const canvas = document.getElementById('simulation');
+			const ctx = canvas.getContext('2d');
+			const toggle = document.getElementById('toggle');
+			const reset = document.getElementById('reset');
+			const speedInput = document.getElementById('speed');
+			const speedValue = document.getElementById('speedValue');
+			const status = document.getElementById('status');
+			const colors = ['#ff6d9d', '#66e4ff', '#ff6d9d'];
+			const labels = ['u', 'd', 'u'];
+			const quarks = [0, 1, 2].map((i) => ({
+				angle: -Math.PI / 2 + i * Math.PI * 2 / 3,
+				phase: i * 1.5,
+				radius: 105 + i * 8
+			}));
+			let width = 0, height = 0, dpr = 1, time = 0, last = 0;
+			let running = true, speed = 1, animationId;
+			const gluons = [{ a: 0, b: 1, offset: 0 }, { a: 1, b: 2, offset: 2.1 }, { a: 2, b: 0, offset: 4.2 }];
+
+			function resize() {
+				const rect = canvas.getBoundingClientRect();
+				dpr = Math.min(window.devicePixelRatio || 1, 2);
+				width = rect.width; height = rect.height;
+				canvas.width = Math.round(width * dpr);
+				canvas.height = Math.round(height * dpr);
+				ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
+			}
+
+			function point(q, i) {
+				const scale = Math.min(width / 2.9, height / 2.55, 1.15);
+				const r = q.radius * scale * (1 + 0.06 * Math.sin(time * 1.2 + q.phase));
+				const a = q.angle + time * (0.32 + i * 0.045) * (i === 1 ? -1 : 1);
+				return { x: width / 2 + Math.cos(a) * r, y: height / 2 + Math.sin(a) * r * 0.72 };
+			}
+
+			function glow(x, y, radius, color, alpha) {
+				const gradient = ctx.createRadialGradient(x, y, 0, x, y, radius);
+				gradient.addColorStop(0, color.replace(')', `, ${alpha})`).replace('rgb', 'rgba'));
+				gradient.addColorStop(1, 'rgba(0,0,0,0)');
+				ctx.fillStyle = gradient;
+				ctx.beginPath(); ctx.arc(x, y, radius, 0, Math.PI * 2); ctx.fill();
+			}
+
+			function draw() {
+				ctx.clearRect(0, 0, width, height);
+				const center = { x: width / 2, y: height / 2 };
+				const points = quarks.map(point);
+				const scale = Math.min(width / 2.9, height / 2.55, 1.15);
+
+				// Soft confinement field
+				const field = ctx.createRadialGradient(center.x, center.y, 15, center.x, center.y, 175 * scale);
+				field.addColorStop(0, 'rgba(92, 161, 255, .11)');
+				field.addColorStop(.72, 'rgba(92, 161, 255, .045)');
+				field.addColorStop(1, 'rgba(92, 161, 255, 0)');
+				ctx.fillStyle = field;
+				ctx.beginPath(); ctx.ellipse(center.x, center.y, 175 * scale, 125 * scale, 0, 0, Math.PI * 2); ctx.fill();
+				ctx.strokeStyle = 'rgba(148, 190, 255, .12)'; ctx.setLineDash([3, 8]); ctx.lineWidth = 1;
+				ctx.beginPath(); ctx.ellipse(center.x, center.y, 154 * scale, 108 * scale, 0, 0, Math.PI * 2); ctx.stroke(); ctx.setLineDash([]);
+
+				// Faint interaction links
+				gluons.forEach((g) => {
+					const a = points[g.a], b = points[g.b];
+					ctx.beginPath(); ctx.moveTo(a.x, a.y); ctx.quadraticCurveTo(center.x, center.y, b.x, b.y);
+					ctx.strokeStyle = 'rgba(145, 167, 211, .2)'; ctx.lineWidth = 1.2; ctx.stroke();
+					const p = (time * .38 + g.offset) % 1;
+					const x = (1-p)*(1-p)*a.x + 2*(1-p)*p*center.x + p*p*b.x;
+					const y = (1-p)*(1-p)*a.y + 2*(1-p)*p*center.y + p*p*b.y;
+					const pulse = .55 + .45 * Math.sin(time * 5 + g.offset);
+					ctx.shadowBlur = 17; ctx.shadowColor = '#d7b4ff';
+					ctx.fillStyle = `rgba(215, 180, 255, ${pulse})`;
+					ctx.beginPath(); ctx.arc(x, y, 3.2 + pulse * 1.5, 0, Math.PI * 2); ctx.fill(); ctx.shadowBlur = 0;
+				});
+
+				points.forEach((p, i) => {
+					glow(p.x, p.y, 42, colors[i], .3);
+					const gradient = ctx.createRadialGradient(p.x - 6, p.y - 7, 2, p.x, p.y, 19);
+					gradient.addColorStop(0, '#ffffff'); gradient.addColorStop(.22, colors[i]); gradient.addColorStop(1, '#28354f');
+					ctx.fillStyle = gradient; ctx.beginPath(); ctx.arc(p.x, p.y, 18, 0, Math.PI * 2); ctx.fill();
+					ctx.strokeStyle = 'rgba(255,255,255,.62)'; ctx.lineWidth = 1; ctx.stroke();
+					ctx.fillStyle = '#101a2d'; ctx.font = '700 13px system-ui'; ctx.textAlign = 'center'; ctx.textBaseline = 'middle';
+					ctx.fillText(labels[i], p.x, p.y + .5);
+				});
+				ctx.fillStyle = 'rgba(207, 220, 244, .58)'; ctx.font = '11px system-ui'; ctx.textAlign = 'center';
+				ctx.fillText('strong interaction', center.x, center.y + 4);
+			}
+
+			function frame(now) {
+				const delta = Math.min((now - (last || now)) / 1000, .05);
+				last = now;
+				if (running) time += delta * speed;
+				draw();
+				animationId = requestAnimationFrame(frame);
+			}
+
+			toggle.addEventListener('click', () => {
+				running = !running;
+				toggle.textContent = running ? 'Pause' : 'Resume';
+				status.textContent = running ? 'Simulation running' : 'Simulation paused';
+			});
+			reset.addEventListener('click', () => { time = 0; last = 0; running = true; toggle.textContent = 'Pause'; status.textContent = 'Simulation reset'; });
+			speedInput.addEventListener('input', () => {
+				speed = Number(speedInput.value);
+				speedValue.value = `${speed.toFixed(2)}×`;
+				speedValue.textContent = `${speed.toFixed(2)}×`;
+			});
+			window.addEventListener('resize', resize);
+			document.addEventListener('visibilitychange', () => { last = 0; });
+			resize();
+			animationId = requestAnimationFrame(frame);
+			window.addEventListener('pagehide', () => cancelAnimationFrame(animationId), { once: true });
+		})();
+	</script>
+</body>
+</html>

@@ -1,0 +1,52 @@
+<!doctype html>
+<html lang="en">
+<head>
+	<meta charset="utf-8">
+	<meta name="viewport" content="width=device-width, initial-scale=1">
+	<title>Fermion Spin Simulation</title>
+	<style>
+		*{box-sizing:border-box}body{margin:0;min-height:100vh;display:grid;place-items:center;padding:24px;background:radial-gradient(ellipse at center,#1a2949,#080d19 72%);color:#edf4ff;font:16px/1.5 system-ui,sans-serif}main{width:min(900px,100%)}header{text-align:center;margin-bottom:18px}h1{font-size:clamp(2rem,5vw,3rem);margin:0;letter-spacing:-.04em}header p{color:#9eafcc;margin:6px 0}.card{overflow:hidden;border:1px solid #293957;border-radius:20px;background:#0e1729dd;box-shadow:0 24px 70px #0008}canvas{display:block;width:100%;height:min(55vh,440px);min-height:290px}.readout{position:absolute;top:16px;left:18px;padding:9px 13px;border:1px solid #ffffff22;border-radius:11px;background:#080d1acc}.readout strong,.readout span{display:block}.readout span{font-size:.86rem;color:#a8b8d2}.scene{position:relative}.controls{display:flex;align-items:center;gap:14px;flex-wrap:wrap;padding:16px 18px;border-top:1px solid #293957}label{color:#a8b8d2;font-size:.9rem}select,button{min-height:40px;padding:7px 12px;color:#edf4ff;background:#121e34;border:1px solid #354968;border-radius:9px;font:inherit}button{cursor:pointer;font-weight:650}button:hover,select:hover{border-color:#70e1ff}.speed{display:flex;align-items:center;gap:10px;flex:1 1 170px}.speed input{width:100%;accent-color:#70e1ff}.toggle{display:flex;align-items:center;gap:7px;white-space:nowrap}.toggle input{accent-color:#70e1ff}.note{max-width:760px;margin:16px auto 0;text-align:center;color:#a8b8d2;font-size:.9rem}.note strong{color:#edf4ff}:focus-visible{outline:2px solid #70e1ff;outline-offset:3px}@media(max-width:560px){body{padding:16px 10px}.controls{padding:13px;gap:11px}.controls>*{flex:1 1 40%}.speed{flex-basis:100%}.readout{top:10px;left:10px}}
+	</style>
+</head>
+<body>
+	<main>
+		<header><h1>Fermion</h1><p>An interactive visualization of a spin-½ particle</p></header>
+		<section class="card" aria-label="Fermion animation and controls">
+			<div class="scene">
+				<canvas id="scene" aria-label="Animated particle and spin direction"></canvas>
+				<div class="readout" aria-live="polite"><strong id="name">Electron</strong><span>Spin ½ · physical rotation <span id="angle">0°</span></span></div>
+			</div>
+			<div class="controls">
+				<label>Particle<br><select id="particle"><option value="electron">Electron</option><option value="up">Up quark</option><option value="down">Down quark</option><option value="neutrino">Neutrino</option></select></label>
+				<div class="speed"><label for="speed">Speed</label><input id="speed" type="range" min="0" max="2" step="0.1" value="0.7"></div>
+				<label class="toggle"><input id="waves" type="checkbox" checked> Wave field</label>
+				<button id="pause" type="button" aria-pressed="false">Pause</button>
+				<button id="reset" type="button">Reset</button>
+			</div>
+		</section>
+		<p class="note"><strong>About the animation:</strong> The arrow illustrates spin orientation, not a particle literally spinning. A spinor changes sign after 360° and returns to its original state after 720°.</p>
+	</main>
+	<script>
+		(()=>{
+			const canvas=document.querySelector('#scene'),ctx=canvas.getContext('2d');
+			const picker=document.querySelector('#particle'),speed=document.querySelector('#speed'),waves=document.querySelector('#waves');
+			const palette={electron:'#ffcb73',up:'#ff7899',down:'#86a8ff',neutrino:'#83f0c2'};
+			const labels={electron:'Electron',up:'Up quark',down:'Down quark',neutrino:'Neutrino'};
+			let angle=0,paused=false,last=0,w=0,h=0,ratio=1;
+			function resize(){const r=canvas.getBoundingClientRect();w=r.width;h=r.height;ratio=Math.min(devicePixelRatio||1,2);canvas.width=w*ratio;canvas.height=h*ratio;ctx.setTransform(ratio,0,0,ratio,0,0)}
+			function draw(t){const dt=Math.min((t-(last||t))/1000,.05);last=t;if(!paused)angle=(angle+dt*Number(speed.value)*.72)%(Math.PI*4);ctx.clearRect(0,0,w,h);const x=w/2,y=h/2+12,c=palette[picker.value];
+				if(waves.checked)for(let i=4;i>=0;i--){const r=52+i*31+Math.sin(t/650+i)*5,g=ctx.createRadialGradient(x,y,2,x,y,r);g.addColorStop(0,c+'22');g.addColorStop(1,c+'00');ctx.fillStyle=g;ctx.beginPath();ctx.arc(x,y,r,0,Math.PI*2);ctx.fill()}
+				ctx.strokeStyle='#a5bad02c';ctx.lineWidth=1;ctx.setLineDash([3,8]);ctx.beginPath();ctx.ellipse(x,y,104,35,-.24,0,Math.PI*2);ctx.stroke();ctx.setLineDash([]);
+				const orbit=t/1150;ctx.fillStyle=c;ctx.beginPath();ctx.arc(x+Math.cos(orbit)*104,y-Math.sin(orbit)*34,3,0,Math.PI*2);ctx.fill();
+				const glow=ctx.createRadialGradient(x-8,y-9,2,x,y,28);glow.addColorStop(0,'#fff');glow.addColorStop(.25,c);glow.addColorStop(1,c+'00');ctx.fillStyle=glow;ctx.beginPath();ctx.arc(x,y,28,0,Math.PI*2);ctx.fill();
+				// Spin direction advances at half the physical rotation angle.
+				const a=angle/2-Math.PI/2,len=78,ex=x+Math.cos(a)*len,ey=y+Math.sin(a)*len;ctx.strokeStyle=c;ctx.fillStyle=c;ctx.lineWidth=3;ctx.lineCap='round';ctx.shadowColor=c;ctx.shadowBlur=12;ctx.beginPath();ctx.moveTo(x,y);ctx.lineTo(ex,ey);ctx.stroke();ctx.beginPath();ctx.moveTo(ex,ey);ctx.lineTo(ex-Math.cos(a-.55)*13,ey-Math.sin(a-.55)*13);ctx.lineTo(ex-Math.cos(a+.55)*13,ey-Math.sin(a+.55)*13);ctx.closePath();ctx.fill();ctx.shadowBlur=0;
+				ctx.fillStyle='#a8b8d2';ctx.font='12px system-ui';ctx.textAlign='center';ctx.fillText('SPIN AXIS',x,y-105);document.querySelector('#angle').textContent=Math.round(angle*180/Math.PI)+'°';requestAnimationFrame(draw)
+			}
+			picker.addEventListener('change',()=>document.querySelector('#name').textContent=labels[picker.value]);
+			document.querySelector('#pause').addEventListener('click',e=>{paused=!paused;e.currentTarget.textContent=paused?'Resume':'Pause';e.currentTarget.setAttribute('aria-pressed',String(paused))});
+			document.querySelector('#reset').addEventListener('click',()=>angle=0);window.addEventListener('resize',resize);resize();requestAnimationFrame(draw)
+		})();
+	</script>
+</body>
+</html>

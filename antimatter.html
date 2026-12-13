@@ -1,0 +1,226 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+	<meta charset="UTF-8">
+	<meta name="viewport" content="width=device-width, initial-scale=1.0">
+	<meta name="theme-color" content="#080b1b">
+	<title>Antimatter — Particle Annihilation</title>
+	<style>
+		:root {
+			color-scheme: dark;
+			--bg: #080b1b;
+			--panel: rgba(18, 24, 48, .82);
+			--text: #eef2ff;
+			--muted: #9ba8c7;
+			--cyan: #54e6ff;
+			--pink: #ff65bd;
+			--gold: #ffd477;
+		}
+		* { box-sizing: border-box; }
+		body {
+			margin: 0;
+			min-height: 100vh;
+			background: radial-gradient(ellipse at 50% 42%, #172246 0, var(--bg) 67%);
+			color: var(--text);
+			font: 16px/1.5 system-ui, -apple-system, Segoe UI, sans-serif;
+		}
+		main { width: min(1050px, 100%); margin: auto; padding: 28px 20px 36px; }
+		header { text-align: center; margin-bottom: 20px; }
+		h1 { margin: 0; font-size: clamp(2rem, 5vw, 3.2rem); letter-spacing: .04em; }
+		header p { margin: 6px 0 0; color: var(--muted); }
+		.stage {
+			position: relative; overflow: hidden; height: clamp(300px, 53vw, 470px);
+			border: 1px solid #39466d; border-radius: 18px;
+			background: radial-gradient(ellipse at center, #17264a 0, #0b1027 55%, #080b1b 100%);
+			box-shadow: 0 18px 60px #0008, inset 0 0 60px #5367a51a;
+		}
+		canvas { display: block; width: 100%; height: 100%; }
+		.legend { position: absolute; top: 16px; left: 18px; display: flex; gap: 18px; font-size: .88rem; color: #d7def6; }
+		.legend span { display: inline-flex; align-items: center; gap: 7px; }
+		.dot { width: 11px; height: 11px; border-radius: 50%; display: inline-block; }
+		.matter-dot { background: var(--cyan); box-shadow: 0 0 12px var(--cyan); }
+		.anti-dot { background: var(--pink); box-shadow: 0 0 12px var(--pink); }
+		.controls {
+			display: flex; flex-wrap: wrap; align-items: center; justify-content: center;
+			gap: 14px; padding: 18px; margin-top: 16px; border: 1px solid #293555;
+			border-radius: 14px; background: var(--panel);
+		}
+		button {
+			border: 0; border-radius: 9px; padding: 10px 18px; cursor: pointer;
+			color: #07101f; background: linear-gradient(110deg, var(--cyan), #a4f6ff);
+			font: 700  .95rem system-ui, sans-serif; transition: transform .15s, filter .15s;
+		}
+		button:hover { transform: translateY(-1px); filter: brightness(1.08); }
+		button:focus-visible, input:focus-visible { outline: 2px solid white; outline-offset: 3px; }
+		button.secondary { color: var(--text); background: #2a3555; }
+		label { display: flex; align-items: center; gap: 9px; color: #d8dff2; }
+		input[type="range"] { accent-color: var(--cyan); width: 125px; }
+		#speedValue { color: var(--cyan); min-width: 2.4em; }
+		.info { display: grid; grid-template-columns: 1.15fr .85fr; gap: 16px; margin-top: 16px; }
+		.card { padding: 17px 19px; border: 1px solid #293555; border-radius: 14px; background: var(--panel); }
+		h2 { margin: 0 0 7px; font-size: 1.05rem; }
+		.card p { margin: 0; color: #b6c1dc; font-size: .93rem; }
+		.equation { color: var(--gold); font-weight: 650; letter-spacing: .02em; }
+		#status { color: var(--cyan); }
+		@media (max-width: 650px) {
+			main { padding: 22px 13px; }
+			.info { grid-template-columns: 1fr; }
+			.controls { gap: 11px; }
+			.legend { font-size: .78rem; }
+		}
+		@media (prefers-reduced-motion: reduce) { *, *::before, *::after { scroll-behavior: auto !important; } }
+	</style>
+</head>
+<body>
+	<main>
+		<header>
+			<h1>Antimatter</h1>
+			<p>A visual model of a particle meeting its antiparticle</p>
+		</header>
+
+		<section class="stage" aria-label="Animated simulation of a proton and antiproton approaching and annihilating">
+			<canvas id="simulation" aria-hidden="true"></canvas>
+			<div class="legend" aria-hidden="true">
+				<span><i class="dot matter-dot"></i>Proton (matter)</span>
+				<span><i class="dot anti-dot"></i>Antiproton (antimatter)</span>
+			</div>
+		</section>
+
+		<section class="controls" aria-label="Simulation controls">
+			<button id="playButton" type="button">Pause</button>
+			<button id="resetButton" class="secondary" type="button">Replay</button>
+			<label for="speed">Speed <input id="speed" type="range" min="0.5" max="2" step="0.1" value="1"><output id="speedValue" for="speed">1.0×</output></label>
+		</section>
+
+		<section class="info">
+			<article class="card">
+				<h2>What happens?</h2>
+				<p>When a proton meets an antiproton, they can annihilate. Their energy and quantum properties are carried away by other particles; this simplified animation represents the release as two energetic gamma-ray photons.</p>
+			</article>
+			<article class="card">
+				<h2>Energy is conserved</h2>
+				<p class="equation">matter + antimatter → energy &amp; other particles</p>
+				<p id="status" role="status" aria-live="polite">Particles approaching…</p>
+			</article>
+		</section>
+	</main>
+
+	<script>
+		(() => {
+			const canvas = document.querySelector('#simulation');
+			const ctx = canvas.getContext('2d');
+			const playButton = document.querySelector('#playButton');
+			const resetButton = document.querySelector('#resetButton');
+			const speedInput = document.querySelector('#speed');
+			const speedValue = document.querySelector('#speedValue');
+			const status = document.querySelector('#status');
+			const colors = { matter: '#54e6ff', antimatter: '#ff65bd', photon: '#ffd477' };
+			let width = 0, height = 0, dpr = 1, elapsed = 0, previous = 0;
+			let running = true, speed = 1, phase = 'approach', bursts = [], stars = [];
+
+			function resize() {
+				const rect = canvas.getBoundingClientRect();
+				dpr = Math.min(window.devicePixelRatio || 1, 2);
+				width = rect.width; height = rect.height;
+				canvas.width = Math.round(width * dpr);
+				canvas.height = Math.round(height * dpr);
+				ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
+				stars = Array.from({ length: Math.floor(width * height / 4200) }, () => ({
+					x: Math.random() * width, y: Math.random() * height,
+					r: Math.random() * 1.3 + .3, a: Math.random() * .45 + .12
+				}));
+			}
+
+			function replay() {
+				elapsed = 0; phase = 'approach'; bursts = [];
+				status.textContent = 'Particles approaching…';
+				running = true; playButton.textContent = 'Pause';
+			}
+
+			function particle(x, y, color, label) {
+				const glow = ctx.createRadialGradient(x, y, 2, x, y, 35);
+				glow.addColorStop(0, color + 'aa'); glow.addColorStop(1, color + '00');
+				ctx.fillStyle = glow; ctx.beginPath(); ctx.arc(x, y, 35, 0, Math.PI * 2); ctx.fill();
+				ctx.fillStyle = color; ctx.beginPath(); ctx.arc(x, y, 13, 0, Math.PI * 2); ctx.fill();
+				ctx.strokeStyle = '#ffffffbb'; ctx.lineWidth = 1.5; ctx.stroke();
+				ctx.fillStyle = '#fff'; ctx.font = '600 13px system-ui'; ctx.textAlign = 'center';
+				ctx.fillText(label, x, y + 34);
+			}
+
+			function photon(x, y, direction, time) {
+				const distance = Math.min(width * .48, Math.max(0, time) * 170);
+				const endX = x + direction * distance;
+				ctx.save();
+				ctx.strokeStyle = colors.photon; ctx.lineWidth = 3; ctx.shadowColor = colors.photon; ctx.shadowBlur = 14;
+				ctx.beginPath(); ctx.moveTo(x, y); ctx.lineTo(endX, y); ctx.stroke();
+				ctx.fillStyle = '#fff3c4'; ctx.beginPath(); ctx.arc(endX, y, 4, 0, Math.PI * 2); ctx.fill();
+				ctx.restore();
+			}
+
+			function draw(now) {
+				requestAnimationFrame(draw);
+				const dt = Math.min((now - previous) / 1000, .05); previous = now;
+				if (running) elapsed += dt * speed;
+				ctx.clearRect(0, 0, width, height);
+
+				for (const star of stars) {
+					ctx.globalAlpha = star.a; ctx.fillStyle = '#d5e5ff';
+					ctx.beginPath(); ctx.arc(star.x, star.y, star.r, 0, Math.PI * 2); ctx.fill();
+				}
+				ctx.globalAlpha = 1;
+
+				const centerX = width / 2, centerY = height / 2;
+				const approach = Math.min(elapsed / 3.2, 1);
+				const separation = width * .31 * (1 - approach);
+				if (elapsed < 3.2) {
+					particle(centerX - separation, centerY, colors.matter, 'p');
+					particle(centerX + separation, centerY, colors.antimatter, 'p̄');
+				} else {
+					if (phase === 'approach') {
+						phase = 'annihilation'; bursts = Array.from({ length: 42 }, () => ({
+							angle: Math.random() * Math.PI * 2, velocity: 35 + Math.random() * 155,
+							radius: 1.5 + Math.random() * 3, color: Math.random() > .5 ? colors.photon : '#9ebaff'
+						}));
+						status.textContent = 'Annihilation: energy radiates outward.';
+					}
+					const age = elapsed - 3.2;
+					if (age < 1.1) {
+						const fade = 1 - age / 1.1;
+						const flash = ctx.createRadialGradient(centerX, centerY, 0, centerX, centerY, 95 * (1 + age));
+						flash.addColorStop(0, `rgba(255,244,197,${fade})`);
+						flash.addColorStop(.24, `rgba(255,131,195,${fade * .6})`);
+						flash.addColorStop(1, 'rgba(255,131,195,0)');
+						ctx.fillStyle = flash; ctx.beginPath(); ctx.arc(centerX, centerY, 95 * (1 + age), 0, Math.PI * 2); ctx.fill();
+					}
+					for (const bit of bursts) {
+						const distance = bit.velocity * Math.min(age, 2.5);
+						ctx.globalAlpha = Math.max(0, 1 - age / 2.5); ctx.fillStyle = bit.color;
+						ctx.beginPath(); ctx.arc(centerX + Math.cos(bit.angle) * distance,
+							centerY + Math.sin(bit.angle) * distance, bit.radius, 0, Math.PI * 2); ctx.fill();
+					}
+					ctx.globalAlpha = 1;
+					photon(centerX, centerY - 5, -1, age);
+					photon(centerX, centerY + 5, 1, age);
+					if (age > 2.5) {
+						status.textContent = 'Energy carried away by outgoing photons.';
+						if (running) { running = false; playButton.textContent = 'Play'; }
+					}
+				}
+			}
+
+			playButton.addEventListener('click', () => {
+				if (!running && elapsed > 5.7) replay();
+				else { running = !running; playButton.textContent = running ? 'Pause' : 'Play'; }
+			});
+			resetButton.addEventListener('click', replay);
+			speedInput.addEventListener('input', () => {
+				speed = Number(speedInput.value);
+				speedValue.value = speed.toFixed(1) + '×';
+				speedValue.textContent = speed.toFixed(1) + '×';
+			});
+			window.addEventListener('resize', resize);
+			resize(); requestAnimationFrame(draw);
+		})();
+	</script>
+</body>
+</html>
