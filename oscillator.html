@@ -1,0 +1,65 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+	<meta charset="UTF-8">
+	<meta name="viewport" content="width=device-width, initial-scale=1.0">
+	<title>Oscillator Simulation</title>
+	<style>
+		:root{color-scheme:dark;--bg:#0b1220;--panel:#131e30;--line:#2b3b54;--text:#edf5ff;--muted:#9aabc2;--cyan:#62ddff;--purple:#b59aff}
+		*{box-sizing:border-box}body{margin:0;padding:28px 16px 40px;background:radial-gradient(ellipse at top,#1b2c49,var(--bg) 65%);color:var(--text);font:15px/1.5 system-ui,-apple-system,"Segoe UI",sans-serif}
+		main{max-width:980px;margin:auto}header{margin-bottom:20px}.tag{color:var(--cyan);font-size:11px;font-weight:800;letter-spacing:.16em;text-transform:uppercase}h1{margin:4px 0;font-size:clamp(27px,4vw,38px);letter-spacing:-.04em}header p{margin:5px 0;color:var(--muted)}
+		.layout{display:grid;grid-template-columns:minmax(0,1.6fr) minmax(260px,.8fr);gap:15px}.card{overflow:hidden;border:1px solid var(--line);border-radius:15px;background:linear-gradient(145deg,#152239,#101a2b);box-shadow:0 12px 35px #0003}.heading{display:flex;justify-content:space-between;align-items:center;padding:15px 17px 9px}.heading h2{margin:0;font-size:14px}.status{border:1px solid #67e5b144;border-radius:20px;padding:3px 9px;color:#67e5b1;font-size:10px;font-weight:800}canvas{display:block;width:100%}#scene{height:285px}.plot-title{padding-top:2px!important}.plot-wrap{padding:0 12px 12px}#plot{height:170px}.legend{display:flex;justify-content:space-between;color:var(--muted);font-size:10px;padding:0 6px}
+		.controls{padding:4px 17px 17px}.control{margin:12px 0 17px}.control label{display:flex;justify-content:space-between;margin-bottom:7px;font-size:13px}.value{color:var(--cyan);font-weight:700;font-variant-numeric:tabular-nums}input[type=range]{width:100%;height:5px;margin:0;accent-color:var(--cyan);cursor:pointer}.ends{display:flex;justify-content:space-between;color:#8092ac;font-size:10px;margin-top:3px}.buttons{display:flex;gap:8px;margin-top:20px}button{min-height:40px;padding:0 14px;border:1px solid var(--line);border-radius:9px;background:#1b2b44;color:var(--text);font:inherit;font-size:13px;font-weight:700;cursor:pointer}button:hover{background:#263b5b}.primary{flex:1;color:var(--cyan);border-color:#62ddff66;background:#62ddff18}.stats{display:grid;grid-template-columns:1fr 1fr;gap:8px;margin-top:16px}.stat{padding:9px 10px;border:1px solid var(--line);border-radius:9px;background:#0d1728}.stat span{display:block;color:var(--muted);font-size:10px}.stat strong{font-size:14px;font-variant-numeric:tabular-nums}.equation{margin-top:13px;padding:10px;border-radius:9px;background:#0d1728;text-align:center;font:15px Georgia,serif}.equation small{display:block;margin-top:4px;color:var(--muted);font:11px system-ui}
+		@media(max-width:720px){body{padding:21px 12px}.layout{grid-template-columns:1fr}#scene{height:250px}}
+	</style>
+</head>
+<body>
+<main>
+	<header><div class="tag">Interactive physics lab</div><h1>Simple Harmonic Motion</h1><p>Adjust the system and watch how a spring oscillator moves.</p></header>
+	<div class="layout">
+		<section class="card" aria-label="Oscillator animation and graph">
+			<div class="heading"><h2>Spring–mass system</h2><span class="status" id="status">RUNNING</span></div>
+			<canvas id="scene" aria-label="Animated spring and mass"></canvas>
+			<div class="heading plot-title"><h2>Displacement over time</h2><span style="color:var(--cyan);font-size:11px">— position</span></div>
+			<div class="plot-wrap"><canvas id="plot" aria-label="Displacement graph"></canvas><div class="legend"><span>− displacement</span><span>time →</span><span>+ displacement</span></div></div>
+		</section>
+		<aside class="card">
+			<div class="heading"><h2>System parameters</h2></div>
+			<div class="controls">
+				<div class="control"><label for="mass">Mass <span class="value" id="massOut"></span></label><input id="mass" type="range" min="0.5" max="5" step="0.1" value="1.5"><div class="ends"><span>0.5 kg</span><span>5 kg</span></div></div>
+				<div class="control"><label for="stiffness">Spring stiffness <span class="value" id="stiffnessOut"></span></label><input id="stiffness" type="range" min="5" max="50" step="1" value="20"><div class="ends"><span>5 N/m</span><span>50 N/m</span></div></div>
+				<div class="control"><label for="damping">Damping <span class="value" id="dampingOut"></span></label><input id="damping" type="range" min="0" max="4" step="0.1" value="0.35"><div class="ends"><span>None</span><span>Heavy</span></div></div>
+				<div class="control"><label for="amplitude">Initial displacement <span class="value" id="amplitudeOut"></span></label><input id="amplitude" type="range" min="0.3" max="2" step="0.1" value="1.2"><div class="ends"><span>0.3 m</span><span>2 m</span></div></div>
+				<div class="buttons"><button class="primary" id="play" type="button">❚❚ &nbsp; Pause</button><button id="reset" type="button">↺ &nbsp; Reset</button></div>
+				<div class="stats" aria-live="polite"><div class="stat"><span>Position</span><strong id="position">—</strong></div><div class="stat"><span>Velocity</span><strong id="velocity">—</strong></div><div class="stat"><span>Natural period</span><strong id="period">—</strong></div><div class="stat"><span>Energy</span><strong id="energy">—</strong></div></div>
+				<div class="equation">m ẍ + c ẋ + kx = 0<small>Spring force and damping determine the motion.</small></div>
+			</div>
+		</aside>
+	</div>
+</main>
+<script>
+(() => {
+	const $ = id => document.getElementById(id);
+	const scene=$('scene'), plot=$('plot'), sc=scene.getContext('2d'), pc=plot.getContext('2d');
+	const controls={m:$('mass'),k:$('stiffness'),c:$('damping'),a:$('amplitude')};
+	const state={x:1.2,v:0,t:0,run:true,history:[],last:0,acc:0};
+	const dt=1/240;
+	const p=()=>({m:+controls.m.value,k:+controls.k.value,c:+controls.c.value,a:+controls.a.value});
+	function fit(canvas,ctx){const r=canvas.getBoundingClientRect(),d=Math.min(devicePixelRatio||1,2),w=Math.round(r.width*d),h=Math.round(r.height*d);if(canvas.width!==w||canvas.height!==h){canvas.width=w;canvas.height=h}ctx.setTransform(d,0,0,d,0,0);return{w:r.width,h:r.height}}
+	function labels(){const q=p();$('massOut').textContent=q.m.toFixed(1)+' kg';$('stiffnessOut').textContent=q.k+' N/m';$('dampingOut').textContent=q.c.toFixed(1)+' N·s/m';$('amplitudeOut').textContent=q.a.toFixed(1)+' m';$('period').textContent=(2*Math.PI*Math.sqrt(q.m/q.k)).toFixed(2)+' s'}
+	function reset(){state.x=p().a;state.v=0;state.t=0;state.acc=0;state.history=[{t:0,x:state.x}];draw()}
+	const accel=(x,v,q)=>-(q.k*x+q.c*v)/q.m;
+	function step(h){const q=p(),x=state.x,v=state.v,a1=accel(x,v,q),a2=accel(x+v*h/2,v+a1*h/2,q),a3=accel(x+(v+a1*h/2)*h/2,v+a2*h/2,q),a4=accel(x+(v+a2*h/2)*h,v+a3*h,q);state.x+=(v+2*(v+a1*h/2)+2*(v+a2*h/2)+(v+a3*h))*h/6;state.v+=(a1+2*a2+2*a3+a4)*h/6;state.t+=h;if(Math.floor(state.t*60)>Math.floor((state.t-h)*60)){state.history.push({t:state.t,x:state.x});if(state.history.length>480)state.history.shift()}}
+	function drawScene(){const{w,h}=fit(scene,sc),q=p(),wall=w*.09,eq=w*.64,cy=h*.49,bw=72,bh=56,cx=eq+state.x*Math.min(90,w*.12),left=cx-bw/2;sc.clearRect(0,0,w,h);sc.strokeStyle='#8193ad';sc.lineWidth=3;sc.beginPath();sc.moveTo(wall,cy-62);sc.lineTo(wall,cy+62);sc.stroke();for(let y=cy-55;y<cy+60;y+=11){sc.beginPath();sc.moveTo(wall-9,y+8);sc.lineTo(wall,y);sc.stroke()}sc.setLineDash([4,6]);sc.strokeStyle='#526681';sc.lineWidth=1;sc.beginPath();sc.moveTo(eq,cy-72);sc.lineTo(eq,cy+75);sc.stroke();sc.setLineDash([]);sc.fillStyle='#8496b0';sc.font='11px system-ui';sc.textAlign='center';sc.fillText('equilibrium',eq,cy+92);
+		const start=wall+5,len=Math.max(24,left-start),coils=12,amp=Math.min(10,len/(coils*2.4));sc.strokeStyle='#62ddff';sc.lineWidth=2.5;sc.beginPath();sc.moveTo(start,cy);for(let i=1;i<coils*2;i++)sc.lineTo(start+len*i/(coils*2),cy+(i%2?amp:-amp));sc.lineTo(left,cy);sc.stroke();const g=sc.createLinearGradient(left,cy-bh/2,cx+bw/2,cy+bh/2);g.addColorStop(0,'#4b91bd');g.addColorStop(1,'#31527e');sc.fillStyle=g;sc.shadowColor='#62ddff44';sc.shadowBlur=18;sc.beginPath();sc.roundRect(left,cy-bh/2,bw,bh,10);sc.fill();sc.shadowBlur=0;sc.strokeStyle='#8edfff';sc.lineWidth=1.3;sc.stroke();sc.fillStyle='#f1f8ff';sc.font='bold 14px system-ui';sc.fillText(q.m.toFixed(1)+' kg',cx,cy+5);
+		const base=h-27;sc.strokeStyle='#34445d';sc.lineWidth=2;sc.beginPath();sc.moveTo(wall,base);sc.lineTo(w-15,base);sc.stroke();sc.fillStyle='#8496b0';sc.font='11px system-ui';sc.textAlign='left';sc.fillText('x = 0',wall+3,base-8);if(Math.abs(state.x)>.02){sc.strokeStyle='#b59aff';sc.lineWidth=2;sc.beginPath();sc.moveTo(eq,base-9);sc.lineTo(cx,base-9);sc.stroke();sc.textAlign='center';sc.fillStyle='#b59aff';sc.fillText('x = '+state.x.toFixed(2)+' m',(eq+cx)/2,base-16)}}
+	function drawPlot(){const{w,h}=fit(plot,pc),pad={l:38,r:12,t:12,b:18},pw=w-pad.l-pad.r,ph=h-pad.t-pad.b,limit=Math.max(.5,p().a*1.15);pc.clearRect(0,0,w,h);pc.font='10px system-ui';pc.textAlign='right';for(let i=0;i<=4;i++){const y=pad.t+ph*i/4;pc.strokeStyle=i===2?'#40516a':'#263650';pc.lineWidth=1;pc.beginPath();pc.moveTo(pad.l,y);pc.lineTo(w-pad.r,y);pc.stroke();pc.fillStyle='#8496b0';pc.fillText((limit-2*limit*i/4).toFixed(1),pad.l-6,y+3)}const duration=8,start=Math.max(0,state.t-duration);pc.strokeStyle='#62ddff';pc.lineWidth=2;pc.beginPath();state.history.forEach((v,i)=>{const x=pad.l+pw*(v.t-start)/duration,y=pad.t+ph*(limit-v.x)/(2*limit);if(i===0)pc.moveTo(x,y);else pc.lineTo(x,y)});if(state.history.length===1){const v=state.history[0];pc.lineTo(pad.l+pw*Math.min(state.t,duration)/duration,pad.t+ph*(limit-v.x)/(2*limit))}pc.stroke()}
+	function draw(){drawScene();drawPlot();const q=p();$('position').textContent=state.x.toFixed(2)+' m';$('velocity').textContent=state.v.toFixed(2)+' m/s';$('energy').textContent=(.5*q.m*state.v**2+.5*q.k*state.x**2).toFixed(2)+' J'}
+	function frame(now){if(!state.last)state.last=now;state.acc+=state.run?Math.min((now-state.last)/1000,.05):0;state.last=now;while(state.acc>=dt){step(dt);state.acc-=dt}draw();requestAnimationFrame(frame)}
+	Object.entries(controls).forEach(([key,input])=>input.addEventListener('input',()=>{labels();if(key==='a')reset()}));
+	$('play').addEventListener('click',e=>{state.run=!state.run;e.currentTarget.textContent=state.run?'❚❚  Pause':'▶  Play';$('status').textContent=state.run?'RUNNING':'PAUSED';$('status').style.color=state.run?'#67e5b1':'#b59aff'});
+	$('reset').addEventListener('click',reset);window.addEventListener('resize',draw);labels();reset();requestAnimationFrame(frame);
+})();
+</script>
+</body>
+</html>

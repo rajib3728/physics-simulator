@@ -1,0 +1,333 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+	<meta charset="UTF-8">
+	<meta name="viewport" content="width=device-width, initial-scale=1.0">
+	<meta name="theme-color" content="#07111f">
+	<title>Photomultiplier Tube | Interactive Simulation</title>
+	<style>
+		:root {
+			color-scheme: dark;
+			--bg: #07111f;
+			--panel: #101d2d;
+			--panel-soft: #142338;
+			--line: #283a50;
+			--text: #e8f1fb;
+			--muted: #9aacc1;
+			--cyan: #4de2ff;
+			--gold: #ffca67;
+			--green: #64e6ac;
+		}
+		* { box-sizing: border-box; }
+		body {
+			margin: 0;
+			min-height: 100vh;
+			padding: 28px 18px 36px;
+			color: var(--text);
+			background: radial-gradient(ellipse at 50% -20%, #19314b 0, var(--bg) 62%);
+			font: 15px/1.5 system-ui, -apple-system, Segoe UI, sans-serif;
+		}
+		.app { width: min(1120px, 100%); margin: 0 auto; }
+		header { margin-bottom: 20px; }
+		.eyebrow { color: var(--cyan); text-transform: uppercase; letter-spacing: .15em; font-size: .73rem; font-weight: 750; }
+		h1 { margin: 5px 0 4px; font-size: clamp(1.7rem, 4vw, 2.45rem); letter-spacing: -.035em; }
+		header p { margin: 0; color: var(--muted); }
+		.layout { display: grid; grid-template-columns: minmax(0, 1fr) 292px; gap: 16px; align-items: start; }
+		.card { border: 1px solid var(--line); border-radius: 15px; background: linear-gradient(145deg, #122137, #0d1928); box-shadow: 0 16px 45px #0003; }
+		.simulation { padding: 15px; }
+		.canvas-wrap { position: relative; overflow: hidden; border-radius: 10px; background: #071321; }
+		canvas { display: block; width: 100%; height: auto; aspect-ratio: 820 / 440; }
+		.legend { display: flex; flex-wrap: wrap; gap: 14px; padding: 12px 4px 2px; color: var(--muted); font-size: .78rem; }
+		.legend span { display: inline-flex; align-items: center; gap: 6px; }
+		.dot { width: 8px; height: 8px; border-radius: 50%; display: inline-block; background: var(--gold); box-shadow: 0 0 8px currentColor; }
+		.dot.electron { background: var(--cyan); }
+		.dot.signal { background: var(--green); }
+		.side { display: grid; gap: 14px; }
+		.controls, .readout { padding: 17px; }
+		h2 { margin: 0 0 15px; font-size: 1rem; }
+		.control { margin: 0 0 17px; }
+		.control-head { display: flex; justify-content: space-between; gap: 10px; margin-bottom: 7px; color: #dce8f5; font-size: .86rem; }
+		output { color: var(--cyan); font-variant-numeric: tabular-nums; }
+		input[type="range"] { width: 100%; accent-color: var(--cyan); cursor: pointer; }
+		.range-labels { display: flex; justify-content: space-between; color: #7f94ac; font-size: .7rem; }
+		.buttons { display: grid; grid-template-columns: 1fr 1fr; gap: 9px; margin-top: 20px; }
+		button { border: 1px solid #35516b; border-radius: 8px; padding: 9px 12px; color: var(--text); background: #1a2e45; font: inherit; font-weight: 650; cursor: pointer; transition: background .15s, transform .15s; }
+		button:hover { background: #25415d; }
+		button:active { transform: translateY(1px); }
+		button.primary { color: #06131c; background: var(--cyan); border-color: var(--cyan); }
+		button.primary:hover { background: #8bedff; }
+		.readout h2 { margin-bottom: 8px; }
+		.metric { padding: 10px 0; border-top: 1px solid #26384b; display: flex; align-items: baseline; justify-content: space-between; gap: 8px; }
+		.metric:first-of-type { border-top: 0; }
+		.metric span { color: var(--muted); font-size: .82rem; }
+		.metric strong { font-size: 1.05rem; font-variant-numeric: tabular-nums; }
+		.explain { margin-top: 16px; padding: 16px 18px; color: #bdcadd; font-size: .88rem; }
+		.explain strong { color: var(--text); }
+		.explain p { margin: 5px 0 0; }
+		.note { color: #8296ad; font-size: .76rem; margin-top: 11px !important; }
+		@media (max-width: 760px) {
+			body { padding: 20px 12px 28px; }
+			.layout { grid-template-columns: 1fr; }
+			.side { grid-template-columns: repeat(auto-fit, minmax(245px, 1fr)); }
+		}
+		@media (prefers-reduced-motion: reduce) { *, *::before, *::after { scroll-behavior: auto !important; } }
+	</style>
+</head>
+<body>
+	<main class="app">
+		<header>
+			<div class="eyebrow">Interactive physics</div>
+			<h1>Photomultiplier tube</h1>
+			<p>Explore how light is converted into an amplified electrical signal.</p>
+		</header>
+
+		<div class="layout">
+			<section class="card simulation" aria-label="Photomultiplier tube animation">
+				<div class="canvas-wrap"><canvas id="tube" aria-label="Animated photons striking a photocathode and electrons multiplying through dynodes" role="img"></canvas></div>
+				<div class="legend" aria-label="Animation key">
+					<span><i class="dot"></i> Incoming photon</span>
+					<span><i class="dot electron"></i> Photoelectron / secondary electron</span>
+					<span><i class="dot signal"></i> Output signal</span>
+				</div>
+			</section>
+
+			<aside class="side">
+				<section class="card controls" aria-labelledby="controls-title">
+					<h2 id="controls-title">Experiment controls</h2>
+					<div class="control">
+						<div class="control-head"><label for="wavelength">Light wavelength</label><output id="wavelengthOut">420 nm</output></div>
+						<input id="wavelength" type="range" min="200" max="700" value="420" aria-label="Light wavelength">
+						<div class="range-labels"><span>200 nm · UV</span><span>700 nm · red</span></div>
+					</div>
+					<div class="control">
+						<div class="control-head"><label for="intensity">Photon intensity</label><output id="intensityOut">55%</output></div>
+						<input id="intensity" type="range" min="10" max="100" value="55" aria-label="Photon intensity">
+						<div class="range-labels"><span>Low</span><span>High</span></div>
+					</div>
+					<div class="control">
+						<div class="control-head"><label for="voltage">Tube voltage</label><output id="voltageOut">800 V</output></div>
+						<input id="voltage" type="range" min="400" max="1200" step="10" value="800" aria-label="Tube voltage">
+						<div class="range-labels"><span>400 V</span><span>1,200 V</span></div>
+					</div>
+					<div class="buttons">
+						<button id="toggle" class="primary" type="button">Pause</button>
+						<button id="reset" type="button">Reset counts</button>
+					</div>
+				</section>
+
+				<section class="card readout" aria-labelledby="readout-title" aria-live="polite">
+					<h2 id="readout-title">Live readout</h2>
+					<div class="metric"><span>Photons emitted</span><strong id="photonCount">0</strong></div>
+					<div class="metric"><span>Photoelectrons</span><strong id="electronCount">0</strong></div>
+					<div class="metric"><span>Approx. gain</span><strong id="gain">—</strong></div>
+					<div class="metric"><span>Output current</span><strong id="current">0.00 nA</strong></div>
+				</section>
+			</aside>
+		</div>
+
+		<section class="card explain">
+			<strong>How it works</strong>
+			<p>Photons release electrons from the photocathode by the photoelectric effect. A series of dynodes accelerates each electron into the next stage, producing secondary electrons at every impact. The anode collects this cascade as a measurable current.</p>
+			<p class="note">Illustrative model: particle counts and gain are simplified for visualization; actual tube response depends on its materials and design.</p>
+		</section>
+	</main>
+
+	<script>
+		(() => {
+			const canvas = document.getElementById('tube');
+			const ctx = canvas.getContext('2d');
+			const $ = (id) => document.getElementById(id);
+			const wavelength = $('wavelength');
+			const intensity = $('intensity');
+			const voltage = $('voltage');
+			const stages = [205, 303, 401, 499, 597];
+			const tube = { left: 80, right: 750, top: 74, bottom: 368, mid: 221 };
+			const colors = ['#7d4dff', '#4169ff', '#21b8ff', '#32e4dc', '#69e66b', '#d2eb49', '#ffbc45', '#ff526e'];
+			let particles = [];
+			let emitted = 0;
+			let collected = 0;
+			let running = true;
+			let lastTime = 0;
+			let photonTimer = 0;
+			let outputPulse = 0;
+
+			function resize() {
+				const rect = canvas.getBoundingClientRect();
+				const dpr = Math.min(window.devicePixelRatio || 1, 2);
+				canvas.width = Math.round(rect.width * dpr);
+				canvas.height = Math.round(rect.width * (440 / 820) * dpr);
+				ctx.setTransform(canvas.width / 820, 0, 0, canvas.height / 440, 0, 0);
+				draw();
+			}
+
+			function roundedRect(x, y, w, h, r) {
+				ctx.beginPath();
+				ctx.roundRect(x, y, w, h, r);
+			}
+
+			function draw() {
+				ctx.clearRect(0, 0, 820, 440);
+				ctx.fillStyle = '#071321';
+				ctx.fillRect(0, 0, 820, 440);
+				// Subtle grid
+				ctx.strokeStyle = '#ffffff08'; ctx.lineWidth = 1;
+				for (let x = 20; x < 820; x += 40) { ctx.beginPath(); ctx.moveTo(x, 0); ctx.lineTo(x, 440); ctx.stroke(); }
+				for (let y = 20; y < 440; y += 40) { ctx.beginPath(); ctx.moveTo(0, y); ctx.lineTo(820, y); ctx.stroke(); }
+
+				// Evacuated glass envelope
+				roundedRect(tube.left, tube.top, tube.right - tube.left, tube.bottom - tube.top, 145);
+				ctx.fillStyle = '#10233955'; ctx.fill();
+				ctx.strokeStyle = '#9bb8d966'; ctx.lineWidth = 2; ctx.stroke();
+				ctx.save(); roundedRect(tube.left, tube.top, tube.right - tube.left, tube.bottom - tube.top, 145); ctx.clip();
+				const glow = ctx.createLinearGradient(0, tube.top, 0, tube.bottom);
+				glow.addColorStop(0, '#46c8ff08'); glow.addColorStop(.5, '#46c8ff12'); glow.addColorStop(1, '#46c8ff04');
+				ctx.fillStyle = glow; ctx.fillRect(tube.left, tube.top, tube.right - tube.left, tube.bottom - tube.top);
+				ctx.restore();
+
+				// Photocathode
+				ctx.fillStyle = '#667e96'; ctx.fillRect(137, 147, 12, 148);
+				ctx.fillStyle = '#b7c8d8'; ctx.fillRect(135, 147, 4, 148);
+				label('PHOTOCATHODE', 143, 326, '#b8cadd');
+
+				// Dynode ladder and progressively higher potential
+				stages.forEach((x, i) => {
+					const upper = 126 + (i % 2) * 27;
+					const lower = 316 - (i % 2) * 27;
+					ctx.fillStyle = '#8c6b38';
+					ctx.beginPath(); ctx.moveTo(x - 11, upper); ctx.lineTo(x + 11, upper + 10); ctx.lineTo(x + 11, upper + 20); ctx.lineTo(x - 11, upper + 10); ctx.closePath(); ctx.fill();
+					ctx.beginPath(); ctx.moveTo(x - 11, lower); ctx.lineTo(x + 11, lower - 10); ctx.lineTo(x + 11, lower - 20); ctx.lineTo(x - 11, lower - 10); ctx.closePath(); ctx.fill();
+					ctx.fillStyle = '#ffd27c'; ctx.fillRect(x - 11, upper + 8, 22, 3); ctx.fillRect(x - 11, lower - 11, 22, 3);
+					label('D' + (i + 1), x, 355, '#d7bd8c');
+				});
+
+				// Anode and output lead
+				ctx.fillStyle = '#64e6ac'; ctx.fillRect(686, 153, 9, 136);
+				ctx.strokeStyle = '#64e6ac'; ctx.lineWidth = 3;
+				ctx.beginPath(); ctx.moveTo(691, 221); ctx.lineTo(746, 221); ctx.lineTo(746, 385); ctx.stroke();
+				ctx.beginPath(); ctx.arc(746, 388, 5 + outputPulse * 3, 0, Math.PI * 2); ctx.fillStyle = '#64e6ac'; ctx.fill();
+				label('ANODE', 690, 326, '#88edc0');
+				label('SIGNAL OUT', 746, 410, '#88edc0');
+
+				// Incoming light beam
+				const hue = 260 - (Number(wavelength.value) - 200) / 500 * 260;
+				ctx.save(); ctx.globalAlpha = .12; ctx.strokeStyle = `hsl(${hue}, 100%, 65%)`; ctx.lineWidth = 14;
+				ctx.beginPath(); ctx.moveTo(19, tube.mid); ctx.lineTo(131, tube.mid); ctx.stroke(); ctx.restore();
+				ctx.strokeStyle = `hsl(${hue}, 100%, 72%)`; ctx.lineWidth = 2; ctx.setLineDash([6, 8]);
+				ctx.beginPath(); ctx.moveTo(20, tube.mid); ctx.lineTo(130, tube.mid); ctx.stroke(); ctx.setLineDash([]);
+				label('LIGHT', 43, 194, '#c7d7e8');
+
+				// Potential guide
+				ctx.setLineDash([3, 6]); ctx.strokeStyle = '#7aa6ca44'; ctx.lineWidth = 1;
+				ctx.beginPath(); ctx.moveTo(160, 221); ctx.lineTo(675, 221); ctx.stroke(); ctx.setLineDash([]);
+
+				particles.forEach(p => {
+					const radius = p.kind === 'photon' ? 4.1 : 3.2;
+					ctx.beginPath(); ctx.arc(p.x, p.y, radius + (p.kind === 'photon' ? 1.4 : 0), 0, Math.PI * 2);
+					ctx.fillStyle = p.kind === 'photon' ? `hsl(${hue}, 100%, 70%)` : '#67e7ff';
+					ctx.shadowColor = ctx.fillStyle; ctx.shadowBlur = 12; ctx.fill(); ctx.shadowBlur = 0;
+				});
+
+				// Voltage indicator
+				ctx.fillStyle = '#a8bbce'; ctx.font = '12px system-ui'; ctx.textAlign = 'right';
+				ctx.fillText('−', 124, 112);
+				ctx.fillStyle = '#e8b968'; ctx.fillText('+' + voltage.value + ' V', 738, 112);
+				ctx.textAlign = 'left';
+			}
+
+			function label(text, x, y, color) {
+				ctx.fillStyle = color; ctx.font = '10px system-ui'; ctx.textAlign = 'center'; ctx.fillText(text, x, y); ctx.textAlign = 'left';
+			}
+
+			function spawnPhoton() {
+				const hue = 260 - (Number(wavelength.value) - 200) / 500 * 260;
+				particles.push({ kind: 'photon', x: 18, y: tube.mid + (Math.random() - .5) * 15, stage: -1, speed: 245, hue });
+				emitted++;
+			}
+
+			function spawnElectron(x, y, stage) {
+				if (particles.length >= 460) return;
+				const target = stage < stages.length ? stages[stage] : 691;
+				const destinationY = stage < stages.length ? (Math.random() < .5 ? 151 : 289) + (Math.random() - .5) * 20 : tube.mid + (Math.random() - .5) * 30;
+				const travel = target - x;
+				particles.push({ kind: 'electron', x, y, stage, target, destinationY, speed: Math.max(175, 205 + (Number(voltage.value) - 400) * .19), vx: travel, vy: destinationY - y, progress: 0, duration: Math.max(.22, travel / (205 + (Number(voltage.value) - 400) * .19)) });
+			}
+
+			function quantumEfficiency() {
+				const nm = Number(wavelength.value);
+				// Broad illustrative response, peaking in the near-UV/blue.
+				return Math.max(.08, .34 * Math.exp(-Math.pow((nm - 390) / 230, 2)));
+			}
+
+			function update(dt) {
+				photonTimer += dt;
+				const interval = .34 - Number(intensity.value) / 100 * .28;
+				while (photonTimer >= interval) { photonTimer -= interval; spawnPhoton(); }
+
+				const next = [];
+				for (const p of particles) {
+					if (p.kind === 'photon') {
+						p.x += p.speed * dt;
+						if (p.x >= 137) {
+							if (Math.random() < quantumEfficiency()) spawnElectron(149, tube.mid + (Math.random() - .5) * 20, 0);
+							continue;
+						}
+						next.push(p);
+					} else {
+						p.progress += dt / p.duration;
+						if (p.progress >= 1) {
+							if (p.stage < stages.length) {
+								const multiplicity = Number(voltage.value) >= 900 ? 3 : 2;
+								for (let i = 0; i < multiplicity; i++) spawnElectron(p.target + 2, p.destinationY + (Math.random() - .5) * 10, p.stage + 1);
+							} else {
+								collected++;
+								outputPulse = 1;
+							}
+							continue;
+						}
+						const eased = p.progress * p.progress * (3 - 2 * p.progress);
+						p.x = p.x + (p.vx * dt / p.duration); // horizontal travel remains continuous
+						p.y += (p.destinationY - p.y) * Math.min(1, dt * 5);
+						// Snap the last frame to the dynode so every stage is visibly reached.
+						if (p.progress > .94) p.x = p.target - (p.target - p.x) * (1 - eased);
+						next.push(p);
+					}
+				}
+				particles = next;
+				outputPulse *= Math.exp(-dt * 5);
+			}
+
+			function refreshReadout() {
+				$('wavelengthOut').textContent = wavelength.value + ' nm';
+				$('intensityOut').textContent = intensity.value + '%';
+				$('voltageOut').textContent = Number(voltage.value).toLocaleString() + ' V';
+				$('photonCount').textContent = emitted.toLocaleString();
+				$('electronCount').textContent = collected.toLocaleString();
+				const gainValue = Math.pow(Number(voltage.value) >= 900 ? 3 : 2, stages.length + 1);
+				$('gain').textContent = '≈ ' + gainValue.toLocaleString() + '×';
+				$('current').textContent = (collected * 1.602e-4).toFixed(2) + ' nA';
+			}
+
+			function frame(time) {
+				const dt = Math.min((time - (lastTime || time)) / 1000, .04);
+				lastTime = time;
+				if (running) update(dt);
+				draw();
+				refreshReadout();
+				requestAnimationFrame(frame);
+			}
+
+			[wavelength, intensity, voltage].forEach(el => el.addEventListener('input', refreshReadout));
+			$('toggle').addEventListener('click', () => {
+				running = !running;
+				$('toggle').textContent = running ? 'Pause' : 'Resume';
+				$('toggle').setAttribute('aria-pressed', String(!running));
+			});
+			$('reset').addEventListener('click', () => { emitted = 0; collected = 0; particles = []; photonTimer = 0; refreshReadout(); });
+			window.addEventListener('resize', resize);
+			resize();
+			refreshReadout();
+			requestAnimationFrame(frame);
+		})();
+	</script>
+</body>
+</html>

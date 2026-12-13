@@ -1,0 +1,152 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+	<meta charset="UTF-8">
+	<meta name="viewport" content="width=device-width, initial-scale=1.0">
+	<title>Modulation Lab</title>
+	<style>
+		:root { color-scheme: dark; --bg:#0b1020; --panel:#121a2d; --line:#26334d; --text:#edf3ff; --muted:#9aabc5; --cyan:#56d9ff; --gold:#ffc766; --purple:#bb9cff; }
+		* { box-sizing:border-box; }
+		body { margin:0; min-height:100vh; padding:32px 18px; background:radial-gradient(ellipse at 50% -20%,#1d3152 0,transparent 58%),var(--bg); color:var(--text); font:15px/1.5 system-ui,-apple-system,Segoe UI,sans-serif; }
+		main { max-width:1100px; margin:auto; }
+		header { margin-bottom:22px; }
+		h1 { margin:0 0 5px; font-size:clamp(1.7rem,4vw,2.4rem); letter-spacing:-.04em; }
+		header p { color:var(--muted); margin:0; }
+		.layout { display:grid; grid-template-columns:290px minmax(0,1fr); gap:18px; align-items:start; }
+		.panel,.plot-card { border:1px solid var(--line); background:rgba(18,26,45,.92); border-radius:14px; }
+		.panel { padding:20px; }
+		.panel h2,.plot-card h2 { font-size:1rem; margin:0; }
+		.control { margin-top:20px; }
+		label { display:flex; justify-content:space-between; gap:12px; margin-bottom:8px; color:#d5def0; font-size:.9rem; }
+		output { color:var(--cyan); font-variant-numeric:tabular-nums; }
+		input[type=range] { width:100%; accent-color:var(--cyan); cursor:pointer; }
+		select,button { width:100%; padding:10px 12px; border:1px solid #35445e; border-radius:8px; background:#0d1526; color:var(--text); font:inherit; }
+		button { margin-top:16px; border:0; background:#32bfe8; color:#06131d; font-weight:700; cursor:pointer; }
+		button:hover { background:#75ddf8; }
+		.hint { margin:16px 0 0; color:var(--muted); font-size:.82rem; }
+		.plots { display:grid; gap:14px; }
+		.plot-card { padding:14px 14px 8px; overflow:hidden; }
+		.plot-head { display:flex; align-items:center; justify-content:space-between; gap:10px; margin:0 2px 6px; }
+		.legend { display:flex; gap:12px; color:var(--muted); font-size:.75rem; }
+		.legend span::before { content:""; display:inline-block; width:8px; height:8px; border-radius:50%; margin-right:5px; background:var(--c); }
+		canvas { display:block; width:100%; height:145px; }
+		.formula { color:var(--muted); text-align:center; font-size:.82rem; padding:0 0 4px; }
+		@media(max-width:760px) { .layout { grid-template-columns:1fr; } .panel { order:0; } canvas { height:130px; } }
+	</style>
+</head>
+<body>
+	<main>
+		<header>
+			<h1>Modulation Lab</h1>
+			<p>Explore how a message signal changes a high-frequency carrier.</p>
+		</header>
+		<div class="layout">
+			<section class="panel" aria-labelledby="controls-title">
+				<h2 id="controls-title">Signal controls</h2>
+				<div class="control">
+					<label for="mode">Modulation type</label>
+					<select id="mode"><option value="am">Amplitude modulation (AM)</option><option value="fm">Frequency modulation (FM)</option></select>
+				</div>
+				<div class="control">
+					<label for="messageFreq">Message frequency <output id="messageFreqValue">2 Hz</output></label>
+					<input id="messageFreq" type="range" min="1" max="5" step="0.5" value="2">
+				</div>
+				<div class="control">
+					<label for="carrierFreq">Carrier frequency <output id="carrierFreqValue">20 Hz</output></label>
+					<input id="carrierFreq" type="range" min="10" max="40" step="1" value="20">
+				</div>
+				<div class="control">
+					<label for="depth">Modulation depth <output id="depthValue">60%</output></label>
+					<input id="depth" type="range" min="0" max="100" step="1" value="60">
+				</div>
+				<button id="playButton" type="button" aria-pressed="false">Pause animation</button>
+				<p class="hint">The top trace is the message, the middle trace is the carrier, and the bottom trace is the modulated signal.</p>
+			</section>
+			<section class="plots" aria-label="Signal visualizations">
+				<div class="plot-card"><div class="plot-head"><h2>Message signal</h2><div class="legend"><span style="--c:var(--gold)">Input</span></div></div><canvas id="messageCanvas" aria-label="Message signal graph"></canvas></div>
+				<div class="plot-card"><div class="plot-head"><h2>Carrier signal</h2><div class="legend"><span style="--c:var(--purple)">Carrier</span></div></div><canvas id="carrierCanvas" aria-label="Carrier signal graph"></canvas></div>
+				<div class="plot-card"><div class="plot-head"><h2 id="outputTitle">AM output</h2><div class="legend"><span style="--c:var(--cyan)">Modulated</span></div></div><canvas id="outputCanvas" aria-label="Modulated output signal graph"></canvas><div class="formula" id="formula">AM: s(t) = [1 + μm(t)] cos(2πfct)</div></div>
+			</section>
+		</div>
+	</main>
+	<script>
+		(() => {
+			const $ = id => document.getElementById(id);
+			const controls = { mode:$('mode'), message:$('messageFreq'), carrier:$('carrierFreq'), depth:$('depth') };
+			const canvases = { message:$('messageCanvas'), carrier:$('carrierCanvas'), output:$('outputCanvas') };
+			const colors = { message:'#ffc766', carrier:'#bb9cff', output:'#56d9ff' };
+			let start = performance.now(), pausedAt = null, elapsedOffset = 0;
+
+			function value(input) { return Number(input.value); }
+			function updateLabels() {
+				$('messageFreqValue').textContent = `${value(controls.message)} Hz`;
+				$('carrierFreqValue').textContent = `${value(controls.carrier)} Hz`;
+				$('depthValue').textContent = `${value(controls.depth)}%`;
+				const fm = controls.mode.value === 'fm';
+				$('outputTitle').textContent = fm ? 'FM output' : 'AM output';
+				$('formula').textContent = fm
+					? 'FM: s(t) = cos[2πfct + β sin(2πfmt)]'
+					: 'AM: s(t) = [1 + μm(t)] cos(2πfct)';
+			}
+
+			function setupCanvas(canvas) {
+				const rect = canvas.getBoundingClientRect();
+				const dpr = Math.min(window.devicePixelRatio || 1, 2);
+				const width = Math.max(1, Math.round(rect.width * dpr));
+				const height = Math.max(1, Math.round(rect.height * dpr));
+				if (canvas.width !== width || canvas.height !== height) { canvas.width = width; canvas.height = height; }
+				const ctx = canvas.getContext('2d');
+				ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
+				return { ctx, width:rect.width, height:rect.height };
+			}
+
+			function draw(canvas, color, sample, time) {
+				const {ctx,w=0,width,height} = setupCanvas(canvas);
+				const pad = 10, mid = height / 2, amp = height * .38;
+				ctx.clearRect(0,0,width,height);
+				ctx.strokeStyle = '#28344a'; ctx.lineWidth = 1;
+				ctx.beginPath(); ctx.moveTo(pad,mid); ctx.lineTo(width-pad,mid); ctx.stroke();
+				ctx.strokeStyle = '#1e2a40'; ctx.setLineDash([3,5]);
+				for (let i=1;i<4;i++) { const x=pad+(width-pad*2)*i/4; ctx.beginPath(); ctx.moveTo(x,8); ctx.lineTo(x,height-8); ctx.stroke(); }
+				ctx.setLineDash([]); ctx.strokeStyle = color; ctx.lineWidth = 2;
+				ctx.shadowColor = color; ctx.shadowBlur = 7; ctx.beginPath();
+				const samples = Math.max(2,Math.floor(width*1.5));
+				for (let i=0;i<samples;i++) {
+					const x = pad + (width-pad*2)*i/(samples-1);
+					const t = time + (i/(samples-1))*1.2;
+					const y = mid - sample(t)*amp;
+					if (i===0) ctx.moveTo(x,y); else ctx.lineTo(x,y);
+				}
+				ctx.stroke(); ctx.shadowBlur = 0;
+			}
+
+			function animate(now) {
+				const time = (pausedAt === null ? now - start : pausedAt - start) / 1000 + elapsedOffset;
+				const fm = controls.mode.value === 'fm';
+				const fmHz = value(controls.message), fc = value(controls.carrier), depth = value(controls.depth)/100;
+				const message = t => Math.sin(2*Math.PI*fmHz*t);
+				const carrier = t => Math.cos(2*Math.PI*fc*t);
+				const output = t => fm
+					? Math.cos(2*Math.PI*fc*t + depth*5*Math.sin(2*Math.PI*fmHz*t))
+					: (1 + depth*message(t))*carrier(t);
+				draw(canvases.message,colors.message,message,time);
+				draw(canvases.carrier,colors.carrier,carrier,time);
+				draw(canvases.output,colors.output,output,time);
+				requestAnimationFrame(animate);
+			}
+
+			Object.values(controls).forEach(control => control.addEventListener('input',updateLabels));
+			$('playButton').addEventListener('click', event => {
+				if (pausedAt === null) {
+					pausedAt = performance.now(); event.currentTarget.textContent = 'Resume animation'; event.currentTarget.setAttribute('aria-pressed','true');
+				} else {
+					elapsedOffset += (pausedAt - start) / 1000; start = performance.now(); pausedAt = null;
+					event.currentTarget.textContent = 'Pause animation'; event.currentTarget.setAttribute('aria-pressed','false');
+				}
+			});
+			window.addEventListener('resize', () => Object.values(canvases).forEach(canvas => setupCanvas(canvas)));
+			updateLabels(); requestAnimationFrame(animate);
+		})();
+	</script>
+</body>
+</html>

@@ -1,0 +1,208 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+	<meta charset="UTF-8">
+	<meta name="viewport" content="width=device-width, initial-scale=1.0">
+	<title>AM Demodulation Simulation</title>
+	<style>
+		:root { color-scheme: dark; --bg: #0b1220; --panel: #121d30; --line: #263650; --muted: #9aabc2; --cyan: #45d9e8; --orange: #ffb454; --green: #67e8a5; }
+		* { box-sizing: border-box; }
+		body { margin: 0; min-height: 100vh; padding: 28px 18px; background: radial-gradient(ellipse at top, #172641, var(--bg) 62%); color: #eef5ff; font: 15px/1.5 system-ui, sans-serif; }
+		main { max-width: 1050px; margin: auto; }
+		header { margin-bottom: 20px; }
+		h1 { margin: 0 0 5px; font-size: clamp(1.6rem, 4vw, 2.2rem); letter-spacing: -.03em; }
+		header p { margin: 0; color: var(--muted); }
+		.layout { display: grid; grid-template-columns: minmax(0, 1fr) 270px; gap: 16px; align-items: start; }
+		.card { background: color-mix(in srgb, var(--panel) 94%, transparent); border: 1px solid var(--line); border-radius: 14px; padding: 18px; box-shadow: 0 14px 40px #0002; }
+		.chart-card { min-width: 0; }
+		.chart-heading { display: flex; justify-content: space-between; align-items: center; gap: 12px; margin-bottom: 12px; }
+		h2 { font-size: 1rem; margin: 0; }
+		.status { color: var(--green); font-size: .82rem; }
+		canvas { display: block; width: 100%; height: 390px; border-radius: 8px; background: #0a1322; }
+		.legend { display: flex; flex-wrap: wrap; gap: 12px 20px; margin-top: 12px; color: var(--muted); font-size: .82rem; }
+		.legend span { display: inline-flex; gap: 7px; align-items: center; }
+		.swatch { width: 15px; height: 3px; border-radius: 3px; background: var(--cyan); }
+		.swatch.orange { background: var(--orange); }
+		.swatch.green { background: var(--green); }
+		.controls h2 { margin-bottom: 17px; }
+		.control { margin: 0 0 19px; }
+		.control label { display: flex; justify-content: space-between; gap: 8px; margin-bottom: 7px; font-size: .88rem; }
+		output { color: var(--cyan); font-variant-numeric: tabular-nums; }
+		input[type="range"] { width: 100%; accent-color: var(--cyan); cursor: pointer; }
+		.buttons { display: flex; gap: 8px; margin-top: 4px; }
+		button { flex: 1; border: 1px solid #3b506c; border-radius: 8px; padding: 9px 10px; background: #1a2a42; color: #eff7ff; font: inherit; cursor: pointer; }
+		button:hover { background: #243955; }
+		button:focus-visible, input:focus-visible { outline: 2px solid var(--cyan); outline-offset: 3px; }
+		.note { margin: 18px 0 0; padding-top: 14px; border-top: 1px solid var(--line); color: var(--muted); font-size: .82rem; }
+		.equation { color: #d7e8ff; font-family: ui-monospace, monospace; font-size: .82rem; margin-top: 8px; }
+		@media (max-width: 760px) { .layout { grid-template-columns: 1fr; } canvas { height: 340px; } .controls { order: -1; } }
+		@media (max-width: 420px) { body { padding: 20px 12px; } .card { padding: 14px; } canvas { height: 300px; } }
+	</style>
+</head>
+<body>
+	<main>
+		<header>
+			<h1>AM Demodulation</h1>
+			<p>Explore how an envelope detector recovers a message from an amplitude-modulated carrier.</p>
+		</header>
+		<section class="layout" aria-label="Demodulation simulation">
+			<div class="card chart-card">
+				<div class="chart-heading"><h2>Signal waveforms</h2><span class="status" id="status">● Running</span></div>
+				<canvas id="plot" aria-label="Animated message, AM signal, and detected output waveforms"></canvas>
+				<div class="legend" aria-label="Waveform legend">
+					<span><i class="swatch"></i>AM input</span>
+					<span><i class="swatch orange"></i>Message signal</span>
+					<span><i class="swatch green"></i>Detected output</span>
+				</div>
+			</div>
+			<aside class="card controls">
+				<h2>Adjust parameters</h2>
+				<div class="control"><label for="depth">Modulation depth <output id="depthOut">70%</output></label><input id="depth" type="range" min="10" max="100" value="70"></div>
+				<div class="control"><label for="frequency">Message frequency <output id="frequencyOut">2.0 Hz</output></label><input id="frequency" type="range" min="1" max="5" value="2" step="0.5"></div>
+				<div class="control"><label for="tau">Detector time constant <output id="tauOut">0.12 s</output></label><input id="tau" type="range" min="3" max="35" value="12"></div>
+				<div class="buttons"><button id="toggle" type="button">Pause</button><button id="reset" type="button">Reset</button></div>
+				<p class="note">A diode-capacitor envelope detector follows carrier peaks. A very short time constant leaves ripple; a very long one cannot follow fast changes in the message.</p>
+				<div class="equation">s(t) = [1 + m cos(2πfₘt)] cos(2πfct)</div>
+			</aside>
+		</section>
+	</main>
+	<script>
+		(() => {
+			const canvas = document.getElementById('plot');
+			const ctx = canvas.getContext('2d');
+			const controls = {
+				depth: document.getElementById('depth'),
+				frequency: document.getElementById('frequency'),
+				tau: document.getElementById('tau')
+			};
+			const output = {
+				depth: document.getElementById('depthOut'),
+				frequency: document.getElementById('frequencyOut'),
+				tau: document.getElementById('tauOut')
+			};
+			const duration = 1.15;
+			let running = true;
+			let startTime = performance.now();
+			let frozenAt = 0;
+			let frameId;
+
+			function syncLabels() {
+				output.depth.value = `${controls.depth.value}%`;
+				output.frequency.value = `${Number(controls.frequency.value).toFixed(1)} Hz`;
+				output.tau.value = `${(Number(controls.tau.value) / 100).toFixed(2)} s`;
+			}
+
+			function resize() {
+				const rect = canvas.getBoundingClientRect();
+				const ratio = window.devicePixelRatio || 1;
+				canvas.width = Math.round(rect.width * ratio);
+				canvas.height = Math.round(rect.height * ratio);
+				ctx.setTransform(ratio, 0, 0, ratio, 0, 0);
+				draw();
+			}
+
+			function draw() {
+				const width = canvas.clientWidth;
+				const height = canvas.clientHeight;
+				if (!width || !height) return;
+				const pad = { left: 44, right: 14, top: 20, bottom: 24 };
+				const plotW = width - pad.left - pad.right;
+				const laneH = (height - pad.top - pad.bottom) / 3;
+				const depth = Number(controls.depth.value) / 100;
+				const messageHz = Number(controls.frequency.value);
+				const tau = Number(controls.tau.value) / 100;
+				const elapsed = ((running ? performance.now() : frozenAt) - startTime) / 1000;
+				const carrierHz = 22;
+				const samples = Math.max(500, Math.floor(plotW * 2));
+				const envelope = new Float32Array(samples);
+				let detector = 0;
+				const dt = duration / samples;
+
+				ctx.clearRect(0, 0, width, height);
+				ctx.font = '11px system-ui, sans-serif';
+				ctx.textBaseline = 'middle';
+
+				for (let lane = 0; lane < 3; lane++) {
+					const top = pad.top + lane * laneH;
+					const mid = top + laneH / 2;
+					ctx.strokeStyle = '#263650';
+					ctx.lineWidth = 1;
+					ctx.beginPath(); ctx.moveTo(pad.left, mid); ctx.lineTo(width - pad.right, mid); ctx.stroke();
+					ctx.fillStyle = '#9aabc2';
+					ctx.fillText(['AM', 'Message', 'Output'][lane], 5, mid);
+					if (lane < 2) { ctx.beginPath(); ctx.moveTo(pad.left, top + laneH); ctx.lineTo(width - pad.right, top + laneH); ctx.stroke(); }
+				}
+
+				for (let i = 0; i < samples; i++) {
+					const t = elapsed + i * dt;
+					const message = Math.cos(2 * Math.PI * messageHz * t);
+					const modEnvelope = 1 + depth * message;
+					const carrier = modEnvelope * Math.cos(2 * Math.PI * carrierHz * t);
+					// Peak-charging detector followed by exponential capacitor discharge.
+					const rectified = Math.abs(carrier);
+					const decay = Math.exp(-dt / tau);
+					detector = rectified > detector ? rectified : detector * decay;
+					envelope[i] = detector;
+				}
+
+				function trace(lane, color, valueAt, scale, lineWidth) {
+					const mid = pad.top + lane * laneH + laneH / 2;
+					const amp = laneH * 0.39;
+					ctx.beginPath();
+					for (let i = 0; i < samples; i++) {
+						const x = pad.left + (i / (samples - 1)) * plotW;
+						const y = mid - valueAt(i) * amp * scale;
+						if (i === 0) ctx.moveTo(x, y); else ctx.lineTo(x, y);
+					}
+					ctx.strokeStyle = color; ctx.lineWidth = lineWidth; ctx.lineJoin = 'round'; ctx.stroke();
+				}
+
+				trace(0, '#45d9e8', i => {
+					const t = elapsed + i * dt;
+					return (1 + depth * Math.cos(2 * Math.PI * messageHz * t)) * Math.cos(2 * Math.PI * carrierHz * t);
+				}, 0.72, 1.5);
+				trace(1, '#ffb454', i => Math.cos(2 * Math.PI * messageHz * (elapsed + i * dt)), 1, 2);
+				// Remove the detector's DC carrier level and scale the recovered message.
+				trace(2, '#67e8a5', i => (envelope[i] - 1) / Math.max(depth, 0.1), 0.85, 2);
+
+				// AM envelope guides
+				const mid = pad.top + laneH / 2;
+				for (const sign of [-1, 1]) {
+					ctx.beginPath();
+					for (let i = 0; i < samples; i++) {
+						const t = elapsed + i * dt;
+						const x = pad.left + (i / (samples - 1)) * plotW;
+						const y = mid - sign * (1 + depth * Math.cos(2 * Math.PI * messageHz * t)) * laneH * 0.39 * 0.72;
+						if (i === 0) ctx.moveTo(x, y); else ctx.lineTo(x, y);
+					}
+					ctx.strokeStyle = '#45d9e866'; ctx.lineWidth = 1; ctx.setLineDash([4, 4]); ctx.stroke(); ctx.setLineDash([]);
+				}
+			}
+
+			Object.values(controls).forEach(input => input.addEventListener('input', () => { syncLabels(); draw(); }));
+			document.getElementById('toggle').addEventListener('click', event => {
+				running = !running;
+				if (running) startTime += performance.now() - frozenAt;
+				else frozenAt = performance.now();
+				event.currentTarget.textContent = running ? 'Pause' : 'Play';
+				document.getElementById('status').textContent = running ? '● Running' : 'Ⅱ Paused';
+				document.getElementById('status').style.color = running ? 'var(--green)' : 'var(--orange)';
+				draw();
+			});
+			document.getElementById('reset').addEventListener('click', () => {
+				controls.depth.value = 70; controls.frequency.value = 2; controls.tau.value = 12;
+				syncLabels(); startTime = performance.now(); frozenAt = startTime;
+				if (!running) { running = true; document.getElementById('toggle').textContent = 'Pause'; document.getElementById('status').textContent = '● Running'; document.getElementById('status').style.color = 'var(--green)'; }
+				draw();
+			});
+
+			function animate() {
+				if (running) draw();
+				frameId = requestAnimationFrame(animate);
+			}
+			window.addEventListener('resize', resize);
+			syncLabels(); resize(); animate();
+		})();
+	</script>
+</body>
+</html>

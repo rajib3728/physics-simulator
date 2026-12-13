@@ -1,0 +1,93 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+	<meta charset="UTF-8">
+	<meta name="viewport" content="width=device-width, initial-scale=1">
+	<title>Phototransistor Simulation</title>
+	<style>
+		:root{color-scheme:dark;--bg:#091321;--panel:#122039;--edge:#293d59;--cyan:#54e1ed;--gold:#ffca69;--muted:#a9bad0}
+		*{box-sizing:border-box}body{margin:0;padding:30px 16px;min-height:100vh;background:radial-gradient(ellipse at 50% 0,#1b3454,var(--bg) 62%);color:#eff7ff;font:16px/1.5 system-ui,sans-serif}
+		main{max-width:980px;margin:auto}.title{text-align:center;margin:0 0 24px}.title h1{font-size:clamp(2rem,5vw,2.8rem);letter-spacing:-.04em;margin:0}.title p{margin:5px 0;color:var(--muted)}
+		.grid{display:grid;grid-template-columns:1.45fr 1fr;gap:18px}.panel{padding:20px;border:1px solid var(--edge);border-radius:16px;background:linear-gradient(145deg,#14243d,#0e1929);box-shadow:0 16px 40px #0003}.panel h2{font-size:1.05rem;margin:0 0 14px}
+		.diagram{display:block;width:100%;height:auto;background:#091321;border:1px solid #243752;border-radius:12px}.caption{display:flex;align-items:center;gap:9px;color:var(--muted);font-size:.88rem;margin-top:12px}.led{width:9px;height:9px;border-radius:50%;background:var(--cyan);box-shadow:0 0 12px var(--cyan)}
+		.controls{display:grid;gap:20px}.control label{display:flex;justify-content:space-between;font-weight:600}.value{color:var(--cyan);font-variant-numeric:tabular-nums}input[type=range]{width:100%;margin:12px 0 0;accent-color:var(--cyan)}.hint{color:var(--muted);font-size:.8rem;margin:3px 0 0}
+		.readouts{display:grid;grid-template-columns:1fr 1fr;gap:10px;margin-top:20px}.metric{padding:12px;border:1px solid var(--edge);border-radius:11px;background:#0b1727}.metric small{display:block;color:var(--muted)}.metric strong{display:block;margin-top:4px;color:var(--gold);font-size:1.3rem;font-variant-numeric:tabular-nums}
+		.explanation{color:var(--muted);font-size:.9rem;margin:18px 0 10px}.explanation strong{color:#eff7ff}.formula{padding:10px;border:1px solid var(--edge);border-radius:9px;background:#0a1524;text-align:center;font-family:ui-monospace,monospace}
+		.photon{animation:photon 1.5s linear infinite}.photon:nth-of-type(2){animation-delay:.5s}.photon:nth-of-type(3){animation-delay:1s}.charge{animation:charge 1.7s linear infinite}.charge:nth-of-type(2){animation-delay:.56s}.charge:nth-of-type(3){animation-delay:1.12s}@keyframes photon{0%{transform:translateX(-22px);opacity:0}20%{opacity:1}100%{transform:translateX(78px);opacity:0}}@keyframes charge{0%{transform:translateX(0);opacity:0}20%{opacity:1}100%{transform:translateX(120px);opacity:0}}
+		@media(max-width:700px){body{padding:20px 12px}.grid{grid-template-columns:1fr}.panel{padding:16px}}
+	</style>
+</head>
+<body>
+	<main>
+		<header class="title"><h1>Phototransistor</h1><p>See how illumination controls collector current</p></header>
+		<div class="grid">
+			<section class="panel" aria-labelledby="device-title">
+				<h2 id="device-title">Animated device</h2>
+				<svg class="diagram" viewBox="0 0 620 350" role="img" aria-label="Photons enter an NPN phototransistor and produce collector current">
+					<defs><filter id="glow"><feGaussianBlur stdDeviation="3" result="blur"/><feMerge><feMergeNode in="blur"/><feMergeNode in="SourceGraphic"/></feMerge></filter></defs>
+					<g fill="none" stroke="#91a8c4" stroke-width="3" stroke-linecap="round" stroke-linejoin="round">
+						<path d="M52 65h120v77M52 285h120v-66M172 142v77M172 142l55-55M172 219l55 55M227 87h116v53M227 274h116v-53M343 140v81M343 140h130v-40h76M343 221h130v40h76M549 100v161"/>
+					</g>
+					<g fill="#a9bad0" font-family="system-ui,sans-serif" font-size="14">
+						<text x="38" y="51">LIGHT</text><text x="264" y="55">NPN phototransistor</text><text x="528" y="82">VCC</text>
+						<text x="370" y="128">Collector</text><text x="369" y="247">Emitter</text><text x="244" y="316">Light-sensitive base region</text>
+					</g>
+					<g fill="none" stroke="#54e1ed" stroke-width="4" stroke-linecap="round"><path d="M227 87l20 20-20 20M227 274l20-20-20-20"/></g>
+					<g fill="#ffca69" filter="url(#glow)"><circle class="photon" cx="63" cy="150" r="5"/><circle class="photon" cx="63" cy="178" r="5"/><circle class="photon" cx="63" cy="206" r="5"/></g>
+					<g fill="#54e1ed" filter="url(#glow)"><circle class="charge" cx="351" cy="151" r="5"/><circle class="charge" cx="351" cy="180" r="5"/><circle class="charge" cx="351" cy="209" r="5"/></g>
+					<g fill="#ffca69" stroke="#091321" stroke-width="2"><circle cx="205" cy="162" r="7"/><circle cx="205" cy="198" r="7"/></g>
+					<g transform="translate(53 178)" stroke="#ffca69" stroke-width="3" stroke-linecap="round"><path d="M0-12v24M-10-6l20 12M-10 6l20-12"/></g>
+					<text id="light-svg" x="63" y="240" text-anchor="middle" fill="#ffca69" font-family="system-ui,sans-serif" font-size="13">50% light</text>
+					<text id="current-svg" x="474" y="185" text-anchor="middle" fill="#54e1ed" font-family="system-ui,sans-serif" font-size="13">Ic 0.50 mA</text>
+				</svg>
+				<div class="caption"><span class="led"></span><span id="status" aria-live="polite">Photons generate carriers, increasing collector current.</span></div>
+			</section>
+			<aside class="panel" aria-labelledby="controls-title">
+				<h2 id="controls-title">Simulation controls</h2>
+				<div class="controls">
+					<div class="control"><label for="light">Light intensity <span class="value" id="light-value">50%</span></label><input id="light" type="range" min="0" max="100" value="50"><p class="hint">Change the incoming photon rate.</p></div>
+					<div class="control"><label for="voltage">Collector voltage <span class="value" id="voltage-value">5.0 V</span></label><input id="voltage" type="range" min="0" max="12" step="0.1" value="5"><p class="hint">Change the collector-emitter supply.</p></div>
+				</div>
+				<div class="readouts" aria-live="polite"><div class="metric"><small>Collector current (approx.)</small><strong id="current-value">0.50 mA</strong></div><div class="metric"><small>Photogenerated carriers</small><strong id="carrier-value">50%</strong></div></div>
+				<p class="explanation"><strong>How it works:</strong> Incident photons generate electron-hole pairs in the base region. Transistor action amplifies this photo-response into collector current. This simplified model illustrates the trend, not datasheet behavior.</p>
+				<div class="formula">I<sub>C</sub> ≈ I<sub>dark</sub> + (light × voltage factor)</div>
+			</aside>
+		</div>
+	</main>
+	<script>
+		const light = document.getElementById('light');
+		const voltage = document.getElementById('voltage');
+		const photonDots = document.querySelectorAll('.photon');
+		const chargeDots = document.querySelectorAll('.charge');
+
+		function updateSimulation() {
+			const intensity = Number(light.value);
+			const volts = Number(voltage.value);
+			const current = 0.01 + intensity * (0.008 + volts * 0.0012);
+			const duration = `${2.4 - intensity * 0.018}s`;
+			document.getElementById('light-value').textContent = `${intensity}%`;
+			document.getElementById('voltage-value').textContent = `${volts.toFixed(1)} V`;
+			document.getElementById('current-value').textContent = `${current.toFixed(2)} mA`;
+			document.getElementById('carrier-value').textContent = `${intensity}%`;
+			document.getElementById('light-svg').textContent = `${intensity}% light`;
+			document.getElementById('current-svg').textContent = `Ic ${current.toFixed(2)} mA`;
+			document.getElementById('status').textContent = intensity === 0
+				? 'Dark condition: only a small leakage current is shown.'
+				: 'Photons generate carriers, increasing collector current.';
+			photonDots.forEach(dot => {
+				dot.style.animationDuration = duration;
+				dot.style.animationPlayState = intensity ? 'running' : 'paused';
+				dot.style.opacity = intensity ? String(0.25 + intensity / 135) : '0';
+			});
+			chargeDots.forEach(dot => {
+				dot.style.animationDuration = duration;
+				dot.style.animationPlayState = intensity ? 'running' : 'paused';
+				dot.style.opacity = intensity ? '' : '0';
+			});
+		}
+		light.addEventListener('input', updateSimulation);
+		voltage.addEventListener('input', updateSimulation);
+		updateSimulation();
+	</script>
+</body>
+</html>

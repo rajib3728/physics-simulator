@@ -1,0 +1,58 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+	<meta charset="UTF-8">
+	<meta name="viewport" content="width=device-width, initial-scale=1">
+	<title>Amplifier Simulation</title>
+	<style>
+		*{box-sizing:border-box}body{margin:0;padding:24px;font:16px system-ui,sans-serif;color:#eaf3ff;background:#0b1422}main{max-width:900px;margin:auto}h1{text-align:center;margin:0 0 6px}header p{text-align:center;color:#a8b8ce;margin:0 0 22px}.panel{background:#121f32;border:1px solid #293b55;border-radius:14px;padding:18px;margin:14px 0}.grid{display:grid;grid-template-columns:1fr 1fr;gap:14px}.controls label{display:flex;justify-content:space-between;margin:14px 0 5px;color:#d9e7f7}input{width:100%;accent-color:#42dce6}output{color:#42dce6}canvas{width:100%;height:250px;display:block;background:#091321;border-radius:9px}.legend{display:flex;gap:18px;color:#a8b8ce;font-size:14px}.dot{display:inline-block;width:10px;height:10px;border-radius:50%;margin-right:6px}.readout{display:flex;gap:24px;margin-top:12px;color:#a8b8ce}.readout strong{color:#fff}.button{margin-top:14px;padding:8px 14px;border:1px solid #3c5976;border-radius:8px;background:#1a304a;color:#fff;cursor:pointer}.note{font-size:14px;color:#a8b8ce;line-height:1.5}svg{width:100%;height:230px;background:#091321;border-radius:9px}.wire{fill:none;stroke:#7186a1;stroke-width:3}.moving{stroke:#42dce6;stroke-dasharray:7 9;animation:flow .8s linear infinite}@keyframes flow{to{stroke-dashoffset:-32}}.txt{fill:#eaf3ff;font:14px system-ui,sans-serif}@media(max-width:650px){body{padding:14px}.grid{grid-template-columns:1fr}}
+	</style>
+</head>
+<body>
+<main>
+	<header><h1>Common-Emitter Amplifier</h1><p>Watch a small input signal become a larger, inverted output.</p></header>
+	<div class="grid">
+		<section class="panel"><h2>Animated circuit</h2>
+			<svg viewBox="0 0 520 230" role="img" aria-label="Transistor amplifier circuit">
+				<path class="wire" d="M35 115h95m75 0h80v-55h95v55m0 0v55m0 0h75V60h-75M285 115v35m0 25v25h-85v-80m85 0 42 48m-42-48v35"/>
+				<path class="wire moving" d="M35 115h95m75 0h80v-55h95v55m0 0v55m0 0h75V60h-75"/>
+				<circle cx="167" cy="115" r="37" fill="#13243a" stroke="#9eb2cb" stroke-width="2"/><path class="wire" d="M167 78v74m0-57 38 20-38 20"/>
+				<path class="wire" d="M380 115v8m-10 0h20m-20 38h20m-10 0v7M455 60V40m-12 0h24m-18-8h12M200 195v10m-15 0h30m-23 7h16"/>
+				<text class="txt" x="35" y="100">Input</text><text class="txt" x="255" y="48">R<tspan baseline-shift="sub">C</tspan></text><text class="txt" x="388" y="142">Q1</text><text class="txt" x="420" y="55">+VCC</text><text class="txt" x="424" y="188">Output</text><text class="txt" x="178" y="225">GND</text>
+				<circle r="5" fill="#ffb454"><animateMotion dur="2s" repeatCount="indefinite" path="M35 115H280V60H380"/></circle>
+			</svg>
+			<p class="note">The input controls transistor current. The collector resistor converts that current change into an amplified voltage.</p>
+		</section>
+		<section class="panel controls"><h2>Signal controls</h2>
+			<label for="amplitude">Input amplitude <output id="ampOut">0.20 V</output></label><input id="amplitude" type="range" min="5" max="50" value="20">
+			<label for="gain">Voltage gain <output id="gainOut">×8</output></label><input id="gain" type="range" min="2" max="15" value="8">
+			<label for="frequency">Frequency <output id="freqOut">1.0 Hz</output></label><input id="frequency" type="range" min="2" max="20" value="10">
+			<div class="readout"><div>Input<br><strong id="inputRead">0.20 V</strong></div><div>Output peak<br><strong id="outputRead">1.60 V</strong></div></div>
+			<p class="note" id="status">Operating in the linear region.</p><button class="button" id="toggle">Pause animation</button>
+		</section>
+		<section class="panel" style="grid-column:1/-1"><div style="display:flex;justify-content:space-between;align-items:center;gap:10px"><h2>Oscilloscope</h2><div class="legend"><span><i class="dot" style="background:#42dce6"></i>Input</span><span><i class="dot" style="background:#ffb454"></i>Output (inverted)</span></div></div><canvas id="scope" aria-label="Animated input and amplified output waveforms"></canvas></section>
+	</div>
+</main>
+<script>
+(() => {
+	const canvas=document.getElementById('scope'),ctx=canvas.getContext('2d');
+	const amp=document.getElementById('amplitude'),gain=document.getElementById('gain'),freq=document.getElementById('frequency');
+	let running=true,elapsed=0,last=performance.now();
+	function settings(){const a=+amp.value/100,g=+gain.value,f=+freq.value/10,out=a*g;
+		document.getElementById('ampOut').textContent=a.toFixed(2)+' V';document.getElementById('gainOut').textContent='×'+g;document.getElementById('freqOut').textContent=f.toFixed(1)+' Hz';
+		document.getElementById('inputRead').textContent=a.toFixed(2)+' V';document.getElementById('outputRead').textContent=out.toFixed(2)+' V';
+		document.getElementById('status').textContent=out>2.2?'Output is clipping; lower the input or gain.':'Operating in the linear region.';return{a,f,out};}
+	function frame(now){if(running)elapsed+=(now-last)/1000;last=now;const{a,f,out}=settings(),box=canvas.getBoundingClientRect(),dpr=Math.min(devicePixelRatio||1,2),w=Math.max(1,box.width),h=Math.max(1,box.height);
+		if(canvas.width!==Math.round(w*dpr)||canvas.height!==Math.round(h*dpr)){canvas.width=Math.round(w*dpr);canvas.height=Math.round(h*dpr)}ctx.setTransform(dpr,0,0,dpr,0,0);ctx.clearRect(0,0,w,h);
+		ctx.strokeStyle='#1b2b40';ctx.lineWidth=1;for(let x=0;x<w;x+=w/10){ctx.beginPath();ctx.moveTo(x,0);ctx.lineTo(x,h);ctx.stroke()}for(let y=0;y<h;y+=h/8){ctx.beginPath();ctx.moveTo(0,y);ctx.lineTo(w,y);ctx.stroke()}
+		const mid=h/2;ctx.setLineDash([5,5]);ctx.strokeStyle='#58677a';ctx.beginPath();ctx.moveTo(0,mid);ctx.lineTo(w,mid);ctx.stroke();ctx.setLineDash([]);
+		[[ '#42dce6',Math.min(h*.18,a*h*.42),1 ],['#ffb454',Math.min(h*.43,out*h*.16),-1]].forEach(([color,scale,sign])=>{ctx.beginPath();ctx.strokeStyle=color;ctx.lineWidth=2.5;for(let x=0;x<=w;x++){const y=mid-Math.sin(x/w*Math.PI*4*f+elapsed*f*2.2)*scale*sign;if(x===0)ctx.moveTo(x,y);else ctx.lineTo(x,y)}ctx.stroke()});
+		if(running)requestAnimationFrame(frame);
+	}
+	[amp,gain,freq].forEach(el=>el.addEventListener('input',()=>{settings();if(!running)frame(performance.now())}));
+	document.getElementById('toggle').addEventListener('click',e=>{running=!running;e.currentTarget.textContent=running?'Pause animation':'Resume animation';last=performance.now();if(running)requestAnimationFrame(frame)});
+	window.addEventListener('resize',()=>{if(!running)frame(performance.now())});settings();requestAnimationFrame(frame);
+})();
+</script>
+</body>
+</html>

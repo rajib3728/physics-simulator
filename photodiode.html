@@ -1,0 +1,237 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+	<meta charset="UTF-8">
+	<meta name="viewport" content="width=device-width, initial-scale=1.0">
+	<title>Photodiode Simulation</title>
+	<style>
+		:root {
+			color-scheme: dark;
+			--bg: #07111f;
+			--panel: #101e31;
+			--line: #28405b;
+			--cyan: #62e5ff;
+			--pink: #ff6d9d;
+			--text: #e8f2ff;
+			--muted: #9db1c9;
+		}
+		* { box-sizing: border-box; }
+		body {
+			margin: 0;
+			min-height: 100vh;
+			padding: 28px 18px;
+			display: grid;
+			place-items: center;
+			color: var(--text);
+			font: 16px/1.5 system-ui, -apple-system, Segoe UI, sans-serif;
+			background: radial-gradient(ellipse at 50% 0%, #142744 0, var(--bg) 62%);
+		}
+		.app { width: min(100%, 950px); }
+		header { margin-bottom: 20px; text-align: center; }
+		h1 { margin: 0; font-size: clamp(1.7rem, 4vw, 2.5rem); letter-spacing: -.04em; }
+		header p { margin: 6px 0 0; color: var(--muted); }
+		.panel {
+			overflow: hidden;
+			border: 1px solid var(--line);
+			border-radius: 18px;
+			background: linear-gradient(145deg, #102039, #0b1728);
+			box-shadow: 0 24px 70px #0006;
+		}
+		.stage { position: relative; height: clamp(320px, 49vw, 440px); }
+		canvas { display: block; width: 100%; height: 100%; }
+		.legend {
+			position: absolute; left: 18px; top: 16px;
+			display: flex; flex-wrap: wrap; gap: 8px 16px;
+			color: var(--muted); font-size: .78rem; pointer-events: none;
+		}
+		.legend span { display: inline-flex; align-items: center; gap: 6px; }
+		.dot { width: 9px; height: 9px; border-radius: 50%; display: inline-block; }
+		.controls {
+			padding: 22px 24px 18px;
+			display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 20px 26px;
+			border-top: 1px solid var(--line);
+		}
+		.control-head { display: flex; justify-content: space-between; gap: 10px; margin-bottom: 8px; font-size: .9rem; }
+		output { color: var(--cyan); font-variant-numeric: tabular-nums; }
+		input[type="range"] { width: 100%; accent-color: var(--cyan); cursor: pointer; }
+		.toggle-row { display: flex; align-items: center; gap: 10px; min-height: 38px; }
+		.switch { appearance: none; width: 42px; height: 24px; border-radius: 20px; background: #42536a; position: relative; cursor: pointer; transition: .2s; }
+		.switch::after { content: ""; position: absolute; width: 18px; height: 18px; top: 3px; left: 3px; border-radius: 50%; background: white; transition: .2s; }
+		.switch:checked { background: #19a9c5; }
+		.switch:checked::after { left: 21px; }
+		.readout {
+			grid-column: 1 / -1; display: flex; justify-content: space-between; align-items: center;
+			gap: 15px; padding-top: 15px; border-top: 1px solid var(--line);
+		}
+		.current { font-size: 1.25rem; font-weight: 700; color: var(--cyan); font-variant-numeric: tabular-nums; }
+		.status { color: var(--muted); font-size: .88rem; text-align: right; }
+		.note { margin: 14px 4px 0; color: var(--muted); text-align: center; font-size: .83rem; }
+		@media (max-width: 580px) {
+			body { padding: 18px 12px; }
+			.controls { padding: 18px; gap: 15px; }
+			.controls { grid-template-columns: 1fr; }
+			.readout { grid-column: auto; align-items: flex-start; flex-direction: column; }
+			.status { text-align: left; }
+		}
+	</style>
+</head>
+<body>
+	<main class="app">
+		<header>
+			<h1>Photodiode in Action</h1>
+			<p>See how light creates charge carriers and produces photocurrent.</p>
+		</header>
+		<section class="panel" aria-label="Interactive photodiode simulation">
+			<div class="stage">
+				<canvas id="scene" aria-label="Animated cross-section of a photodiode"></canvas>
+				<div class="legend">
+					<span><i class="dot" style="background:#ffcf5a"></i>Photons</span>
+					<span><i class="dot" style="background:#62e5ff"></i>Electrons</span>
+					<span><i class="dot" style="background:#ff6d9d"></i>Holes</span>
+				</div>
+			</div>
+			<div class="controls">
+				<label>
+					<span class="control-head"><span>Light intensity</span><output id="lightOut">65%</output></span>
+					<input id="light" type="range" min="0" max="100" value="65" aria-label="Light intensity">
+				</label>
+				<label>
+					<span class="control-head"><span>Reverse bias</span><output id="biasOut">5.0 V</output></span>
+					<input id="bias" type="range" min="0" max="10" step="0.1" value="5" aria-label="Reverse bias voltage">
+				</label>
+				<label class="toggle-row">
+					<input id="illuminate" class="switch" type="checkbox" checked>
+					<span>Illuminate diode</span>
+				</label>
+				<div class="toggle-row" style="justify-content:flex-end;color:var(--muted);font-size:.88rem">Photoconductive mode</div>
+				<div class="readout">
+					<div>Photocurrent <span class="current" id="current">6.50 µA</span></div>
+					<div class="status" id="status">Light-generated carriers are swept across the junction.</div>
+				</div>
+			</div>
+		</section>
+		<p class="note">Conceptual model: photocurrent rises with illumination; reverse bias helps separate carriers.</p>
+	</main>
+	<script>
+		(() => {
+			const canvas = document.getElementById('scene');
+			const ctx = canvas.getContext('2d');
+			const light = document.getElementById('light');
+			const bias = document.getElementById('bias');
+			const illuminate = document.getElementById('illuminate');
+			const lightOut = document.getElementById('lightOut');
+			const biasOut = document.getElementById('biasOut');
+			const currentOut = document.getElementById('current');
+			const status = document.getElementById('status');
+			let width = 0, height = 0, scale = 1, particles = [], lastSpawn = 0;
+
+			function resize() {
+				const rect = canvas.getBoundingClientRect();
+				scale = Math.min(window.devicePixelRatio || 1, 2);
+				canvas.width = Math.round(rect.width * scale);
+				canvas.height = Math.round(rect.height * scale);
+				width = rect.width; height = rect.height;
+				ctx.setTransform(scale, 0, 0, scale, 0, 0);
+			}
+			function roundedRect(x, y, w, h, r, fill, stroke) {
+				ctx.beginPath(); ctx.roundRect(x, y, w, h, r);
+				ctx.fillStyle = fill; ctx.fill();
+				if (stroke) { ctx.strokeStyle = stroke; ctx.lineWidth = 1.5; ctx.stroke(); }
+			}
+			function draw() {
+				ctx.clearRect(0, 0, width, height);
+				const cx = width / 2, cy = height * .53;
+				const deviceW = Math.min(width * .68, 570), deviceH = Math.min(height * .43, 175);
+				const left = cx - deviceW / 2, top = cy - deviceH / 2;
+				const edge = deviceW * .31, depletion = deviceW * (.17 + Number(bias.value) * .006);
+
+				// Circuit wires and supply
+				ctx.strokeStyle = '#7890aa'; ctx.lineWidth = 2; ctx.beginPath();
+				ctx.moveTo(left + 25, cy); ctx.lineTo(left - 24, cy); ctx.lineTo(left - 24, top + deviceH + 55);
+				ctx.lineTo(cx - 42, top + deviceH + 55); ctx.moveTo(cx + 42, top + deviceH + 55);
+				ctx.lineTo(left + deviceW + 24, top + deviceH + 55); ctx.lineTo(left + deviceW + 24, cy); ctx.lineTo(left + deviceW - 25, cy);
+				ctx.stroke();
+				// Battery symbol
+				ctx.strokeStyle = '#d7e6f4'; ctx.lineWidth = 2.5;
+				ctx.beginPath(); ctx.moveTo(cx - 42, top + deviceH + 43); ctx.lineTo(cx - 42, top + deviceH + 67);
+				ctx.moveTo(cx + 42, top + deviceH + 47); ctx.lineTo(cx + 42, top + deviceH + 63); ctx.stroke();
+				ctx.fillStyle = '#b9c9dc'; ctx.font = '12px system-ui'; ctx.textAlign = 'center';
+				ctx.fillText('−', cx - 42, top + deviceH + 83); ctx.fillText('+', cx + 42, top + deviceH + 83);
+				ctx.fillText('Reverse-bias supply', cx, top + deviceH + 103);
+
+				// Semiconductor regions
+				roundedRect(left, top, deviceW, deviceH, 14, '#14243a', '#4b6685');
+				ctx.save(); ctx.beginPath(); ctx.roundRect(left, top, deviceW, deviceH, 14); ctx.clip();
+				ctx.fillStyle = '#17415a'; ctx.fillRect(left, top, edge, deviceH);
+				ctx.fillStyle = '#492c48'; ctx.fillRect(left + deviceW - edge, top, edge, deviceH);
+				ctx.fillStyle = 'rgba(95, 220, 255, .13)'; ctx.fillRect(cx - depletion / 2, top, depletion, deviceH);
+				ctx.setLineDash([5, 6]); ctx.strokeStyle = 'rgba(139,224,255,.55)'; ctx.lineWidth = 1;
+				ctx.beginPath(); ctx.moveTo(cx - depletion / 2, top); ctx.lineTo(cx - depletion / 2, top + deviceH);
+				ctx.moveTo(cx + depletion / 2, top); ctx.lineTo(cx + depletion / 2, top + deviceH); ctx.stroke(); ctx.setLineDash([]);
+				ctx.restore();
+				ctx.textAlign = 'center'; ctx.font = '600 15px system-ui'; ctx.fillStyle = '#a8dff0';
+				ctx.fillText('P-type', left + edge / 2, cy + 6);
+				ctx.fillStyle = '#f1b1cb'; ctx.fillText('N-type', left + deviceW - edge / 2, cy + 6);
+				ctx.fillStyle = '#c9e8f5'; ctx.font = '12px system-ui'; ctx.fillText('Depletion region', cx, top + 18);
+
+				// Photon beam
+				const active = illuminate.checked && Number(light.value) > 0;
+				if (active) {
+					ctx.save(); ctx.globalAlpha = .18 + Number(light.value) / 170;
+					const grad = ctx.createLinearGradient(cx, 26, cx, top - 4);
+					grad.addColorStop(0, 'rgba(255,207,90,0)'); grad.addColorStop(1, 'rgba(255,207,90,.5)');
+					ctx.fillStyle = grad; ctx.beginPath(); ctx.moveTo(cx - 14, 34); ctx.lineTo(cx + 14, 34);
+					ctx.lineTo(cx + 7, top); ctx.lineTo(cx - 7, top); ctx.fill(); ctx.restore();
+					ctx.fillStyle = '#ffcf5a'; ctx.font = '13px system-ui'; ctx.fillText('LIGHT', cx, 25);
+				} else {
+					ctx.fillStyle = '#718196'; ctx.font = '13px system-ui'; ctx.fillText('LIGHT OFF', cx, 25);
+				}
+
+				const now = performance.now();
+				const spawnRate = active ? Number(light.value) / 100 : 0;
+				if (spawnRate && now - lastSpawn > 140 - spawnRate * 95) {
+					particles.push({ x: cx + (Math.random() - .5) * 24, y: top + 8, type: 'photon', life: 1 });
+					lastSpawn = now;
+				}
+				const speed = 0.6 + Number(bias.value) * .12;
+				particles = particles.filter(p => p.life > 0);
+				for (const p of particles) {
+					if (p.type === 'photon') {
+						p.y += 3.2; p.life -= .012;
+						ctx.shadowBlur = 12; ctx.shadowColor = '#ffcf5a'; ctx.fillStyle = '#ffcf5a';
+						ctx.beginPath(); ctx.arc(p.x, p.y, 3.2, 0, Math.PI * 2); ctx.fill(); ctx.shadowBlur = 0;
+						if (p.y > cy - 14) {
+							p.type = Math.random() > .5 ? 'pairE' : 'pairH'; p.life = 1;
+							p.x = cx + (Math.random() - .5) * Math.max(12, depletion * .8); p.y = cy;
+						}
+					} else {
+						const electron = p.type === 'pairE';
+						p.x += (electron ? 1 : -1) * speed;
+						p.y += Math.sin(now / 170 + p.x / 16) * .32;
+						p.life -= .006;
+						ctx.shadowBlur = 9; ctx.shadowColor = electron ? '#62e5ff' : '#ff6d9d';
+						ctx.fillStyle = electron ? '#62e5ff' : '#ff6d9d';
+						ctx.beginPath(); ctx.arc(p.x, p.y, 4.5, 0, Math.PI * 2); ctx.fill(); ctx.shadowBlur = 0;
+						if (p.x < left + 6 || p.x > left + deviceW - 6) p.life = 0;
+					}
+				}
+				requestAnimationFrame(draw);
+			}
+			function update() {
+				const amount = illuminate.checked ? Number(light.value) : 0;
+				lightOut.value = light.value + '%';
+				biasOut.value = Number(bias.value).toFixed(1) + ' V';
+				currentOut.textContent = (amount * .1).toFixed(2) + ' µA';
+				status.textContent = !illuminate.checked || amount === 0
+					? 'No light: only a small dark current would flow in a real device.'
+					: 'Light-generated carriers are swept across the junction.';
+			}
+			light.addEventListener('input', update);
+			bias.addEventListener('input', update);
+			illuminate.addEventListener('change', update);
+			window.addEventListener('resize', resize);
+			resize(); update(); requestAnimationFrame(draw);
+		})();
+	</script>
+</body>
+</html>

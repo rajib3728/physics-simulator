@@ -1,0 +1,280 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+	<meta charset="UTF-8">
+	<meta name="viewport" content="width=device-width, initial-scale=1.0">
+	<meta name="theme-color" content="#07111f">
+	<title>Satellite Orbit Simulation</title>
+	<style>
+		:root {
+			color-scheme: dark;
+			font-family: Inter, ui-sans-serif, system-ui, -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif;
+			background: #07111f;
+			color: #e8f1ff;
+		}
+		* { box-sizing: border-box; }
+		body {
+			min-height: 100vh;
+			margin: 0;
+			padding: 32px 18px;
+			display: grid;
+			place-items: center;
+			background: radial-gradient(ellipse at 50% 0%, #142849 0, #07111f 58%);
+		}
+		.app { width: min(940px, 100%); }
+		header { margin: 0 0 18px; text-align: center; }
+		h1 { margin: 0 0 8px; font-size: clamp(1.7rem, 5vw, 2.5rem); letter-spacing: -.04em; }
+		header p { margin: 0; color: #a4b7d2; font-size: .96rem; }
+		.simulation {
+			overflow: hidden;
+			border: 1px solid #263a57;
+			border-radius: 20px;
+			background: #050c17;
+			box-shadow: 0 24px 70px #0008;
+		}
+		canvas { display: block; width: 100%; height: clamp(300px, 55vw, 520px); }
+		.controls {
+			display: flex;
+			flex-wrap: wrap;
+			align-items: center;
+			gap: 14px 20px;
+			padding: 16px 20px;
+			border-top: 1px solid #263a57;
+			background: #0c1727;
+		}
+		button {
+			min-height: 42px;
+			padding: 0 16px;
+			border: 1px solid #3c72bd;
+			border-radius: 10px;
+			background: #1b4c8b;
+			color: white;
+			font: inherit;
+			font-weight: 650;
+			cursor: pointer;
+		}
+		button:hover { background: #2863aa; }
+		button.secondary { border-color: #3a4b65; background: #142237; }
+		button:focus-visible, input:focus-visible { outline: 3px solid #73c9ff; outline-offset: 3px; }
+		.speed-control { display: flex; flex: 1 1 220px; align-items: center; gap: 12px; color: #b7c7dd; }
+		input[type="range"] { width: 100%; accent-color: #63c8ff; }
+		.readout {
+			display: flex;
+			flex-wrap: wrap;
+			justify-content: space-around;
+			gap: 12px;
+			padding: 15px 20px 18px;
+			color: #aebed3;
+			font-size: .88rem;
+		}
+		.readout strong { color: #f0f6ff; font-variant-numeric: tabular-nums; }
+		.hint { margin: 14px 0 0; color: #91a4be; text-align: center; font-size: .82rem; line-height: 1.5; }
+		@media (max-width: 520px) {
+			body { padding: 22px 12px; }
+			.controls { gap: 12px; padding: 14px; }
+			.controls button { flex: 1; }
+			.speed-control { flex-basis: 100%; }
+		}
+	</style>
+</head>
+<body>
+	<main class="app">
+		<header>
+			<h1>Satellite Orbit Simulation</h1>
+			<p>Explore how a satellite stays in orbit around Earth.</p>
+		</header>
+		<section class="simulation" aria-label="Animated satellite orbit simulation">
+			<canvas id="space" role="img" aria-label="A satellite moves around Earth along an elliptical orbit"></canvas>
+			<div class="controls">
+				<button id="playButton" type="button" aria-pressed="false">❚❚ Pause</button>
+				<button id="resetButton" class="secondary" type="button">↺ Reset</button>
+				<label class="speed-control" for="speed">
+					<span>Orbit speed</span>
+					<input id="speed" type="range" min="0.25" max="2.5" step="0.05" value="1" aria-label="Orbit speed">
+					<strong id="speedValue">1.00×</strong>
+				</label>
+			</div>
+			<div class="readout" aria-live="polite">
+				<span>Simulation time: <strong id="timeValue">0.0 s</strong></span>
+				<span>Orbit progress: <strong id="progressValue">0%</strong></span>
+				<span>Motion: <strong id="motionValue">Running</strong></span>
+			</div>
+		</section>
+		<p class="hint">The curved path represents an orbit. Gravity pulls the satellite toward Earth while its forward motion keeps it moving around the planet.</p>
+	</main>
+	<script>
+		(() => {
+			const canvas = document.getElementById('space');
+			const ctx = canvas.getContext('2d');
+			const playButton = document.getElementById('playButton');
+			const resetButton = document.getElementById('resetButton');
+			const speedInput = document.getElementById('speed');
+			const speedValue = document.getElementById('speedValue');
+			const timeValue = document.getElementById('timeValue');
+			const progressValue = document.getElementById('progressValue');
+			const motionValue = document.getElementById('motionValue');
+			const TAU = Math.PI * 2;
+			let width = 0, height = 0, dpr = 1;
+			let angle = -Math.PI / 2, elapsed = 0, running = true, lastFrame = 0;
+			let stars = [];
+
+			function resize() {
+				const rect = canvas.getBoundingClientRect();
+				dpr = Math.min(window.devicePixelRatio || 1, 2);
+				width = rect.width;
+				height = rect.height;
+				canvas.width = Math.round(width * dpr);
+				canvas.height = Math.round(height * dpr);
+				ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
+				stars = Array.from({ length: Math.floor(width * height / 6500) }, () => ({
+					x: Math.random() * width,
+					y: Math.random() * height,
+					r: Math.random() * 1.25 + .25,
+					a: Math.random() * .55 + .2
+				}));
+				draw();
+			}
+
+			function draw() {
+				if (!width || !height) return;
+				ctx.clearRect(0, 0, width, height);
+				ctx.fillStyle = '#050c17';
+				ctx.fillRect(0, 0, width, height);
+
+				for (const star of stars) {
+					ctx.globalAlpha = star.a;
+					ctx.fillStyle = '#d9eaff';
+					ctx.beginPath();
+					ctx.arc(star.x, star.y, star.r, 0, TAU);
+					ctx.fill();
+				}
+				ctx.globalAlpha = 1;
+
+				const cx = width / 2;
+				const cy = height / 2 + 8;
+				const orbitX = Math.min(width * .36, 300);
+				const orbitY = Math.min(height * .34, 165);
+				const earthR = Math.min(height * .16, 82);
+
+				// Draw the orbit behind the planet and satellite.
+				ctx.save();
+				ctx.setLineDash([5, 8]);
+				ctx.strokeStyle = '#77b9e866';
+				ctx.lineWidth = 1.5;
+				ctx.beginPath();
+				ctx.ellipse(cx, cy, orbitX, orbitY, 0, 0, TAU);
+				ctx.stroke();
+				ctx.restore();
+
+				const glow = ctx.createRadialGradient(cx, cy, earthR * .7, cx, cy, earthR * 1.75);
+				glow.addColorStop(0, '#278cff26');
+				glow.addColorStop(1, '#278cff00');
+				ctx.fillStyle = glow;
+				ctx.beginPath();
+				ctx.arc(cx, cy, earthR * 1.75, 0, TAU);
+				ctx.fill();
+
+				const earth = ctx.createLinearGradient(cx - earthR, cy - earthR, cx + earthR, cy + earthR);
+				earth.addColorStop(0, '#54c8ff');
+				earth.addColorStop(.48, '#1766bd');
+				earth.addColorStop(1, '#092c69');
+				ctx.fillStyle = earth;
+				ctx.beginPath();
+				ctx.arc(cx, cy, earthR, 0, TAU);
+				ctx.fill();
+				ctx.save();
+				ctx.beginPath();
+				ctx.arc(cx, cy, earthR - 1, 0, TAU);
+				ctx.clip();
+				ctx.fillStyle = '#57d6a0';
+				ctx.globalAlpha = .85;
+				ctx.beginPath();
+				ctx.ellipse(cx - earthR * .32, cy - earthR * .2, earthR * .28, earthR * .15, -.4, 0, TAU);
+				ctx.ellipse(cx + earthR * .3, cy + earthR * .23, earthR * .22, earthR * .12, .5, 0, TAU);
+				ctx.ellipse(cx + earthR * .42, cy - earthR * .28, earthR * .1, earthR * .17, .2, 0, TAU);
+				ctx.fill();
+				ctx.restore();
+				ctx.strokeStyle = '#9be4ff99';
+				ctx.lineWidth = 2;
+				ctx.beginPath();
+				ctx.arc(cx, cy, earthR, -2.35, -.65);
+				ctx.stroke();
+
+				const sx = cx + Math.cos(angle) * orbitX;
+				const sy = cy + Math.sin(angle) * orbitY;
+				// A short fading trail emphasizes the satellite's direction of travel.
+				ctx.strokeStyle = '#ffc66d88';
+				ctx.lineWidth = 2;
+				ctx.beginPath();
+				for (let i = 0; i <= 18; i++) {
+					const a = angle - i * .025;
+					const x = cx + Math.cos(a) * orbitX;
+					const y = cy + Math.sin(a) * orbitY;
+					if (i === 0) ctx.moveTo(x, y); else ctx.lineTo(x, y);
+				}
+				ctx.stroke();
+
+				ctx.save();
+				ctx.translate(sx, sy);
+				ctx.rotate(angle + Math.PI / 2);
+				ctx.shadowColor = '#ffd27c';
+				ctx.shadowBlur = 14;
+				ctx.fillStyle = '#f7bd55';
+				ctx.fillRect(-6, -6, 12, 12);
+				ctx.shadowBlur = 0;
+				ctx.fillStyle = '#68c8ff';
+				ctx.fillRect(-22, -5, 14, 10);
+				ctx.fillRect(8, -5, 14, 10);
+				ctx.strokeStyle = '#b7e9ff';
+				ctx.lineWidth = 1;
+				ctx.strokeRect(-22, -5, 14, 10);
+				ctx.strokeRect(8, -5, 14, 10);
+				ctx.restore();
+
+				ctx.font = '12px system-ui, sans-serif';
+				ctx.fillStyle = '#c9d9ee';
+				ctx.textAlign = 'center';
+				ctx.fillText('EARTH', cx, cy + earthR + 20);
+				ctx.fillStyle = '#ffe0a2';
+				ctx.fillText('SATELLITE', sx, sy - 20);
+			}
+
+			function frame(timestamp) {
+				if (!lastFrame) lastFrame = timestamp;
+				const dt = Math.min((timestamp - lastFrame) / 1000, .05);
+				lastFrame = timestamp;
+				if (running) {
+					const speed = Number(speedInput.value);
+					angle = (angle + dt * speed * .72) % TAU;
+					elapsed += dt * speed;
+				}
+				draw();
+				timeValue.textContent = `${elapsed.toFixed(1)} s`;
+				progressValue.textContent = `${Math.floor((((angle + Math.PI / 2) % TAU + TAU) % TAU) / TAU * 100)}%`;
+				requestAnimationFrame(frame);
+			}
+
+			playButton.addEventListener('click', () => {
+				running = !running;
+				playButton.textContent = running ? '❚❚ Pause' : '▶ Resume';
+				playButton.setAttribute('aria-pressed', String(!running));
+				motionValue.textContent = running ? 'Running' : 'Paused';
+			});
+			resetButton.addEventListener('click', () => {
+				angle = -Math.PI / 2;
+				elapsed = 0;
+				running = true;
+				playButton.textContent = '❚❚ Pause';
+				playButton.setAttribute('aria-pressed', 'false');
+				motionValue.textContent = 'Running';
+			});
+			speedInput.addEventListener('input', () => {
+				speedValue.textContent = `${Number(speedInput.value).toFixed(2)}×`;
+			});
+			window.addEventListener('resize', resize);
+			resize();
+			requestAnimationFrame(frame);
+		})();
+	</script>
+</body>
+</html>

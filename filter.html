@@ -1,0 +1,88 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+	<meta charset="UTF-8">
+	<meta name="viewport" content="width=device-width, initial-scale=1.0">
+	<title>Interactive Filter Simulator</title>
+	<style>
+		:root{color-scheme:dark;--bg:#0b1020;--panel:#131c31;--line:#26344f;--muted:#9aabc5;--cyan:#51e1d1;--pink:#ff7798;--text:#edf4ff}
+		*{box-sizing:border-box}body{margin:0;background:radial-gradient(ellipse at 50% -20%,#1d3152 0,transparent 55%),var(--bg);color:var(--text);font:15px/1.5 system-ui,-apple-system,Segoe UI,sans-serif}
+		.wrap{max-width:1120px;margin:auto;padding:34px 20px 50px}header{margin-bottom:24px}h1{font-size:clamp(1.7rem,4vw,2.5rem);line-height:1.15;margin:0 0 8px;letter-spacing:-.04em}header p,.hint{color:var(--muted);margin:0}
+		.layout{display:grid;grid-template-columns:310px minmax(0,1fr);gap:18px}.panel{background:linear-gradient(145deg,rgba(22,33,56,.97),rgba(15,23,41,.97));border:1px solid var(--line);border-radius:16px;padding:20px;box-shadow:0 12px 35px #0002}.controls h2,.chart-title{font-size:1rem;margin:0 0 17px;font-weight:650}.field{margin:0 0 19px}.field label{display:flex;justify-content:space-between;gap:12px;margin-bottom:8px;font-size:.88rem}.value{color:var(--cyan);font-variant-numeric:tabular-nums}select{width:100%;padding:11px 12px;color:var(--text);background:#0d1629;border:1px solid #344360;border-radius:9px;font:inherit;outline:none}input[type=range]{width:100%;accent-color:var(--cyan);cursor:pointer} .unit{color:var(--muted);font-size:.8rem}
+		.readout{display:grid;grid-template-columns:1fr 1fr;gap:9px;margin:6px 0 18px}.metric{background:#0d1629;border:1px solid #263550;border-radius:10px;padding:11px}.metric small{display:block;color:var(--muted);font-size:.72rem}.metric strong{font-size:1.05rem;font-variant-numeric:tabular-nums}.button{width:100%;border:0;border-radius:9px;background:var(--cyan);color:#08201e;font:700 .95rem inherit;padding:11px;cursor:pointer}.button:hover{filter:brightness(1.08)}
+		.visuals{display:grid;gap:18px;min-width:0}.chart-title{display:flex;align-items:center;justify-content:space-between;margin-bottom:8px}.legend{display:flex;gap:14px;color:var(--muted);font-size:.76rem;font-weight:400}.legend span{display:flex;align-items:center;gap:6px}.dot{width:8px;height:8px;border-radius:50%;background:var(--cyan)}.dot.pink{background:var(--pink)}canvas{display:block;width:100%;height:230px;border-radius:10px;background:#0b1425}.note{font-size:.78rem;color:var(--muted);margin:10px 0 0}.formula{font-family:ui-monospace,SFMono-Regular,Consolas,monospace;color:#c3d1e8}
+		@media(max-width:780px){.layout{grid-template-columns:1fr}.controls{order:0}.visuals{order:1}.panel{padding:16px}canvas{height:210px}}
+	</style>
+</head>
+<body>
+	<main class="wrap">
+		<header><h1>Interactive Filter Simulator</h1><p>Explore how common filters shape signals in the frequency and time domains.</p></header>
+		<div class="layout">
+			<section class="panel controls" aria-label="Filter controls">
+				<h2>Filter settings</h2>
+				<div class="field"><label for="type">Filter type</label><select id="type"><option value="low">Low-pass</option><option value="high">High-pass</option><option value="band">Band-pass</option><option value="notch">Band-stop (notch)</option><option value="all">All-pass</option></select></div>
+				<div class="field"><label for="cutoff">Cutoff / center frequency <span class="value"><span id="cutoffOut">1.0</span> kHz</span></label><input id="cutoff" type="range" min="0.2" max="5" step="0.1" value="1"><div class="unit">For band filters, this is the center frequency.</div></div>
+				<div class="field"><label for="q">Quality factor (Q) <span class="value" id="qOut">0.70</span></label><input id="q" type="range" min="0.3" max="5" step="0.05" value="0.7"></div>
+				<div class="field"><label for="signal">Input frequency <span class="value"><span id="signalOut">1.0</span> × f₀</span></label><input id="signal" type="range" min="0.1" max="4" step="0.05" value="1"></div>
+				<div class="readout"><div class="metric"><small>Gain at input frequency</small><strong id="gainOut">—</strong></div><div class="metric"><small>Phase shift</small><strong id="phaseOut">—</strong></div></div>
+				<button class="button" id="pause" type="button">Pause animation</button>
+			</section>
+			<div class="visuals">
+				<section class="panel"><div class="chart-title">Frequency response <span class="legend"><span><i class="dot"></i>Magnitude</span></span></div><canvas id="response" aria-label="Filter frequency response plot"></canvas><p class="note">Magnitude response in dB; the marker indicates the selected input frequency.</p></section>
+				<section class="panel"><div class="chart-title">Signal over time <span class="legend"><span><i class="dot pink"></i>Input</span><span><i class="dot"></i>Filtered output</span></span></div><canvas id="signals" aria-label="Input and filtered output waveforms"></canvas><p class="note">The output waveform includes the filter’s gain and phase shift at the selected frequency.</p></section>
+			</div>
+		</div>
+	</main>
+<script>
+(() => {
+	const $ = id => document.getElementById(id);
+	const type = $('type'), cutoff = $('cutoff'), qControl = $('q'), signal = $('signal');
+	const response = $('response'), signals = $('signals');
+	let paused = false, start = performance.now();
+
+	function transfer(kind, r, q) {
+		if (kind === 'low') return {mag:1/Math.sqrt(1+r*r), phase:-Math.atan(r)};
+		if (kind === 'high') return {mag:r/Math.sqrt(1+r*r), phase:Math.atan2(1,r)};
+		const real = 1-r*r, imag = r/q, den = Math.hypot(real,imag);
+		if (kind === 'band') return {mag:imag/den, phase:Math.atan2(real,imag)};
+		if (kind === 'notch') return {mag:Math.abs(real)/den, phase:(real < 0 ? Math.PI : 0)-Math.atan2(imag,real)};
+		return {mag:1, phase:-2*Math.atan2(imag,real)};
+	}
+	function setupCanvas(canvas) {
+		const rect=canvas.getBoundingClientRect(), dpr=Math.min(devicePixelRatio||1,2);
+		const w=Math.max(1,Math.round(rect.width*dpr)), h=Math.max(1,Math.round(rect.height*dpr));
+		if(canvas.width!==w||canvas.height!==h){canvas.width=w;canvas.height=h}
+		const ctx=canvas.getContext('2d');ctx.setTransform(dpr,0,0,dpr,0,0);
+		return {ctx,w:rect.width,h:rect.height};
+	}
+	function drawResponse() {
+		const {ctx,w,h}=setupCanvas(response), left=47,right=14,top=12,bottom=29,pw=w-left-right,ph=h-top-bottom;
+		ctx.clearRect(0,0,w,h);ctx.font='11px system-ui';ctx.lineWidth=1;
+		const dbMin=-48, dbMax=6;
+		for(let db=dbMin;db<=dbMax;db+=12){const y=top+(dbMax-db)/(dbMax-dbMin)*ph;ctx.strokeStyle='#23314a';ctx.beginPath();ctx.moveTo(left,y);ctx.lineTo(w-right,y);ctx.stroke();ctx.fillStyle='#91a2bc';ctx.textAlign='right';ctx.fillText(db+' dB',left-7,y+4)}
+		for(let i=0;i<=4;i++){const f=Math.pow(10,-1+i);const x=left+(i/4)*pw;ctx.strokeStyle='#1b2940';ctx.beginPath();ctx.moveTo(x,top);ctx.lineTo(x,top+ph);ctx.stroke();ctx.fillStyle='#91a2bc';ctx.textAlign='center';ctx.fillText(f.toFixed(f<1?1:0)+'×',x,h-8)}
+		ctx.strokeStyle='#51e1d1';ctx.lineWidth=2.5;ctx.beginPath();
+		const q=Number(qControl.value);
+		for(let i=0;i<=pw;i++){const f=Math.pow(10,-1+4*i/pw), t=transfer(type.value,f,q), db=Math.max(dbMin,20*Math.log10(Math.max(t.mag,1e-5))), y=top+(dbMax-db)/(dbMax-dbMin)*ph; i?ctx.lineTo(left+i,y):ctx.moveTo(left+i,y)}ctx.stroke();
+		const r=Number(signal.value), point=transfer(type.value,r,q), db=Math.max(dbMin,20*Math.log10(Math.max(point.mag,1e-5))), x=left+(Math.log10(r)+1)/4*pw, y=top+(dbMax-db)/(dbMax-dbMin)*ph;
+		ctx.setLineDash([4,4]);ctx.strokeStyle='#ff7798';ctx.beginPath();ctx.moveTo(x,top);ctx.lineTo(x,top+ph);ctx.stroke();ctx.setLineDash([]);ctx.fillStyle='#ff7798';ctx.beginPath();ctx.arc(x,y,4,0,Math.PI*2);ctx.fill();
+	}
+	function drawSignals(now) {
+		const {ctx,w,h}=setupCanvas(signals), left=42,right=12,top=15,bottom=25,pw=w-left-right,ph=h-top-bottom,mid=top+ph/2,amp=ph*.38;
+		ctx.clearRect(0,0,w,h);ctx.font='11px system-ui';ctx.strokeStyle='#26344f';ctx.lineWidth=1;
+		for(let i=-1;i<=1;i++){const y=mid-i*amp;ctx.beginPath();ctx.moveTo(left,y);ctx.lineTo(w-right,y);ctx.stroke();ctx.fillStyle='#91a2bc';ctx.textAlign='right';ctx.fillText(i.toString(),left-8,y+4)}
+		const r=Number(signal.value), result=transfer(type.value,r,Number(qControl.value)), phase=paused?((start%4000)/4000)*Math.PI*2:((now-start)/1000)*Math.PI*2;
+		const curves=[{color:'#ff7798',fn:x=>Math.sin(2*Math.PI*3*x+phase)},{color:'#51e1d1',fn:x=>result.mag*Math.sin(2*Math.PI*3*x+phase+result.phase)}];
+		for(const curve of curves){ctx.strokeStyle=curve.color;ctx.lineWidth=2;ctx.beginPath();for(let i=0;i<=pw;i++){const x=i/pw,y=mid-curve.fn(x)*amp;i?ctx.lineTo(left+i,y):ctx.moveTo(left+i,y)}ctx.stroke()}
+		ctx.fillStyle='#91a2bc';ctx.textAlign='center';ctx.fillText('Time →',left+pw/2,h-7);
+	}
+	function updateReadouts(){const r=Number(signal.value), out=transfer(type.value,r,Number(qControl.value));$('cutoffOut').textContent=Number(cutoff.value).toFixed(1);$('qOut').textContent=Number(qControl.value).toFixed(2);$('signalOut').textContent=r.toFixed(2);$('gainOut').textContent=(20*Math.log10(Math.max(out.mag,1e-5))).toFixed(1)+' dB';$('phaseOut').textContent=(out.phase*180/Math.PI).toFixed(0)+'°';drawResponse()}
+	function animate(now){drawSignals(now);if(!paused)requestAnimationFrame(animate)}
+	[type,cutoff,qControl,signal].forEach(el=>el.addEventListener('input',updateReadouts));
+	$('pause').addEventListener('click',e=>{paused=!paused;e.currentTarget.textContent=paused?'Resume animation':'Pause animation';if(!paused){start=performance.now();requestAnimationFrame(animate)}});
+	window.addEventListener('resize',()=>{drawResponse();drawSignals(performance.now())});
+	updateReadouts();requestAnimationFrame(animate);
+})();
+</script>
+</body>
+</html>

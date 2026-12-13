@@ -1,0 +1,86 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Waveguide Simulation</title>
+<style>
+*{box-sizing:border-box}body{margin:0;padding:28px 16px;background:#091322;color:#eaf2ff;font:15px system-ui,sans-serif}main{max-width:980px;margin:auto}h1{margin:0 0 5px}p{color:#a9bad3;margin:0 0 20px}.layout{display:grid;grid-template-columns:1.6fr 1fr;gap:16px}.card{background:#121f32;border:1px solid #293953;border-radius:14px;padding:16px}canvas{width:100%;height:auto;aspect-ratio:1.6;display:block;background:#07101d;border-radius:8px}.controls h2{margin:0 0 16px;font-size:1.1rem}.control{margin:0 0 16px}.control label{display:flex;justify-content:space-between;margin-bottom:6px;color:#dce7f8}output{color:#72e3d2}input,select{width:100%;accent-color:#72e3d2}select,button{padding:9px;border-radius:7px;border:1px solid #344661;background:#1a2a41;color:#eef5ff;font:inherit}button{cursor:pointer;flex:1}.buttons{display:flex;gap:8px;margin:18px 0}.primary{background:#72e3d2;color:#09201e;font-weight:700}.stats{display:grid;grid-template-columns:1fr 1fr;gap:8px}.stat{padding:9px;background:#0b1728;border:1px solid #293953;border-radius:8px}.stat small{display:block;color:#9eafc8}.stat strong{font-variant-numeric:tabular-nums}.badge{display:inline-block;margin-bottom:10px;padding:4px 9px;border-radius:20px;background:#193b31;color:#94f1c0;font-size:.8rem}.badge.off{background:#462b2d;color:#ffc0b0}.note{margin-top:14px;color:#a9bad3;font-size:.85rem}@media(max-width:700px){.layout{grid-template-columns:1fr}}
+</style>
+</head>
+<body>
+<main>
+	<h1>Rectangular Waveguide</h1>
+	<p>Interactive visualization of the electric field in an air-filled TE<sub>m0</sub> waveguide.</p>
+	<div class="layout">
+		<section class="card">
+			<span id="badge" class="badge">Propagating</span>
+			<canvas id="field" aria-label="Animated waveguide electric field"></canvas>
+		</section>
+		<section class="card controls">
+			<h2>Simulation controls</h2>
+			<div class="control"><label for="freq">Frequency <output id="freqOut">10.0 GHz</output></label><input id="freq" type="range" min="1" max="30" step="0.1" value="10"></div>
+			<div class="control"><label for="width">Guide width a <output id="widthOut">3.00 cm</output></label><input id="width" type="range" min="1" max="8" step="0.05" value="3"></div>
+			<div class="control"><label for="mode">Mode</label><select id="mode"><option value="1">TE₁₀</option><option value="2">TE₂₀</option><option value="3">TE₃₀</option></select></div>
+			<div class="buttons"><button id="toggle" class="primary">Pause</button><button id="reset">Reset</button></div>
+			<div class="stats">
+				<div class="stat"><small>Cutoff</small><strong id="cutoff">—</strong></div>
+				<div class="stat"><small>Guide wavelength</small><strong id="lambda">—</strong></div>
+				<div class="stat"><small>Phase velocity</small><strong id="velocity">—</strong></div>
+				<div class="stat"><small>Propagation β</small><strong id="beta">—</strong></div>
+			</div>
+		</section>
+	</div>
+	<p class="note">Color represents signed transverse electric field (+E red, −E blue). The horizontal direction is propagation. Below cutoff, the field is shown as an evanescent, decaying pattern.</p>
+</main>
+<script>
+(() => {
+	'use strict';
+	const c=299792458, canvas=document.getElementById('field'), ctx=canvas.getContext('2d');
+	const freq=document.getElementById('freq'), width=document.getElementById('width'), mode=document.getElementById('mode');
+	let playing=true,time=0,last=0;
+	const el=id=>document.getElementById(id);
+	function getParams(){
+		const f=+freq.value*1e9,a=+width.value/100,m=+mode.value,fc=m*c/(2*a),prop=f>fc;
+		const beta=prop?2*Math.PI/c*Math.sqrt(f*f-fc*fc):0;
+		return{f,a,m,fc,prop,beta,lambda:prop?2*Math.PI/beta:Infinity};
+	}
+	function update(){
+		const p=getParams();
+		el('freqOut').textContent=(+freq.value).toFixed(1)+' GHz';
+		el('widthOut').textContent=(+width.value).toFixed(2)+' cm';
+		el('cutoff').textContent=(p.fc/1e9).toFixed(2)+' GHz';
+		el('lambda').textContent=p.prop?(p.lambda*100).toFixed(2)+' cm':'—';
+		el('velocity').textContent=p.prop?(2*Math.PI*p.f/p.beta/c).toFixed(2)+' c':'—';
+		el('beta').textContent=p.prop?p.beta.toFixed(1)+' rad/m':'—';
+		el('badge').textContent=p.prop?'Propagating':'Below cutoff';
+		el('badge').classList.toggle('off',!p.prop);
+	}
+	function resize(){const r=canvas.getBoundingClientRect(),d=Math.min(devicePixelRatio||1,2);canvas.width=Math.round(r.width*d);canvas.height=Math.round(r.height*d);ctx.setTransform(d,0,0,d,0,0)}
+	function frame(now){
+		const dt=last?Math.min((now-last)/1000,.05):0;last=now;if(playing)time+=dt;
+		const w=canvas.clientWidth,h=canvas.clientHeight;if(!w||!h){requestAnimationFrame(frame);return}
+		const p=getParams(),left=38,right=w-10,top=25,bottom=h-23,gw=right-left,gh=bottom-top;
+		const iw=Math.max(1,Math.ceil(gw)),ih=Math.max(1,Math.ceil(gh)),img=ctx.createImageData(iw,ih);
+		const span=p.prop?2*p.lambda:p.a*4,decay=p.a*1.3,phase=2*Math.PI*p.f*time;
+		for(let y=0;y<ih;y++)for(let x=0;x<iw;x++){
+			const shape=Math.sin(p.m*Math.PI*y/(ih-1||1)),z=x/iw*span;
+			const e=shape*(p.prop?Math.cos(2*Math.PI*z/p.lambda-phase):Math.exp(-z/decay)*Math.cos(phase));
+			const s=Math.min(1,Math.abs(e)),i=(y*iw+x)*4;
+			if(e>=0){img.data[i]=28+220*s;img.data[i+1]=39+42*(1-s);img.data[i+2]=58+25*(1-s)}
+			else{img.data[i]=21+25*(1-s);img.data[i+1]=42+95*(1-s);img.data[i+2]=75+170*s}
+			img.data[i+3]=255;
+		}
+		ctx.clearRect(0,0,w,h);ctx.putImageData(img,left,top);ctx.strokeStyle='#9fb4d0';ctx.lineWidth=1.5;ctx.strokeRect(left,top,gw,gh);
+		ctx.fillStyle='#b8c9df';ctx.font='12px system-ui';ctx.fillText('broad wall · a',left,16);ctx.fillText('+',12,top+8);ctx.fillText('−',12,bottom);ctx.textAlign='right';ctx.fillText('z →',right,h-5);ctx.textAlign='left';
+		ctx.save();ctx.setLineDash([4,5]);ctx.strokeStyle='rgba(235,243,255,.45)';for(let n=1;n<p.m;n++){const y=top+gh*n/p.m;ctx.beginPath();ctx.moveTo(left,y);ctx.lineTo(right,y);ctx.stroke()}ctx.restore();
+		requestAnimationFrame(frame);
+	}
+	[freq,width,mode].forEach(x=>x.addEventListener('input',update));
+	el('toggle').addEventListener('click',()=>{playing=!playing;el('toggle').textContent=playing?'Pause':'Resume'});
+	el('reset').addEventListener('click',()=>{freq.value=10;width.value=3;mode.value=1;time=0;update()});
+	new ResizeObserver(resize).observe(canvas);update();resize();requestAnimationFrame(frame);
+})();
+</script>
+</body>
+</html>

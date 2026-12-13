@@ -1,0 +1,196 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+	<meta charset="UTF-8">
+	<meta name="viewport" content="width=device-width, initial-scale=1.0">
+	<title>Pascal’s Law | Hydraulic Press Simulation</title>
+	<style>
+		:root {
+			color-scheme: light;
+			--ink: #17243b;
+			--muted: #64748b;
+			--blue: #1677d2;
+			--water: #72c9f4;
+			--line: #dce5ef;
+			--paper: #ffffff;
+			--bg: #f3f7fb;
+		}
+		* { box-sizing: border-box; }
+		body {
+			margin: 0;
+			padding: 32px 18px;
+			background: var(--bg);
+			color: var(--ink);
+			font: 16px/1.5 system-ui, -apple-system, "Segoe UI", sans-serif;
+		}
+		main { width: min(1050px, 100%); margin: 0 auto; }
+		header { margin: 0 0 22px; }
+		h1 { margin: 0 0 6px; font-size: clamp(1.7rem, 4vw, 2.45rem); letter-spacing: -.04em; }
+		header p { margin: 0; color: var(--muted); }
+		.layout { display: grid; grid-template-columns: minmax(0, 1.5fr) minmax(270px, .8fr); gap: 18px; }
+		.card { background: var(--paper); border: 1px solid var(--line); border-radius: 16px; box-shadow: 0 8px 24px #2039580b; }
+		.simulation { padding: 18px; overflow: hidden; }
+		.simulation h2, .controls h2 { font-size: 1.08rem; margin: 0 0 12px; }
+		svg { display: block; width: 100%; height: auto; min-height: 230px; }
+		.controls { padding: 20px; }
+		.field { margin: 18px 0; }
+		.field label { display: flex; justify-content: space-between; gap: 12px; font-weight: 650; font-size: .94rem; }
+		.field output { color: var(--blue); font-variant-numeric: tabular-nums; white-space: nowrap; }
+		input[type="range"] { display: block; width: 100%; margin: 12px 0 4px; accent-color: var(--blue); cursor: pointer; }
+		.limits { display: flex; justify-content: space-between; color: var(--muted); font-size: .78rem; }
+		.readout { display: grid; grid-template-columns: 1fr 1fr; gap: 10px; margin-top: 20px; }
+		.metric { padding: 12px; border-radius: 10px; background: #f1f7fd; }
+		.metric span { display: block; color: var(--muted); font-size: .78rem; }
+		.metric strong { display: block; margin-top: 3px; font-size: 1.15rem; font-variant-numeric: tabular-nums; }
+		.result { grid-column: 1 / -1; background: #e8f4ff; }
+		.formula { margin: 16px 0 0; padding: 12px; border-left: 3px solid var(--blue); background: #f8fbff; color: #40516a; font-size: .9rem; }
+		.formula strong { color: var(--ink); }
+		.note { margin: 12px 0 0; color: var(--muted); font-size: .8rem; }
+		.play-button { width: 100%; margin-top: 16px; padding: 10px 14px; border: 0; border-radius: 9px; background: var(--blue); color: white; font: inherit; font-weight: 700; cursor: pointer; }
+		.play-button:hover { background: #0c65b8; }
+		.play-button:focus-visible, input:focus-visible { outline: 3px solid #8cc9ff; outline-offset: 3px; }
+		@media (max-width: 760px) { body { padding: 22px 12px; } .layout { grid-template-columns: 1fr; } }
+		@media (prefers-reduced-motion: reduce) { *, *::before, *::after { scroll-behavior: auto !important; } }
+	</style>
+</head>
+<body>
+	<main>
+		<header>
+			<h1>Pascal’s Law</h1>
+			<p>Explore how pressure applied to an enclosed fluid is transmitted throughout the fluid.</p>
+		</header>
+
+		<section class="layout" aria-label="Hydraulic press simulation and controls">
+			<div class="card simulation">
+				<h2>Hydraulic press</h2>
+				<svg viewBox="0 0 760 390" role="img" aria-labelledby="diagram-title diagram-desc">
+					<title id="diagram-title">Interactive hydraulic press</title>
+					<desc id="diagram-desc">A small piston applies force to enclosed fluid, transmitting pressure to a larger piston.</desc>
+					<defs>
+						<linearGradient id="fluid" x1="0" x2="0" y1="0" y2="1">
+							<stop offset="0" stop-color="#a9e5ff"/><stop offset="1" stop-color="#55b6e8"/>
+						</linearGradient>
+						<marker id="arrowDown" markerWidth="10" markerHeight="10" refX="5" refY="8" orient="auto"><path d="M0 0 L10 0 L5 9Z" fill="#e45c52"/></marker>
+						<marker id="arrowUp" markerWidth="10" markerHeight="10" refX="5" refY="2" orient="auto"><path d="M0 10 L10 10 L5 1Z" fill="#278c58"/></marker>
+					</defs>
+					<!-- Fluid reservoir and connected chambers -->
+					<path d="M125 158 H275 V306 H445 V158 H635 V306 H275 V158Z" fill="url(#fluid)" opacity=".95"/>
+					<path d="M115 110 V310 H285 V286 H435 V110 M425 110 V310 H645 V110" fill="none" stroke="#344b65" stroke-width="12" stroke-linejoin="round"/>
+					<path d="M115 310 H285 M425 310 H645" stroke="#344b65" stroke-width="12"/>
+					<!-- Moving pistons -->
+					<g id="smallPiston">
+						<rect x="119" y="142" width="162" height="18" rx="5" fill="#64748b"/>
+						<rect x="181" y="87" width="38" height="56" rx="5" fill="#94a3b8"/>
+						<rect x="165" y="78" width="70" height="12" rx="6" fill="#475569"/>
+					</g>
+					<g id="largePiston">
+						<rect x="429" y="142" width="212" height="18" rx="5" fill="#64748b"/>
+						<rect x="510" y="87" width="50" height="56" rx="5" fill="#94a3b8"/>
+						<rect x="494" y="78" width="82" height="12" rx="6" fill="#475569"/>
+					</g>
+					<line x1="200" y1="34" x2="200" y2="67" stroke="#e45c52" stroke-width="5" marker-end="url(#arrowDown)"/>
+					<text x="200" y="24" text-anchor="middle" fill="#b43d36" font-size="16" font-weight="700">Input force</text>
+					<line x1="535" y1="73" x2="535" y2="35" stroke="#278c58" stroke-width="5" marker-end="url(#arrowUp)"/>
+					<text x="535" y="24" text-anchor="middle" fill="#217346" font-size="16" font-weight="700">Output force</text>
+					<text x="200" y="350" text-anchor="middle" fill="#334155" font-size="15" font-weight="650">Small piston · A₁</text>
+					<text x="535" y="350" text-anchor="middle" fill="#334155" font-size="15" font-weight="650">Large piston · A₂</text>
+					<text x="350" y="330" text-anchor="middle" fill="#1677d2" font-size="14" font-weight="700">Enclosed fluid</text>
+				</svg>
+			</div>
+
+			<div class="card controls">
+				<h2>Adjust the system</h2>
+				<div class="field">
+					<label for="inputForce">Input force <output id="forceValue" for="inputForce">20 N</output></label>
+					<input id="inputForce" type="range" min="1" max="100" value="20" step="1">
+					<div class="limits"><span>1 N</span><span>100 N</span></div>
+				</div>
+				<div class="field">
+					<label for="areaSmall">Small piston area, A₁ <output id="areaSmallValue" for="areaSmall">4 cm²</output></label>
+					<input id="areaSmall" type="range" min="1" max="20" value="4" step="1">
+					<div class="limits"><span>1 cm²</span><span>20 cm²</span></div>
+				</div>
+				<div class="field">
+					<label for="areaLarge">Large piston area, A₂ <output id="areaLargeValue" for="areaLarge">40 cm²</output></label>
+					<input id="areaLarge" type="range" min="5" max="100" value="40" step="1">
+					<div class="limits"><span>5 cm²</span><span>100 cm²</span></div>
+				</div>
+				<div class="field">
+					<label for="stroke">Push small piston <output id="strokeValue" for="stroke">0 cm</output></label>
+					<input id="stroke" type="range" min="0" max="10" value="0" step="0.1">
+					<div class="limits"><span>0 cm</span><span>10 cm</span></div>
+				</div>
+				<div class="readout" aria-live="polite">
+					<div class="metric"><span>Fluid pressure</span><strong id="pressureResult">50 kPa</strong></div>
+					<div class="metric"><span>Area ratio (A₂/A₁)</span><strong id="ratioResult">10×</strong></div>
+					<div class="metric result"><span>Force on large piston</span><strong id="outputResult">200 N</strong></div>
+				</div>
+				<p class="formula"><strong>Pascal’s law:</strong> P₁ = P₂, so F₁/A₁ = F₂/A₂.</p>
+				<button class="play-button" id="animateButton" type="button">▶ Animate a press</button>
+				<p class="note">Piston travel is shown schematically. In an ideal press, the larger piston moves a shorter distance as its area increases.</p>
+			</div>
+		</section>
+	</main>
+
+	<script>
+		const forceInput = document.getElementById('inputForce');
+		const smallAreaInput = document.getElementById('areaSmall');
+		const largeAreaInput = document.getElementById('areaLarge');
+		const strokeInput = document.getElementById('stroke');
+		const animateButton = document.getElementById('animateButton');
+		const smallPiston = document.getElementById('smallPiston');
+		const largePiston = document.getElementById('largePiston');
+		let animationFrame = null;
+
+		function updateSimulation() {
+			const force = Number(forceInput.value);
+			const smallArea = Number(smallAreaInput.value);
+			const largeArea = Number(largeAreaInput.value);
+			const stroke = Number(strokeInput.value);
+			const pressureKPa = force / smallArea * 10; // 1 N/cm² = 10 kPa
+			const outputForce = force * largeArea / smallArea;
+			const ratio = largeArea / smallArea;
+
+			document.getElementById('forceValue').textContent = `${force} N`;
+			document.getElementById('areaSmallValue').textContent = `${smallArea} cm²`;
+			document.getElementById('areaLargeValue').textContent = `${largeArea} cm²`;
+			document.getElementById('strokeValue').textContent = `${stroke.toFixed(1)} cm`;
+			document.getElementById('pressureResult').textContent = `${pressureKPa.toFixed(1)} kPa`;
+			document.getElementById('ratioResult').textContent = `${ratio.toFixed(2).replace(/\.00$/, '')}×`;
+			document.getElementById('outputResult').textContent = `${outputForce.toFixed(1).replace(/\.0$/, '')} N`;
+
+			// The small piston travels downward; the large piston rises by the
+			// inverse area ratio, following conservation of displaced fluid volume.
+			const smallTravel = stroke * 4.5;
+			const largeTravel = smallTravel / ratio;
+			smallPiston.setAttribute('transform', `translate(0 ${smallTravel})`);
+			largePiston.setAttribute('transform', `translate(0 ${-largeTravel})`);
+		}
+
+		[forceInput, smallAreaInput, largeAreaInput, strokeInput].forEach(input => {
+			input.addEventListener('input', updateSimulation);
+		});
+
+		animateButton.addEventListener('click', () => {
+			if (animationFrame !== null) {
+				cancelAnimationFrame(animationFrame);
+				animationFrame = null;
+				animateButton.textContent = '▶ Animate a press';
+				return;
+			}
+			animateButton.textContent = 'Ⅱ Pause animation';
+			const startedAt = performance.now();
+			const animate = now => {
+				const cycle = ((now - startedAt) % 4000) / 4000;
+				const progress = cycle < 0.5 ? cycle * 2 : (1 - cycle) * 2;
+				strokeInput.value = (progress * Number(strokeInput.max)).toFixed(1);
+				updateSimulation();
+				animationFrame = requestAnimationFrame(animate);
+			};
+			animationFrame = requestAnimationFrame(animate);
+		});
+
+		updateSimulation();
+	</script>
+</body>
+</html>

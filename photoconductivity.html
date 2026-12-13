@@ -1,0 +1,273 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+	<meta charset="UTF-8">
+	<meta name="viewport" content="width=device-width, initial-scale=1.0">
+	<title>Photoconductivity — Interactive Lab</title>
+	<style>
+		:root {
+			color-scheme: dark;
+			--bg: #07111f;
+			--panel: #0d1a2b;
+			--line: #20344c;
+			--text: #e8f1fc;
+			--muted: #91a5bd;
+			--cyan: #54d8ee;
+			--amber: #ffcb70;
+		}
+		* { box-sizing: border-box; }
+		body {
+			margin: 0;
+			min-height: 100vh;
+			padding: 32px 18px;
+			color: var(--text);
+			background: radial-gradient(ellipse at 50% -20%, #19314d 0, var(--bg) 58%);
+			font: 15px/1.5 Inter, ui-sans-serif, system-ui, -apple-system, "Segoe UI", sans-serif;
+		}
+		.app { width: min(1050px, 100%); margin: auto; }
+		header { margin: 0 0 22px; }
+		.eyebrow { color: var(--cyan); font-size: 11px; font-weight: 800; letter-spacing: .18em; text-transform: uppercase; }
+		h1 { margin: 5px 0 4px; font-size: clamp(26px, 4vw, 38px); letter-spacing: -.04em; }
+		header p { margin: 0; color: var(--muted); }
+		.layout { display: grid; grid-template-columns: minmax(0, 1.65fr) minmax(270px, .85fr); gap: 16px; }
+		.card { overflow: hidden; border: 1px solid var(--line); border-radius: 16px; background: linear-gradient(145deg, #102036, var(--panel)); box-shadow: 0 16px 48px #0003; }
+		.canvas-wrap { position: relative; }
+		canvas { display: block; width: 100%; height: 420px; }
+		.scene-label { position: absolute; top: 16px; left: 18px; color: #9fb3ca; font-size: 11px; font-weight: 700; letter-spacing: .12em; text-transform: uppercase; pointer-events: none; }
+		.legend { display: flex; flex-wrap: wrap; gap: 15px; padding: 13px 18px; border-top: 1px solid var(--line); color: var(--muted); font-size: 12px; }
+		.legend span { display: inline-flex; align-items: center; gap: 7px; }
+		.dot { width: 8px; height: 8px; border-radius: 50%; display: inline-block; }
+		.controls { padding: 20px; }
+		.controls h2 { margin: 0 0 5px; font-size: 17px; }
+		.sub { margin: 0 0 22px; color: var(--muted); font-size: 13px; }
+		.control { margin: 0 0 21px; }
+		.control-head { display: flex; justify-content: space-between; gap: 12px; margin-bottom: 9px; font-size: 13px; }
+		.control-head label { color: #cbd9e9; }
+		output { color: var(--cyan); font-variant-numeric: tabular-nums; font-weight: 700; }
+		input[type="range"] { width: 100%; accent-color: var(--cyan); cursor: pointer; }
+		.scale { display: flex; justify-content: space-between; margin-top: 1px; color: #71859d; font-size: 10px; }
+		.actions { display: flex; gap: 9px; margin-top: 25px; }
+		button { min-height: 40px; padding: 0 15px; border: 1px solid #33516d; border-radius: 9px; color: var(--text); background: #14283e; font: inherit; font-size: 13px; font-weight: 700; cursor: pointer; transition: background .2s, transform .2s; }
+		button:hover { background: #1b3853; }
+		button:active { transform: scale(.98); }
+		button.primary { flex: 1; border-color: #3cbdd0; color: #06151d; background: var(--cyan); }
+		button.primary:hover { background: #82e9f5; }
+		.readouts { display: grid; grid-template-columns: 1fr 1fr; gap: 10px; margin-top: 14px; }
+		.readout { padding: 12px; border: 1px solid var(--line); border-radius: 11px; background: #091625; }
+		.readout small { display: block; margin-bottom: 3px; color: var(--muted); font-size: 10px; letter-spacing: .08em; text-transform: uppercase; }
+		.readout strong { font-size: 20px; font-variant-numeric: tabular-nums; }
+		.readout em { color: var(--muted); font-size: 11px; font-style: normal; }
+		.explanation { margin-top: 16px; padding: 14px 16px; border-left: 2px solid var(--cyan); border-radius: 0 9px 9px 0; color: #a9bbcf; background: #0b1928; font-size: 12px; }
+		.explanation b { color: #e3effb; }
+		@media (max-width: 760px) {
+			body { padding: 23px 13px; }
+			.layout { grid-template-columns: 1fr; }
+			canvas { height: 350px; }
+			.controls { padding: 18px; }
+		}
+		@media (prefers-reduced-motion: reduce) { *, *::before, *::after { scroll-behavior: auto !important; } }
+	</style>
+</head>
+<body>
+	<main class="app">
+		<header>
+			<div class="eyebrow">Interactive physics lab</div>
+			<h1>Photoconductivity</h1>
+			<p>Explore how light changes the electrical conductivity of a semiconductor.</p>
+		</header>
+
+		<section class="layout" aria-label="Photoconductivity simulation">
+			<div class="card">
+				<div class="canvas-wrap">
+					<div class="scene-label">Semiconductor circuit · live simulation</div>
+					<canvas id="scene" aria-label="Animated light shining on a semiconductor, generating charge carriers and electrical current"></canvas>
+				</div>
+				<div class="legend" aria-label="Diagram legend">
+					<span><i class="dot" style="background:#ffcb70"></i>Photons</span>
+					<span><i class="dot" style="background:#54d8ee"></i>Electrons</span>
+					<span><i class="dot" style="background:#ff8ca8"></i>Holes</span>
+					<span><i class="dot" style="background:#9df4d0"></i>Current</span>
+				</div>
+			</div>
+
+			<aside class="card controls">
+				<h2>Experiment controls</h2>
+				<p class="sub">Adjust the conditions and watch the carriers respond.</p>
+				<div class="control">
+					<div class="control-head"><label for="intensity">Light intensity</label><output id="intensityOut" for="intensity">65%</output></div>
+					<input id="intensity" type="range" min="0" max="100" value="65" aria-label="Light intensity">
+					<div class="scale"><span>Dark</span><span>Bright</span></div>
+				</div>
+				<div class="control">
+					<div class="control-head"><label for="voltage">Bias voltage</label><output id="voltageOut" for="voltage">6.0 V</output></div>
+					<input id="voltage" type="range" min="1" max="12" step="0.5" value="6" aria-label="Bias voltage">
+					<div class="scale"><span>1 V</span><span>12 V</span></div>
+				</div>
+				<div class="actions">
+					<button class="primary" id="toggle" type="button">❚❚ &nbsp; Pause</button>
+					<button id="reset" type="button">Reset</button>
+				</div>
+				<div class="readouts" aria-live="polite">
+					<div class="readout"><small>Photocurrent</small><strong id="current">0.00</strong> <em>mA</em></div>
+					<div class="readout"><small>Mobile carriers</small><strong id="carriers">0</strong> <em>pairs</em></div>
+				</div>
+				<div class="explanation"><b>What to notice:</b> absorbed photons create electron–hole pairs. The applied field separates and moves these carriers, increasing current. More light means more carriers and greater conductivity.</div>
+			</aside>
+		</section>
+	</main>
+
+	<script>
+		(() => {
+			const canvas = document.getElementById('scene');
+			const ctx = canvas.getContext('2d');
+			const intensityInput = document.getElementById('intensity');
+			const voltageInput = document.getElementById('voltage');
+			const intensityOut = document.getElementById('intensityOut');
+			const voltageOut = document.getElementById('voltageOut');
+			const currentOut = document.getElementById('current');
+			const carriersOut = document.getElementById('carriers');
+			const toggle = document.getElementById('toggle');
+			const state = { intensity: 65, voltage: 6, running: true, time: 0, last: 0, width: 0, height: 0, particles: [], photons: [] };
+			const rand = (a, b) => a + Math.random() * (b - a);
+
+			function resize() {
+				const rect = canvas.getBoundingClientRect();
+				const dpr = Math.min(window.devicePixelRatio || 1, 2);
+				canvas.width = Math.round(rect.width * dpr);
+				canvas.height = Math.round(rect.height * dpr);
+				ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
+				state.width = rect.width;
+				state.height = rect.height;
+			}
+
+			function roundedRect(x, y, w, h, r, fill, stroke) {
+				ctx.beginPath(); ctx.roundRect(x, y, w, h, r);
+				if (fill) { ctx.fillStyle = fill; ctx.fill(); }
+				if (stroke) { ctx.strokeStyle = stroke; ctx.lineWidth = 1.5; ctx.stroke(); }
+			}
+
+			function draw() {
+				const w = state.width, h = state.height;
+				if (!w || !h) return;
+				ctx.clearRect(0, 0, w, h);
+				const cx = w * .51, cy = h * .53;
+				const sw = Math.min(w * .47, 300), sh = Math.min(h * .36, 145);
+				const left = cx - sw / 2, top = cy - sh / 2;
+				const lit = state.intensity / 100;
+
+				// Circuit path and current-flow animation
+				const wire = '#547087';
+				ctx.lineWidth = 2; ctx.strokeStyle = wire; ctx.lineJoin = 'round';
+				ctx.beginPath();
+				ctx.moveTo(left, cy); ctx.lineTo(left - 32, cy); ctx.lineTo(left - 32, h * .79);
+				ctx.lineTo(w * .18, h * .79); ctx.lineTo(w * .18, h * .28);
+				ctx.lineTo(w * .38, h * .28); ctx.moveTo(left + sw, cy);
+				ctx.lineTo(left + sw + 32, cy); ctx.lineTo(left + sw + 32, h * .79);
+				ctx.lineTo(w * .82, h * .79); ctx.lineTo(w * .82, h * .28);
+				ctx.lineTo(w * .63, h * .28);
+				ctx.stroke();
+
+				// Battery
+				const bx = w * .18, by = h * .52;
+				ctx.strokeStyle = '#b7c8db'; ctx.lineWidth = 3;
+				ctx.beginPath(); ctx.moveTo(bx - 11, by - 15); ctx.lineTo(bx - 11, by + 15);
+				ctx.moveTo(bx + 1, by - 9); ctx.lineTo(bx + 1, by + 9); ctx.stroke();
+				ctx.fillStyle = '#9db0c5'; ctx.font = '12px system-ui'; ctx.textAlign = 'center';
+				ctx.fillText(`${state.voltage.toFixed(1)} V`, bx - 4, by + 36);
+				ctx.fillText('+', bx + 18, by - 8); ctx.fillText('−', bx - 27, by - 8);
+
+				// Ammeter
+				const mx = w * .82, my = h * .28;
+				ctx.beginPath(); ctx.arc(mx, my, 22, 0, Math.PI * 2);
+				ctx.fillStyle = '#0c1a29'; ctx.fill(); ctx.strokeStyle = '#6f8ca4'; ctx.lineWidth = 2; ctx.stroke();
+				ctx.fillStyle = '#c9d8e8'; ctx.font = 'bold 15px system-ui'; ctx.textAlign = 'center'; ctx.fillText('A', mx, my + 5);
+				ctx.font = '10px system-ui'; ctx.fillStyle = '#91a5bd'; ctx.fillText('AMMETER', mx, my - 31);
+				// flowing current dots along the circuit
+				if (lit > 0) {
+					for (let i = 0; i < 7; i++) {
+						const p = (state.time * (.2 + lit * .5) + i / 7) % 1;
+						const points = [[left - 32,h*.79],[w*.18,h*.79],[w*.18,h*.28],[w*.82,h*.28],[w*.82,h*.79],[left+sw+32,h*.79],[left+sw+32,cy]];
+						const segment = p * (points.length - 1), idx = Math.floor(segment), f = segment - idx;
+						const a = points[idx], b = points[Math.min(idx+1, points.length-1)];
+						ctx.beginPath(); ctx.arc(a[0]+(b[0]-a[0])*f, a[1]+(b[1]-a[1])*f, 2.4, 0, Math.PI*2);
+						ctx.fillStyle = '#9df4d0'; ctx.shadowColor = '#9df4d0'; ctx.shadowBlur = 9; ctx.fill(); ctx.shadowBlur = 0;
+					}
+				}
+
+				// Semiconductor crystal
+				const gradient = ctx.createLinearGradient(left, top, left + sw, top + sh);
+				gradient.addColorStop(0, '#123751'); gradient.addColorStop(1, '#10243b');
+				roundedRect(left, top, sw, sh, 13, gradient, '#4c86a3');
+				ctx.save(); ctx.beginPath(); ctx.roundRect(left, top, sw, sh, 13); ctx.clip();
+				ctx.strokeStyle = '#73b5cf12'; ctx.lineWidth = 1;
+				for (let x = left + 14; x < left + sw; x += 22) { ctx.beginPath(); ctx.moveTo(x, top); ctx.lineTo(x, top + sh); ctx.stroke(); }
+				for (let y = top + 12; y < top + sh; y += 22) { ctx.beginPath(); ctx.moveTo(left, y); ctx.lineTo(left + sw, y); ctx.stroke(); }
+				ctx.restore();
+				// Contacts and field direction
+				roundedRect(left - 5, cy - 20, 7, 40, 3, '#ffc86c');
+				roundedRect(left + sw - 2, cy - 20, 7, 40, 3, '#ff8ca8');
+				ctx.fillStyle = '#a8bfd2'; ctx.textAlign = 'center'; ctx.font = '11px system-ui';
+				ctx.fillText('n-type semiconductor', cx, top + 20);
+				ctx.strokeStyle = '#79cfe0'; ctx.lineWidth = 1.4; ctx.setLineDash([4, 5]);
+				ctx.beginPath(); ctx.moveTo(left + 30, cy); ctx.lineTo(left + sw - 30, cy); ctx.stroke(); ctx.setLineDash([]);
+				ctx.fillStyle = '#8bcbd9'; ctx.font = '11px system-ui'; ctx.fillText('electric field', cx, cy + 25);
+
+				// Photons entering the material
+				const count = Math.round(lit * 8);
+				for (let i = 0; i < count; i++) {
+					const x = left + 20 + ((i * 47 + state.time * 38) % Math.max(30, sw - 40));
+					const y = top - 15 + ((state.time * (50 + lit * 38) + i * 31) % (sh + 25));
+					if (y < top + sh - 8) {
+						ctx.beginPath(); ctx.moveTo(x, y - 5); ctx.lineTo(x + 4, y); ctx.lineTo(x, y + 5); ctx.lineTo(x - 4, y); ctx.closePath();
+						ctx.fillStyle = '#ffcb70'; ctx.shadowColor = '#ffcb70'; ctx.shadowBlur = 9; ctx.fill(); ctx.shadowBlur = 0;
+					}
+				}
+
+				// Light-generated electron-hole pairs drifting to opposite contacts
+				const target = Math.round(lit * 12);
+				while (state.particles.length < target) state.particles.push({ y: rand(top + 37, top + sh - 18), x: rand(left + 28, left + sw - 28), phase: rand(0, 1), speed: rand(.045, .09) });
+				while (state.particles.length > target) state.particles.pop();
+				state.particles.forEach(p => {
+					if (state.running) p.phase = (p.phase + p.speed * (state.voltage / 6) * .016) % 1;
+					const ex = left + 16 + p.phase * (sw - 32), hx = left + sw - 16 - p.phase * (sw - 32);
+					[[ex, '#54d8ee', '−'], [hx, '#ff8ca8', '+']].forEach(([x, color, sign]) => {
+						ctx.beginPath(); ctx.arc(x, p.y, 7, 0, Math.PI*2);
+						ctx.fillStyle = color; ctx.shadowColor = color; ctx.shadowBlur = 12; ctx.fill(); ctx.shadowBlur = 0;
+						ctx.fillStyle = '#082030'; ctx.font = 'bold 10px system-ui'; ctx.textAlign = 'center'; ctx.fillText(sign, x, p.y + 3.5);
+					});
+				});
+			}
+
+			function updateReadouts() {
+				intensityOut.value = `${state.intensity}%`;
+				voltageOut.value = `${state.voltage.toFixed(1)} V`;
+				const current = state.intensity / 100 * state.voltage * .085;
+				currentOut.textContent = current.toFixed(2);
+				carriersOut.textContent = String(Math.round(state.intensity / 100 * 12));
+			}
+			function frame(now) {
+				const dt = Math.min((now - (state.last || now)) / 1000, .05);
+				state.last = now;
+				if (state.running) state.time += dt;
+				draw();
+				requestAnimationFrame(frame);
+			}
+
+			intensityInput.addEventListener('input', () => { state.intensity = Number(intensityInput.value); updateReadouts(); });
+			voltageInput.addEventListener('input', () => { state.voltage = Number(voltageInput.value); updateReadouts(); });
+			toggle.addEventListener('click', () => {
+				state.running = !state.running;
+				toggle.innerHTML = state.running ? '❚❚ &nbsp; Pause' : '▶ &nbsp; Resume';
+				toggle.setAttribute('aria-pressed', String(!state.running));
+			});
+			document.getElementById('reset').addEventListener('click', () => {
+				state.intensity = 65; state.voltage = 6; state.time = 0; state.running = true; state.particles = [];
+				intensityInput.value = '65'; voltageInput.value = '6';
+				toggle.innerHTML = '❚❚ &nbsp; Pause'; toggle.setAttribute('aria-pressed', 'false'); updateReadouts();
+			});
+			window.addEventListener('resize', resize);
+			resize(); updateReadouts(); requestAnimationFrame(frame);
+		})();
+	</script>
+</body>
+</html>

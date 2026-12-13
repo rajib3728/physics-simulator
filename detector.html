@@ -1,0 +1,239 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+	<meta charset="UTF-8">
+	<meta name="viewport" content="width=device-width, initial-scale=1.0">
+	<title>Particle Detector Lab</title>
+	<style>
+		:root {
+			color-scheme: dark;
+			--bg: #07111f;
+			--panel: #101e30;
+			--line: #273951;
+			--text: #edf5ff;
+			--muted: #9aacc2;
+			--cyan: #45d9ee;
+			--lime: #b7ef72;
+			--orange: #ffb765;
+		}
+		* { box-sizing: border-box; }
+		body {
+			margin: 0;
+			min-height: 100vh;
+			background: radial-gradient(ellipse at 50% -20%, #19314d 0, var(--bg) 60%);
+			color: var(--text);
+			font: 15px/1.5 system-ui, -apple-system, Segoe UI, sans-serif;
+		}
+		.app { width: min(1120px, calc(100% - 32px)); margin: 34px auto; }
+		header { margin-bottom: 20px; }
+		.eyebrow { color: var(--cyan); font-size: .75rem; font-weight: 800; letter-spacing: .18em; text-transform: uppercase; }
+		h1 { margin: 4px 0 3px; font-size: clamp(1.7rem, 4vw, 2.45rem); letter-spacing: -.04em; }
+		header p { margin: 0; color: var(--muted); }
+		.layout { display: grid; grid-template-columns: minmax(0, 1fr) 290px; gap: 16px; align-items: start; }
+		.panel { background: linear-gradient(145deg, #122238, #0d1929); border: 1px solid var(--line); border-radius: 16px; overflow: hidden; box-shadow: 0 18px 50px #0003; }
+		.stage-head { display: flex; justify-content: space-between; align-items: center; padding: 13px 17px; border-bottom: 1px solid var(--line); }
+		.stage-head strong { font-size: .9rem; }
+		.live { color: var(--lime); font-size: .78rem; display: flex; align-items: center; gap: 7px; }
+		.live::before { content: ''; width: 7px; height: 7px; border-radius: 50%; background: currentColor; box-shadow: 0 0 10px currentColor; }
+		.canvas-wrap { position: relative; background: #071321; }
+		canvas { display: block; width: 100%; height: clamp(300px, 49vw, 460px); }
+		.canvas-label { position: absolute; top: 13px; left: 15px; color: #b3c5d8; font-size: .76rem; letter-spacing: .04em; pointer-events: none; }
+		.readout { display: flex; justify-content: space-between; gap: 12px; padding: 11px 16px; color: var(--muted); border-top: 1px solid var(--line); font-size: .78rem; }
+		.readout b { color: var(--text); font-weight: 650; }
+		.controls { padding: 16px; }
+		.control-title { margin: 0 0 12px; font-size: .83rem; color: var(--muted); text-transform: uppercase; letter-spacing: .1em; }
+		.detector-list { display: grid; gap: 7px; }
+		button, select { font: inherit; }
+		.detector-btn { display: flex; align-items: center; gap: 10px; width: 100%; padding: 10px 11px; color: #cfdaea; text-align: left; background: #0a1625; border: 1px solid #24364d; border-radius: 9px; cursor: pointer; transition: .18s ease; }
+		.detector-btn:hover { border-color: #52718d; transform: translateY(-1px); }
+		.detector-btn.active { color: white; border-color: var(--cyan); background: #123143; box-shadow: inset 3px 0 var(--cyan); }
+		.icon { width: 25px; text-align: center; font-size: 1.1rem; }
+		.detector-btn small { display: block; color: var(--muted); font-size: .68rem; }
+		.settings { margin-top: 17px; padding-top: 15px; border-top: 1px solid var(--line); }
+		label { display: block; margin: 11px 0 5px; color: #c4d1e1; font-size: .8rem; }
+		select { width: 100%; padding: 9px 10px; color: var(--text); background: #091624; border: 1px solid #2a3d54; border-radius: 8px; }
+		input[type="range"] { width: 100%; accent-color: var(--cyan); }
+		.range-row { display: flex; justify-content: space-between; color: var(--muted); font-size: .72rem; }
+		.actions { display: flex; gap: 8px; margin-top: 15px; }
+		.action { flex: 1; padding: 9px; color: #07111f; font-weight: 750; background: var(--cyan); border: 0; border-radius: 8px; cursor: pointer; }
+		.action.secondary { color: #dce8f6; background: #22354c; }
+		.info { margin-top: 16px; padding: 13px; color: var(--muted); background: #0a1726; border: 1px solid #22354a; border-radius: 10px; font-size: .78rem; }
+		.info strong { display: block; margin-bottom: 4px; color: var(--lime); font-size: .85rem; }
+		@media (max-width: 760px) {
+			.app { margin: 20px auto; }
+			.layout { grid-template-columns: 1fr; }
+			.detector-list { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+			.detector-btn { padding: 8px; }
+			.controls { padding: 13px; }
+		}
+	</style>
+</head>
+<body>
+	<main class="app">
+		<header>
+			<div class="eyebrow">Interactive physics visualizer</div>
+			<h1>Particle Detector Lab</h1>
+			<p>Explore how different detectors reveal the passage of particles.</p>
+		</header>
+		<div class="layout">
+			<section class="panel" aria-label="Detector simulation">
+				<div class="stage-head"><strong id="stageTitle">Geiger–Müller counter</strong><span class="live">SIMULATION</span></div>
+				<div class="canvas-wrap">
+					<canvas id="scene" aria-label="Animated particle detector illustration"></canvas>
+					<div class="canvas-label" id="sceneLabel">IONIZING PARTICLE EVENT</div>
+				</div>
+				<div class="readout"><span>Events detected: <b id="count">0</b></span><span>Particle: <b id="particleReadout">Muon</b></span><span>Energy: <b id="energyReadout">5 GeV</b></span></div>
+			</section>
+			<aside class="panel controls">
+				<h2 class="control-title">Choose detector</h2>
+				<div class="detector-list" id="detectorList"></div>
+				<div class="settings">
+					<label for="particle">Incoming particle</label>
+					<select id="particle">
+						<option value="muon">Muon (charged)</option>
+						<option value="electron">Electron (charged)</option>
+						<option value="proton">Proton (charged)</option>
+						<option value="photon">Gamma photon (neutral)</option>
+						<option value="neutron">Neutron (neutral)</option>
+					</select>
+					<label for="energy">Particle energy</label>
+					<input id="energy" type="range" min="1" max="10" value="5">
+					<div class="range-row"><span>1 GeV</span><span id="energyValue">5 GeV</span><span>10 GeV</span></div>
+					<div class="actions"><button class="action" id="runBtn">Pause</button><button class="action secondary" id="resetBtn">Reset events</button></div>
+				</div>
+				<div class="info"><strong id="infoTitle">How it works</strong><span id="infoText"></span></div>
+			</aside>
+		</div>
+	</main>
+	<script>
+		(() => {
+			const detectors = [
+				{ id: 'geiger', name: 'Geiger–Müller', short: 'Gas ionization', icon: '⌁', info: 'Radiation ionizes gas inside a tube. The resulting electrical pulse signals that a particle passed through.' },
+				{ id: 'scintillator', name: 'Scintillation', short: 'Flashes of light', icon: '✦', info: 'An energetic particle excites a scintillating material, which emits tiny flashes of light measured by a sensor.' },
+				{ id: 'cloud', name: 'Cloud chamber', short: 'Visible tracks', icon: '〰', info: 'Charged particles ionize supersaturated vapor. Droplets condense along the ion trail, making a visible track.' },
+				{ id: 'silicon', name: 'Semiconductor', short: 'Silicon tracker', icon: '▦', info: 'A particle creates electron–hole pairs in silicon. Readout strips locate the passage with high precision.' },
+				{ id: 'bubble', name: 'Bubble chamber', short: 'Liquid track', icon: '◌', info: 'Charged particles leave ionization in a superheated liquid, where bubbles form along their paths.' },
+				{ id: 'wire', name: 'Wire chamber', short: 'Drift tracking', icon: '╫', info: 'Ionization electrons drift toward instrumented wires. Their timing and position reconstruct the particle track.' },
+				{ id: 'calorimeter', name: 'Calorimeter', short: 'Energy shower', icon: '▤', info: 'Absorbing layers stop particles and measure the energy deposited by the resulting particle shower.' },
+				{ id: 'cherenkov', name: 'Cherenkov', short: 'Optical cone', icon: '△', info: 'A fast charged particle can emit a cone of blue Cherenkov light while traveling through a medium.' }
+			];
+			const canvas = document.getElementById('scene');
+			const ctx = canvas.getContext('2d');
+			const list = document.getElementById('detectorList');
+			const particleInput = document.getElementById('particle');
+			const energyInput = document.getElementById('energy');
+			let detector = 'geiger', running = true, events = 0, lastEvent = 0, startTime = performance.now(), particles = [];
+			const charged = () => particleInput.value !== 'photon' && particleInput.value !== 'neutron';
+			const colors = { muon: '#54dfff', electron: '#b7ef72', proton: '#ff9d67', photon: '#fff17a', neutron: '#d49bff' };
+			detectors.forEach(d => {
+				const button = document.createElement('button');
+				button.className = 'detector-btn' + (d.id === detector ? ' active' : '');
+				button.innerHTML = `<span class="icon">${d.icon}</span><span>${d.name}<small>${d.short}</small></span>`;
+				button.addEventListener('click', () => { detector = d.id; startTime = performance.now(); updateUI(); });
+				list.appendChild(button);
+			});
+			function updateUI() {
+				const d = detectors.find(x => x.id === detector);
+				document.querySelectorAll('.detector-btn').forEach((b, i) => b.classList.toggle('active', detectors[i].id === detector));
+				document.getElementById('stageTitle').textContent = d.name + (detector === 'geiger' ? ' counter' : ' detector');
+				document.getElementById('infoText').textContent = d.info;
+				document.getElementById('particleReadout').textContent = particleInput.options[particleInput.selectedIndex].text.split(' (')[0];
+				document.getElementById('energyReadout').textContent = energyInput.value + ' GeV';
+				document.getElementById('energyValue').textContent = energyInput.value + ' GeV';
+				document.getElementById('sceneLabel').textContent = detector === 'calorimeter' ? 'PARTICLE SHOWER' : detector === 'cherenkov' ? 'CHERENKOV LIGHT' : 'PARTICLE TRACK';
+			}
+			function resize() {
+				const rect = canvas.getBoundingClientRect(), ratio = Math.min(devicePixelRatio || 1, 2);
+				canvas.width = Math.round(rect.width * ratio); canvas.height = Math.round(rect.height * ratio);
+				ctx.setTransform(ratio, 0, 0, ratio, 0, 0);
+			}
+			function line(x1, y1, x2, y2, color, width = 1, alpha = 1) {
+				ctx.save(); ctx.globalAlpha = alpha; ctx.strokeStyle = color; ctx.lineWidth = width; ctx.beginPath(); ctx.moveTo(x1, y1); ctx.lineTo(x2, y2); ctx.stroke(); ctx.restore();
+			}
+			function glow(x, y, radius, color, alpha = 1) {
+				ctx.save(); ctx.globalAlpha = alpha; ctx.shadowColor = color; ctx.shadowBlur = 18; ctx.fillStyle = color; ctx.beginPath(); ctx.arc(x, y, radius, 0, Math.PI * 2); ctx.fill(); ctx.restore();
+			}
+			function rounded(x, y, w, h, r, fill, stroke) {
+				ctx.beginPath(); ctx.roundRect(x, y, w, h, r); ctx.fillStyle = fill; ctx.fill();
+				if (stroke) { ctx.strokeStyle = stroke; ctx.lineWidth = 1.5; ctx.stroke(); }
+			}
+			function draw(now) {
+				const w = canvas.clientWidth, h = canvas.clientHeight, t = (now - startTime) / 1000;
+				ctx.clearRect(0, 0, w, h);
+				ctx.fillStyle = '#071321'; ctx.fillRect(0, 0, w, h);
+				for (let i = 0; i < 75; i++) {
+					const x = (i * 97 + 31) % w, y = (i * 53 + 17) % h;
+					ctx.fillStyle = `rgba(150,190,220,${.12 + ((i % 4) * .035)})`; ctx.fillRect(x, y, 1.3, 1.3);
+				}
+				const cx = w * .5, cy = h * .53, color = colors[particleInput.value], pulse = .5 + .5 * Math.sin(now / 260);
+				const beamX = w * .12, endX = w * .88;
+				line(beamX, cy, endX, cy, '#54718b', 1, .35);
+				ctx.fillStyle = '#a8bdd1'; ctx.font = '11px system-ui'; ctx.fillText('INCOMING PARTICLE', beamX, cy - 17);
+				if (detector === 'geiger') {
+					rounded(cx - w * .24, cy - h * .28, w * .48, h * .56, 20, '#102a3c', '#3d657c');
+					ctx.strokeStyle = '#78a3b8'; ctx.lineWidth = 3; ctx.beginPath(); ctx.ellipse(cx, cy, w * .19, h * .22, 0, 0, Math.PI * 2); ctx.stroke();
+					line(cx - w * .19, cy, cx + w * .19, cy, '#d7eaf3', 2); glow(cx, cy, 5 + pulse * 2, '#ffb765', .8);
+					ctx.fillStyle = '#a9c5d5'; ctx.fillText('GAS-FILLED TUBE', cx - 49, cy + h * .34);
+				} else if (detector === 'scintillator') {
+					rounded(cx - w * .23, cy - h * .21, w * .46, h * .42, 12, '#184052', '#48cbe0');
+					for (let i = 0; i < 6; i++) { const x = cx - w * .19 + i * w * .076; line(x, cy - h * .17, x + 17, cy + h * .16, '#6ceaff', 2, .5); glow(x + 17, cy + h * .16, 3 + pulse * 2, '#71eeff', .75); }
+					rounded(cx + w * .24, cy - 25, 28, 50, 5, '#263d52', '#8ba8bf');
+					ctx.fillStyle = '#a9c5d5'; ctx.fillText('LIGHT SENSOR', cx + w * .21, cy + 48);
+				} else if (detector === 'cloud' || detector === 'bubble') {
+					rounded(cx - w * .31, cy - h * .25, w * .62, h * .5, 14, detector === 'cloud' ? '#18293d' : '#173644', '#46677e');
+					for (let i = 0; i < 46; i++) {
+						const x = cx - w * .27 + ((i * 37) % Math.floor(w * .54)); const y = cy - h * .21 + ((i * 61) % Math.floor(h * .42));
+						ctx.beginPath(); ctx.arc(x, y, 1.5 + (i % 3), 0, 6.28); ctx.strokeStyle = detector === 'cloud' ? '#89eaff' : '#9affdc'; ctx.globalAlpha = .38; ctx.stroke(); ctx.globalAlpha = 1;
+					}
+					for (let i = 0; i < 22; i++) { const x = cx - w * .24 + i * w * .022; const y = cy + Math.sin(i * .55 + t * 1.8) * (9 + i * .2); glow(x, y, 1.7, detector === 'cloud' ? '#c1f5ff' : '#8affcb', .75); }
+					ctx.fillStyle = '#a9c5d5'; ctx.fillText(detector === 'cloud' ? 'SUPERSATURATED VAPOR' : 'SUPERHEATED LIQUID', cx - 75, cy + h * .32);
+				} else if (detector === 'silicon') {
+					for (let i = 0; i < 8; i++) { const y = cy - h * .29 + i * h * .083; rounded(cx - w * .26, y, w * .52, 9, 3, i % 2 ? '#173047' : '#25465b', '#4b7187'); line(cx - w * .26, y + 4, cx + w * .26, y + 4, '#a2dbea', .7, .35); }
+					for (let i = 0; i < 8; i++) glow(cx - 65 + i * 18, cy + Math.sin(t * 3 + i) * 28, 3, '#b7ef72', .8);
+					ctx.fillStyle = '#a9c5d5'; ctx.fillText('SILICON STRIP LAYERS', cx - 67, cy + h * .36);
+				} else if (detector === 'wire') {
+					rounded(cx - w * .31, cy - h * .28, w * .62, h * .56, 10, '#0f2637', '#45647b');
+					for (let i = 0; i < 9; i++) { const x = cx - w * .25 + i * w * .0625; line(x, cy - h * .24, x, cy + h * .24, i === 4 ? '#e5c779' : '#6fa4bb', i === 4 ? 2 : 1, .8); }
+					for (let i = 0; i < 14; i++) { const x = cx - 95 + i * 15, y = cy + Math.sin(i * .6 + t * 2) * 22; glow(x, y, 2, '#69deff', .9); }
+					ctx.fillStyle = '#a9c5d5'; ctx.fillText('SENSE WIRES', cx - 38, cy + h * .34);
+				} else if (detector === 'calorimeter') {
+					const bx = cx - w * .26, by = cy - h * .28, bw = w * .52, bh = h * .56;
+					for (let i = 0; i < 12; i++) { const x = bx + i * bw / 12; ctx.fillStyle = i % 2 ? '#173b50' : '#26394b'; ctx.fillRect(x, by, bw / 12 - 2, bh); }
+					for (let i = 0; i < 14; i++) { const f = (i + 1) / 14, x = cx + Math.sin(i * 5 + t * 4) * (15 + f * 95), y = cy + Math.cos(i * 8 + t * 3) * (8 + f * 82); line(cx, cy, x, y, i % 2 ? '#ffb765' : '#53e3ff', 1.4, .45); glow(x, y, 2.5, i % 2 ? '#ffb765' : '#53e3ff', .9); }
+					ctx.fillStyle = '#a9c5d5'; ctx.fillText('ABSORBER + ACTIVE LAYERS', cx - 94, cy + h * .36);
+				} else if (detector === 'cherenkov') {
+					rounded(cx - w * .29, cy - h * .22, w * .58, h * .44, 18, '#102d42', '#3b7189');
+					for (let i = 0; i < 4; i++) { ctx.beginPath(); ctx.moveTo(cx - 100 + i * 25, cy); ctx.lineTo(cx + 25 + i * 17, cy - 40 - i * 8); ctx.lineTo(cx + 25 + i * 17, cy + 40 + i * 8); ctx.closePath(); ctx.strokeStyle = '#49dafa'; ctx.globalAlpha = .25 + pulse * .15; ctx.stroke(); ctx.globalAlpha = 1; }
+					for (let i = 0; i < 16; i++) glow(cx - 100 + i * 13, cy + Math.sin(i * .8 + t * 3) * (i * 1.5), 1.8, '#5de8ff', .8);
+					ctx.fillStyle = '#a9c5d5'; ctx.fillText('RADIATOR MEDIUM', cx - 47, cy + h * .3);
+				}
+				// A neutral particle can still interact, but does not leave a continuous ionization track.
+				const progress = (t * (.34 + Number(energyInput.value) * .018)) % 1;
+				const px = beamX + progress * (endX - beamX);
+				if (progress < .99) {
+					if (charged() && ['cloud', 'bubble', 'silicon', 'wire'].includes(detector)) {
+						const tx = Math.min(px, endX);
+						line(beamX, cy, tx, cy + (detector === 'silicon' ? -4 : 0), color, 2, .25 + pulse * .2);
+					}
+					glow(px, cy, particleInput.value === 'photon' ? 4 : 5, color, .95);
+					ctx.fillStyle = color; ctx.font = 'bold 11px system-ui'; ctx.fillText(particleInput.value.toUpperCase(), beamX, cy + 28);
+				}
+				if (running && progress > .96 && now - lastEvent > 550) {
+					lastEvent = now; events++; document.getElementById('count').textContent = events;
+					if (detector === 'geiger') { ctx.save(); ctx.fillStyle = '#b7ef72'; ctx.font = 'bold 14px system-ui'; ctx.fillText('CLICK!', cx - 22, cy - h * .34); ctx.restore(); }
+				}
+				if (running) requestAnimationFrame(draw);
+			}
+			document.getElementById('runBtn').addEventListener('click', e => {
+				running = !running; e.currentTarget.textContent = running ? 'Pause' : 'Resume';
+				if (running) { startTime = performance.now(); requestAnimationFrame(draw); }
+			});
+			document.getElementById('resetBtn').addEventListener('click', () => { events = 0; document.getElementById('count').textContent = '0'; startTime = performance.now(); });
+			particleInput.addEventListener('change', updateUI);
+			energyInput.addEventListener('input', updateUI);
+			window.addEventListener('resize', resize);
+			resize(); updateUI(); requestAnimationFrame(draw);
+		})();
+	</script>
+</body>
+</html>
