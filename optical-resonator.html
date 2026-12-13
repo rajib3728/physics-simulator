@@ -1,0 +1,82 @@
+<!doctype html>
+<html lang="en">
+<head>
+	<meta charset="utf-8">
+	<meta name="viewport" content="width=device-width, initial-scale=1">
+	<title>Optical Resonator Simulation</title>
+	<style>
+		:root{color-scheme:dark;--bg:#09111f;--panel:#111d30;--muted:#a3b2c9;--cyan:#68e5ff;--violet:#b298ff}
+		*{box-sizing:border-box}body{margin:0;padding:28px 16px;min-height:100vh;background:radial-gradient(ellipse at 50% 0,#203454,var(--bg) 65%);color:#eff5ff;font:15px/1.5 system-ui,sans-serif}
+		main{max-width:980px;margin:auto}header{margin-bottom:20px}.tag{color:var(--cyan);font-size:11px;font-weight:700;letter-spacing:.15em;text-transform:uppercase}h1{margin:5px 0;font-size:clamp(27px,4vw,38px)}header p{margin:0;color:var(--muted)}
+		.grid{display:grid;grid-template-columns:minmax(0,1.6fr) minmax(270px,.9fr);gap:15px}.card{border:1px solid #293a53;border-radius:15px;background:linear-gradient(145deg,#142139,#0e1726);box-shadow:0 16px 45px #0003}.scene{overflow:hidden}.scene-head{display:flex;justify-content:space-between;padding:15px 18px 0;font-size:14px;font-weight:650}.badge{color:#c1d2e8;border:1px solid #354a66;border-radius:20px;padding:3px 9px;font-size:11px}canvas{display:block;width:100%;height:330px}.legend{display:flex;gap:16px;flex-wrap:wrap;padding:0 18px 16px;color:var(--muted);font-size:12px}.legend span{display:flex;align-items:center;gap:7px}.key{width:8px;height:8px;border-radius:50%;background:var(--cyan);box-shadow:0 0 8px currentColor}.key.v{background:var(--violet)}.key.w{background:#fff}
+		.controls{padding:18px}.controls h2{margin:0 0 16px;font-size:16px}.control{margin-bottom:19px}.row{display:flex;justify-content:space-between;gap:8px;margin-bottom:6px;font-size:13px}.row label{color:#dbe5f3}output{color:var(--cyan);font-variant-numeric:tabular-nums}input[type=range]{width:100%;accent-color:var(--cyan);cursor:pointer}.ends{display:flex;justify-content:space-between;color:#8091aa;font-size:10px}.buttons{display:flex;gap:9px;margin-top:3px}button{border:1px solid #3a506c;border-radius:8px;background:#1a2a42;color:#eef5ff;padding:8px 13px;font:inherit;font-size:13px;cursor:pointer}button:hover{background:#263d5a}.primary{background:#164153;border-color:#28788e;color:#b8f5ff}.stats{display:grid;grid-template-columns:repeat(3,1fr);gap:8px;margin-top:15px}.stat{min-width:0;padding:10px 8px;border:1px solid #293a53;border-radius:9px;background:#0b1422}.stat span{display:block;color:var(--muted);font-size:9px;text-transform:uppercase;letter-spacing:.07em}.stat strong{display:block;margin-top:4px;font-size:14px;white-space:nowrap;font-variant-numeric:tabular-nums}.status{margin-top:11px;padding:9px 11px;border-radius:8px;background:#362b18;color:#ffdc9b;font-size:12px}.status.good{background:#123128;color:#a8f0ce}.note{margin:14px 2px;color:#91a1b9;font-size:12px}
+		@media(max-width:720px){body{padding:20px 12px}.grid{grid-template-columns:1fr}canvas{height:290px}}
+	</style>
+</head>
+<body>
+	<main>
+		<header><div class="tag">Wave optics · interactive lab</div><h1>Optical Resonator</h1><p>Explore standing waves and resonance between two reflecting mirrors.</p></header>
+		<div class="grid">
+			<section class="card scene" aria-label="Optical cavity animation">
+				<div class="scene-head"><span>Fabry–Pérot cavity</span><span class="badge" id="modeBadge">Mode —</span></div>
+				<canvas id="scene" aria-label="Animated light waves in a two-mirror optical cavity"></canvas>
+				<div class="legend"><span><i class="key"></i> Electric field</span><span><i class="key v"></i> Counter-propagating wave</span><span><i class="key w"></i> Photon packet</span></div>
+			</section>
+			<section class="card controls" aria-label="Simulation controls">
+				<h2>Adjust the cavity</h2>
+				<div class="control"><div class="row"><label for="length">Mirror separation, L</label><output id="lengthOut">4.00 μm</output></div><input id="length" type="range" min="2" max="8" step="0.05" value="4"><div class="ends"><span>2 μm</span><span>8 μm</span></div></div>
+				<div class="control"><div class="row"><label for="wavelength">Wavelength, λ</label><output id="waveOut">650 nm</output></div><input id="wavelength" type="range" min="400" max="700" step="1" value="650"><div class="ends"><span>400 nm · violet</span><span>700 nm · red</span></div></div>
+				<div class="control"><div class="row"><label for="speed">Animation speed</label><output id="speedOut">1.0×</output></div><input id="speed" type="range" min="0.3" max="2.5" step="0.1" value="1"><div class="ends"><span>Slow</span><span>Fast</span></div></div>
+				<div class="buttons"><button class="primary" id="toggle" type="button">❚❚ Pause</button><button id="reset" type="button">Reset</button></div>
+				<div class="stats" aria-live="polite"><div class="stat"><span>Nearest mode</span><strong id="modeOut">—</strong></div><div class="stat"><span>Resonant λ</span><strong id="resOut">—</strong></div><div class="stat"><span>Round-trip phase</span><strong id="phaseOut">—</strong></div></div>
+				<div class="status" id="status" role="status">Checking resonance…</div>
+			</section>
+		</div>
+		<p class="note">Resonance occurs when 2L = mλ: an integer number of half-wavelengths fits between the mirrors. The animation is spatially scaled for clarity.</p>
+	</main>
+	<script>
+		(()=>{
+			const canvas=document.getElementById('scene'),ctx=canvas.getContext('2d');
+			const length=document.getElementById('length'),wave=document.getElementById('wavelength'),speed=document.getElementById('speed');
+			const status=document.getElementById('status'),toggle=document.getElementById('toggle');
+			let W=0,H=0,t=0,last=0,running=true;
+			function readouts(){
+				const L=+length.value,lambda=+wave.value,ratio=2*L*1000/lambda,m=Math.max(1,Math.round(ratio));
+				const mismatch=Math.abs(ratio-m),phase=((ratio*2*Math.PI)%(2*Math.PI)+2*Math.PI)%(2*Math.PI);
+				document.getElementById('lengthOut').textContent=L.toFixed(2)+' μm';
+				document.getElementById('waveOut').textContent=lambda+' nm';
+				document.getElementById('speedOut').textContent=(+speed.value).toFixed(1)+'×';
+				document.getElementById('modeOut').textContent='m = '+m;
+				document.getElementById('modeBadge').textContent='Mode '+m;
+				document.getElementById('resOut').textContent=(2000*L/m).toFixed(0)+' nm';
+				document.getElementById('phaseOut').textContent=(phase*180/Math.PI).toFixed(0)+'°';
+				status.classList.toggle('good',mismatch<.04);
+				status.textContent=mismatch<.04?'Resonant — mode '+m+' fits the cavity.':'Off resonance — adjust L or λ toward mode '+m+'.';
+			}
+			function resize(){const r=canvas.getBoundingClientRect(),d=Math.min(devicePixelRatio||1,2);W=r.width;H=r.height;canvas.width=Math.round(W*d);canvas.height=Math.round(H*d);ctx.setTransform(d,0,0,d,0,0);draw()}
+			function draw(){
+				if(!W||!H)return;
+				const L=+length.value,lambda=+wave.value,cycles=L*1000/lambda,m=Math.max(1,Math.round(2*cycles));
+				const mismatch=Math.abs(2*cycles-m),gain=Math.max(.18,1/(1+mismatch*5));
+				const left=Math.max(53,W*.115),right=Math.min(W-53,W*.885),mid=H*.52,cavity=right-left,amp=Math.min(56,H*.18);
+				ctx.clearRect(0,0,W,H);const bg=ctx.createLinearGradient(0,0,0,H);bg.addColorStop(0,'#111d30');bg.addColorStop(1,'#0a1321');ctx.fillStyle=bg;ctx.fillRect(0,0,W,H);
+				ctx.strokeStyle='#ffffff0b';ctx.lineWidth=1;for(let i=1;i<5;i++){const x=left+cavity*i/5;ctx.beginPath();ctx.moveTo(x,32);ctx.lineTo(x,H-28);ctx.stroke()}
+				for(const x of [left,right]){const g=ctx.createLinearGradient(x-12,0,x+12,0);g.addColorStop(0,'#263b58');g.addColorStop(.48,'#d0e7ff');g.addColorStop(1,'#354d6c');ctx.fillStyle=g;ctx.fillRect(x-10,mid-amp-30,20,amp*2+60);ctx.fillStyle='#e7f5ff';ctx.fillRect(x< W/2?x+7:x-9,mid-amp-27,2,amp*2+54)}
+				ctx.setLineDash([4,7]);ctx.strokeStyle='#8195af55';ctx.beginPath();ctx.moveTo(left+13,mid);ctx.lineTo(right-13,mid);ctx.stroke();ctx.setLineDash([]);
+				const color=lambda<490?'#a99aff':lambda<560?'#65dfb9':lambda<610?'#d9ed79':lambda<650?'#ffc86b':'#ff8585';
+				ctx.save();ctx.shadowColor=color;ctx.shadowBlur=13;ctx.strokeStyle=color;ctx.lineWidth=2.4;ctx.beginPath();
+				for(let i=0;i<=500;i++){const u=i/500,x=left+u*cavity,y=mid-Math.sin(2*Math.PI*cycles*u)*Math.cos(t)*amp*gain;if(i===0)ctx.moveTo(x,y);else ctx.lineTo(x,y)}ctx.stroke();ctx.restore();
+				for(let dir=0;dir<2;dir++){ctx.beginPath();for(let i=0;i<=350;i++){const u=i/350,x=left+u*cavity,y=mid-Math.sin(2*Math.PI*cycles*u+(dir?t:-t))*amp*.31;if(i===0)ctx.moveTo(x,y);else ctx.lineTo(x,y)}ctx.strokeStyle=dir?'#b298ff91':'#68e5ff91';ctx.lineWidth=1.2;ctx.stroke()}
+				const travel=(t*.45)%2,u=travel<=1?travel:2-travel,px=left+u*cavity,py=mid-amp*.72,glow=ctx.createRadialGradient(px,py,1,px,py,17);glow.addColorStop(0,'#fff');glow.addColorStop(.2,'#c7f7ff');glow.addColorStop(1,'#68e5ff00');ctx.fillStyle=glow;ctx.beginPath();ctx.arc(px,py,17,0,Math.PI*2);ctx.fill();ctx.fillStyle='#fff';ctx.beginPath();ctx.arc(px,py,3,0,Math.PI*2);ctx.fill();
+				ctx.fillStyle='#a9bad1';ctx.font='12px system-ui';ctx.textAlign='center';ctx.fillText('Mirror 1',left,23);ctx.fillText('Mirror 2',right,23);
+				const dy=mid+amp+38;ctx.strokeStyle='#b8c9df';ctx.beginPath();ctx.moveTo(left+14,dy);ctx.lineTo(right-14,dy);ctx.moveTo(left+14,dy);ctx.lineTo(left+21,dy-4);ctx.moveTo(left+14,dy);ctx.lineTo(left+21,dy+4);ctx.moveTo(right-14,dy);ctx.lineTo(right-21,dy-4);ctx.moveTo(right-14,dy);ctx.lineTo(right-21,dy+4);ctx.stroke();ctx.fillStyle='#dce8f8';ctx.font='italic 14px Georgia';ctx.fillText('L = '+L.toFixed(2)+' μm',W/2,dy+19);
+			}
+			function animate(now){if(running){t+=Math.min((now-last)/1000||0,.05)*(+speed.value)*3.2;draw()}last=now;requestAnimationFrame(animate)}
+			[length,wave,speed].forEach(el=>el.addEventListener('input',()=>{readouts();draw()}));
+			toggle.addEventListener('click',()=>{running=!running;toggle.textContent=running?'❚❚ Pause':'▶ Resume';toggle.setAttribute('aria-label',running?'Pause animation':'Resume animation')});
+			document.getElementById('reset').addEventListener('click',()=>{length.value=4;wave.value=650;speed.value=1;t=0;running=true;toggle.textContent='❚❚ Pause';readouts();draw()});
+			window.addEventListener('resize',resize);readouts();resize();requestAnimationFrame(animate);
+		})();
+	</script>
+</body>
+</html>

@@ -1,0 +1,71 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Diffraction Grating Simulation</title>
+<style>
+*{box-sizing:border-box}body{margin:0;padding:24px;background:#08111f;color:#eef5ff;font:15px/1.5 system-ui, sans-serif}main{max-width:1100px;margin:auto}h1{margin:0;font-size:clamp(1.6rem,4vw,2.2rem)}header p{color:#a7b6cc;margin:4px 0 20px}.layout{display:grid;grid-template-columns:minmax(0,1fr) 290px;gap:16px}.card{background:#111e31;border:1px solid #293a54;border-radius:14px;padding:14px;box-shadow:0 12px 35px #0004}canvas{display:block;width:100%;height:auto;background:#070d18;border-radius:8px}.legend{display:flex;flex-wrap:wrap;gap:14px;color:#a7b6cc;font-size:.8rem;padding:10px 2px 0}.legend i{display:inline-block;width:15px;height:3px;background:#58dfff;vertical-align:middle;margin-right:5px}aside h2{font-size:1.05rem;margin:0 0 14px}.control{margin:0 0 16px}.row{display:flex;justify-content:space-between;gap:8px;margin-bottom:5px}label{font-size:.9rem}output{color:#58dfff;font-weight:650;font-variant-numeric:tabular-nums}input{width:100%;accent-color:#58dfff}.ends{display:flex;justify-content:space-between;color:#8698b2;font-size:.72rem}.buttons{display:flex;gap:8px;margin:6px 0 15px}button{flex:1;padding:9px;border:1px solid #405675;border-radius:8px;background:#1b2b44;color:#eef5ff;font:inherit;cursor:pointer}button:hover{background:#293e5e}.equation{background:#0b1525;border:1px solid #293a54;border-radius:9px;padding:12px}.equation strong{font:1.1rem Georgia,serif}.equation div{font-size:.83rem;color:#58dfff;margin-top:6px}.hint{font-size:.78rem;color:#a7b6cc;margin:12px 0 0}@media(max-width:760px){.layout{grid-template-columns:1fr}}@media(max-width:480px){body{padding:16px 10px}}
+</style>
+</head>
+<body>
+<main>
+<header><h1>Diffraction Grating</h1><p>Adjust the light and grating to explore the diffraction pattern.</p></header>
+<section class="layout">
+<div class="card">
+<canvas id="scene" width="850" height="480" role="img" aria-label="Animated light passing through a diffraction grating and forming bright fringes"></canvas>
+<div class="legend"><span><i></i>Light rays and wavefronts</span><span>Bright marks: diffraction maxima</span></div>
+</div>
+<aside class="card">
+<h2>Simulation controls</h2>
+<div class="control"><div class="row"><label for="wave">Wavelength</label><output id="waveValue">550 nm</output></div><input id="wave" type="range" min="380" max="700" value="550"><div class="ends"><span>380 nm (violet)</span><span>700 nm (red)</span></div></div>
+<div class="control"><div class="row"><label for="lines">Grating density</label><output id="lineValue">600 lines/mm</output></div><input id="lines" type="range" min="100" max="1200" step="10" value="600"><div class="ends"><span>100</span><span>1200 lines/mm</span></div></div>
+<div class="control"><div class="row"><label for="distance">Screen distance</label><output id="distanceValue">1.5 m</output></div><input id="distance" type="range" min="0.5" max="3" step="0.1" value="1.5"><div class="ends"><span>0.5 m</span><span>3.0 m</span></div></div>
+<div class="buttons"><button id="play" type="button">Pause animation</button><button id="reset" type="button">Reset</button></div>
+<div class="equation"><strong>d sin(&theta;) = m&lambda;</strong><div id="orders" aria-live="polite"></div></div>
+<p class="hint">Fringe positions follow the grating equation. The animated wavefronts are schematic; only physically possible diffraction orders are shown.</p>
+</aside>
+</section>
+</main>
+<script>
+(()=>{
+	const canvas=document.querySelector('#scene'),ctx=canvas.getContext('2d');
+	const wave=document.querySelector('#wave'),lines=document.querySelector('#lines'),distance=document.querySelector('#distance');
+	const waveValue=document.querySelector('#waveValue'),lineValue=document.querySelector('#lineValue'),distanceValue=document.querySelector('#distanceValue'),orders=document.querySelector('#orders');
+	const W=canvas.width,H=canvas.height,gx=270,sx=735,cy=240;
+	let time=0,last=0,playing=true;
+	function colorAt(nm){return `hsl(${275-(nm-380)/320*250},100%,66%)`}
+	function draw(){
+		const nm=+wave.value,density=+lines.value,spacing=1e6/density,maximum=Math.floor(spacing/nm),visible=Math.min(maximum,8),color=colorAt(nm),L=+distance.value;
+		ctx.clearRect(0,0,W,H);const bg=ctx.createLinearGradient(0,0,W,H);bg.addColorStop(0,'#0b172a');bg.addColorStop(1,'#060b14');ctx.fillStyle=bg;ctx.fillRect(0,0,W,H);
+		ctx.strokeStyle='#ffffff0b';ctx.lineWidth=1;for(let y=40;y<H;y+=40){ctx.beginPath();ctx.moveTo(20,y);ctx.lineTo(W-15,y);ctx.stroke()}
+		// Incident beam and moving plane wavefronts.
+		ctx.save();ctx.strokeStyle=color;ctx.shadowColor=color;ctx.shadowBlur=12;ctx.lineWidth=3;ctx.beginPath();ctx.moveTo(35,cy);ctx.lineTo(gx-8,cy);ctx.stroke();ctx.restore();
+		ctx.save();ctx.strokeStyle=color;ctx.globalAlpha=.35;ctx.lineWidth=1.5;for(let x=gx-((time*50)%24);x>45;x-=24){ctx.beginPath();ctx.moveTo(x,110);ctx.lineTo(x,370);ctx.stroke()}ctx.restore();
+		// Grating with slits.
+		ctx.fillStyle='#cbd9eb';ctx.fillRect(gx-3,82,6,316);ctx.fillStyle='#07111f';for(let y=91;y<394;y+=12)ctx.fillRect(gx-5,y,10,5);
+		ctx.fillStyle='#aabbd2';ctx.font='13px system-ui';ctx.textAlign='center';ctx.fillText('Diffraction grating',gx,425);
+		// Observation screen and central reference axis.
+		ctx.fillStyle='#dce8f6';ctx.fillRect(sx,78,5,324);ctx.fillStyle='#aabbd2';ctx.fillText('Screen',sx+2,425);
+		ctx.setLineDash([4,5]);ctx.strokeStyle='#aabbd255';ctx.beginPath();ctx.moveTo(gx,cy);ctx.lineTo(sx,cy);ctx.stroke();ctx.setLineDash([]);
+		const spread=Math.min(105,62*L/1.5);
+		for(let m=-visible;m<=visible;m++){
+			const sine=m*nm/spacing,theta=Math.asin(Math.max(-1,Math.min(1,sine))),y=cy-Math.tan(theta)*spread*2.15;
+			if(y<86||y>395)continue;
+			const alpha=1/(1+Math.abs(m)*.15);ctx.save();ctx.globalAlpha=.25+.65*alpha;ctx.strokeStyle=color;ctx.lineWidth=m===0?2.5:1.4;ctx.shadowColor=color;ctx.shadowBlur=8;ctx.beginPath();ctx.moveTo(gx+4,cy);ctx.lineTo(sx,y);ctx.stroke();ctx.restore();
+			ctx.save();ctx.globalAlpha=alpha;ctx.fillStyle=color;ctx.shadowColor=color;ctx.shadowBlur=10;ctx.beginPath();ctx.arc(sx+2,y,m===0?7:5,0,Math.PI*2);ctx.fill();ctx.restore();
+			ctx.fillStyle='#e3edfa';ctx.font='12px system-ui';ctx.textAlign='left';ctx.fillText(m===0?'m = 0':`m = ${m>0?'+':''}${m}`,sx+14,y+4);
+		}
+		ctx.fillStyle='#cbd9eb';ctx.font='13px system-ui';ctx.textAlign='left';ctx.fillText('Incident light',42,cy-15);ctx.fillStyle='#91a4be';ctx.font='12px system-ui';ctx.fillText(`d = ${(spacing/1000).toFixed(3)} µm`,gx-38,68);
+		orders.textContent=maximum?`Possible orders: −${maximum} to +${maximum} · d = ${(spacing/1000).toFixed(3)} µm`:'Only the central maximum is possible';
+	}
+	function update(){waveValue.value=`${wave.value} nm`;lineValue.value=`${lines.value} lines/mm`;distanceValue.value=`${(+distance.value).toFixed(1)} m`;draw()}
+	function animate(now){if(playing){time+=last?Math.min((now-last)/1000,.05):0;draw()}last=now;requestAnimationFrame(animate)}
+	[wave,lines,distance].forEach(el=>el.addEventListener('input',update));
+	document.querySelector('#play').addEventListener('click',e=>{playing=!playing;e.currentTarget.textContent=playing?'Pause animation':'Resume animation'});
+	document.querySelector('#reset').addEventListener('click',()=>{wave.value=550;lines.value=600;distance.value=1.5;time=0;update()});
+	update();requestAnimationFrame(animate);
+})();
+</script>
+</body>
+</html>

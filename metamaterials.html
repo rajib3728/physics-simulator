@@ -1,0 +1,156 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+	<meta charset="UTF-8">
+	<meta name="viewport" content="width=device-width, initial-scale=1">
+	<title>Metamaterial Wave Simulation</title>
+	<style>
+		:root { color-scheme: dark; --bg:#081321; --panel:#101f30; --cyan:#63e4ed; --violet:#c3a5ff; --muted:#a6b8ca; }
+		* { box-sizing:border-box; }
+		body { margin:0; min-height:100vh; padding:30px 16px; background:radial-gradient(ellipse at 50% 0,#17334a,var(--bg) 65%); color:#eef7ff; font:15px/1.5 system-ui,sans-serif; }
+		main { max-width:1050px; margin:auto; }
+		.eyebrow { color:var(--cyan); text-transform:uppercase; letter-spacing:.15em; font-size:.72rem; font-weight:700; }
+		h1 { margin:5px 0; font-size:clamp(1.7rem,4vw,2.5rem); letter-spacing:-.04em; }
+		.subtitle { margin:0 0 20px; color:var(--muted); }
+		.card { overflow:hidden; border:1px solid #ffffff20; border-radius:17px; background:var(--panel); box-shadow:0 24px 70px #0005; }
+		.stage { position:relative; height:clamp(320px,53vw,510px); background:#081522; }
+		canvas { width:100%; height:100%; display:block; }
+		.legend { position:absolute; top:14px; left:16px; display:flex; gap:15px; color:#d5e0eb; font-size:.78rem; }
+		.legend span { display:flex; align-items:center; gap:7px; }
+		.line-key { width:17px; height:2px; background:var(--cyan); box-shadow:0 0 8px var(--cyan); }
+		.cell-key { width:11px; height:11px; border:1px solid var(--violet); }
+		.controls { display:grid; grid-template-columns:1fr 1fr 1fr auto; align-items:center; gap:20px; padding:18px 20px; border-top:1px solid #ffffff18; }
+		.control label { display:flex; justify-content:space-between; gap:8px; margin-bottom:7px; color:#d2dfeb; font-size:.82rem; }
+		output { color:var(--cyan); font-variant-numeric:tabular-nums; }
+		input[type=range] { width:100%; accent-color:var(--cyan); cursor:pointer; }
+		button { padding:10px 15px; color:#effaff; background:#172e43; border:1px solid #446078; border-radius:9px; font:inherit; cursor:pointer; }
+		button:hover { border-color:var(--cyan); background:#1b3a51; }
+		.explanation { display:flex; justify-content:space-between; gap:18px; padding:13px 20px 17px; border-top:1px solid #ffffff18; color:var(--muted); font-size:.82rem; }
+		.explanation strong { color:#f0f7ff; }
+		#status { color:var(--violet); white-space:nowrap; }
+		@media(max-width:680px) { body{padding:22px 11px}.controls{grid-template-columns:1fr 1fr;gap:15px}.controls button{width:100%}.explanation{display:block}.explanation #status{display:block;margin-top:6px;white-space:normal} }
+	</style>
+</head>
+<body>
+	<main>
+		<div class="eyebrow">Interactive physics</div>
+		<h1>Metamaterial Wave Lab</h1>
+		<p class="subtitle">Watch wavefronts cross a structured material with a negative effective refractive index.</p>
+		<section class="card" aria-label="Metamaterial simulation">
+			<div class="stage">
+				<canvas id="scene" aria-label="Animated wavefronts and energy rays passing through a metamaterial slab"></canvas>
+				<div class="legend"><span><i class="line-key"></i>Wavefronts</span><span><i class="cell-key"></i>Unit cells</span></div>
+			</div>
+			<div class="controls">
+				<div class="control"><label for="frequency">Frequency <output id="freqOut">1.00×</output></label><input id="frequency" type="range" min="0.65" max="1.7" step="0.05" value="1"></div>
+				<div class="control"><label for="index">Index magnitude <output id="indexOut">1.00</output></label><input id="index" type="range" min="0.6" max="1.4" step="0.05" value="1"></div>
+				<div class="control"><label for="angle">Incident angle <output id="angleOut">25°</output></label><input id="angle" type="range" min="10" max="40" step="1" value="25"></div>
+				<button id="pause" type="button" aria-pressed="false">Ⅱ &nbsp; Pause</button>
+			</div>
+			<div class="explanation"><span><strong>Wave physics:</strong> The phase wavevector reverses its normal component inside the slab. The resulting energy ray bends to the opposite side of the normal: negative refraction.</span><span id="status">Simulation running</span></div>
+		</section>
+	</main>
+	<script>
+		(() => {
+			const canvas = document.getElementById('scene');
+			const ctx = canvas.getContext('2d');
+			const frequency = document.getElementById('frequency');
+			const index = document.getElementById('index');
+			const angle = document.getElementById('angle');
+			const pause = document.getElementById('pause');
+			const status = document.getElementById('status');
+			const tau = Math.PI * 2;
+			let w = 0, h = 0, dpr = 1, elapsed = 0, previous = 0, playing = true;
+
+			function resize() {
+				const rect = canvas.getBoundingClientRect();
+				w = rect.width; h = rect.height;
+				dpr = Math.min(window.devicePixelRatio || 1, 2);
+				canvas.width = Math.round(w * dpr); canvas.height = Math.round(h * dpr);
+				ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
+			}
+
+			function arrow(x1, y1, x2, y2) {
+				ctx.beginPath(); ctx.moveTo(x1, y1); ctx.lineTo(x2, y2); ctx.stroke();
+				const a = Math.atan2(y2-y1, x2-x1), s = 7;
+				ctx.beginPath(); ctx.moveTo(x2,y2);
+				ctx.lineTo(x2-s*Math.cos(a-.48),y2-s*Math.sin(a-.48));
+				ctx.lineTo(x2-s*Math.cos(a+.48),y2-s*Math.sin(a+.48));
+				ctx.closePath(); ctx.fill();
+			}
+
+			function frame(now) {
+				const dt = Math.min((now - (previous || now)) / 1000, .05);
+				previous = now;
+				if (playing) elapsed += dt;
+				const f = Number(frequency.value), n = Number(index.value);
+				const theta = Number(angle.value) * Math.PI / 180;
+				const left = w * .39, right = w * .69, mid = h * .53;
+				const k = tau / (Math.max(34, w * .105) / f);
+				const ky = k * Math.sin(theta), kx = k * Math.cos(theta);
+				const innerKx = -n * kx, phase = f * 2.45 * elapsed;
+
+				ctx.clearRect(0,0,w,h);
+				const bg = ctx.createLinearGradient(0,0,w,h);
+				bg.addColorStop(0,'#091827'); bg.addColorStop(.55,'#0b1a2a'); bg.addColorStop(1,'#081521');
+				ctx.fillStyle = bg; ctx.fillRect(0,0,w,h);
+				const glow = ctx.createRadialGradient(w*.3,mid,4,w*.3,mid,w*.72);
+				glow.addColorStop(0,'rgba(63,210,226,.10)'); glow.addColorStop(1,'rgba(63,210,226,0)');
+				ctx.fillStyle=glow;ctx.fillRect(0,0,w,h);
+
+				// Slab background and repeating resonator cells.
+				ctx.fillStyle='rgba(139,105,205,.12)';ctx.fillRect(left,0,right-left,h);
+				for(let x=left+10;x<right;x+=24) for(let y=42;y<h;y+=24) {
+					ctx.fillStyle='rgba(197,171,255,.035)';ctx.fillRect(x,y,13,13);
+					ctx.strokeStyle='rgba(196,169,255,.36)';ctx.lineWidth=1;
+					ctx.beginPath();ctx.arc(x+6.5,y+6.5,4.2,0,tau);ctx.stroke();
+				}
+				ctx.setLineDash([5,6]);ctx.strokeStyle='rgba(202,177,255,.65)';ctx.lineWidth=1;
+				ctx.beginPath();ctx.moveTo(left,0);ctx.lineTo(left,h);ctx.moveTo(right,0);ctx.lineTo(right,h);ctx.stroke();ctx.setLineDash([]);
+				ctx.textAlign='center';ctx.font='600 11px system-ui,sans-serif';
+				ctx.fillStyle='#b8c9d8';ctx.fillText('AIR',left/2,26);
+				ctx.fillStyle='#d3beff';ctx.fillText('NEGATIVE-INDEX METAMATERIAL',(left+right)/2,26);
+				ctx.fillStyle='#b8c9d8';ctx.fillText('AIR',(right+w)/2,26);
+
+				// Animated constant-phase wavefronts. Their slope reverses in the slab.
+				const low=Math.floor((-phase-k*w-ky*h)/tau)-2, high=Math.ceil((k*w+ky*h-phase)/tau)+2;
+				ctx.lineWidth=1.6;
+				for(let m=low;m<=high;m++) {
+					const level=m*tau+phase;
+					const parts=[{a:0,b:left,base:0,slope:kx,color:'rgba(92,225,238,.88)'},
+						{a:left,b:right,base:0,slope:innerKx,color:'rgba(195,163,255,.94)'},
+						{a:right,b:w,base:innerKx*(right-left),slope:kx,color:'rgba(92,225,238,.88)'}];
+					for(const p of parts) {
+						const ya=mid+(level-p.base-p.slope*(p.a-left))/ky;
+						const yb=mid+(level-p.base-p.slope*(p.b-left))/ky;
+						if((ya<0&&yb<0)||(ya>h&&yb>h)) continue;
+						ctx.beginPath();ctx.moveTo(p.a,ya);ctx.lineTo(p.b,yb);
+						ctx.strokeStyle=p.color;ctx.shadowColor=p.color;ctx.shadowBlur=7;ctx.stroke();ctx.shadowBlur=0;
+					}
+				}
+
+				// Energy rays bend negatively at the material boundaries.
+				const rayY=mid+h*.10, slope=Math.tan(theta), endY=rayY-slope*(right-left);
+				ctx.lineWidth=2;ctx.strokeStyle='rgba(245,251,255,.86)';ctx.fillStyle='#f5fbff';
+				arrow(left-105,rayY-slope*68,left-9,rayY);
+				arrow(left+9,rayY,right-9,endY);
+				arrow(right+9,endY,Math.min(w-18,right+105),endY-slope*Math.min(55,w-right-25));
+
+				document.getElementById('freqOut').textContent=f.toFixed(2)+'×';
+				document.getElementById('indexOut').textContent='−'+n.toFixed(2);
+				document.getElementById('angleOut').textContent=angle.value+'°';
+				requestAnimationFrame(frame);
+			}
+
+			pause.addEventListener('click', () => {
+				playing=!playing;
+				pause.innerHTML=playing?'Ⅱ &nbsp; Pause':'▶ &nbsp; Resume';
+				pause.setAttribute('aria-pressed',String(!playing));
+				status.textContent=playing?'Simulation running':'Simulation paused';
+			});
+			new ResizeObserver(resize).observe(canvas.parentElement);
+			resize(); requestAnimationFrame(frame);
+		})();
+	</script>
+</body>
+</html>

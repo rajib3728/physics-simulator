@@ -1,0 +1,221 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+	<meta charset="UTF-8">
+	<meta name="viewport" content="width=device-width, initial-scale=1.0">
+	<title>Prism Light Simulation</title>
+	<style>
+		:root { color-scheme: dark; --ink: #edf4ff; --muted: #91a2bc; --cyan: #62ddff; }
+		* { box-sizing: border-box; }
+		body {
+			margin: 0; min-height: 100vh; display: grid; place-items: center; padding: 24px;
+			color: var(--ink); font-family: Inter, ui-sans-serif, system-ui, -apple-system, "Segoe UI", sans-serif;
+			background: radial-gradient(ellipse at 50% 5%, #172b4b 0, #0b1425 48%, #070c16 100%);
+		}
+		.app { width: min(1050px, 100%); }
+		header { margin: 0 0 18px; }
+		.eyebrow { color: var(--cyan); text-transform: uppercase; letter-spacing: .18em; font-size: .72rem; font-weight: 700; }
+		h1 { font-size: clamp(1.7rem, 4vw, 2.5rem); margin: 7px 0 5px; letter-spacing: -.04em; }
+		header p { color: var(--muted); margin: 0; font-size: .95rem; }
+		.stage {
+			position: relative; overflow: hidden; border: 1px solid #283951; border-radius: 18px;
+			background: linear-gradient(145deg, #0d1a2c, #09111e 70%); box-shadow: 0 24px 70px #0008;
+		}
+		canvas { display: block; width: 100%; height: clamp(330px, 49vw, 510px); }
+		.legend { position: absolute; top: 16px; left: 18px; color: #a9bad1; font-size: .75rem; letter-spacing: .04em; }
+		.controls {
+			display: flex; align-items: center; gap: 20px; flex-wrap: wrap; margin-top: 14px; padding: 14px 16px;
+			border: 1px solid #23344b; border-radius: 14px; background: #101b2b;
+		}
+		.angle-control { display: flex; align-items: center; gap: 12px; flex: 1 1 270px; }
+		label { color: #c7d4e6; font-size: .86rem; white-space: nowrap; }
+		input[type="range"] { accent-color: var(--cyan); width: min(230px, 42vw); }
+		output { color: var(--cyan); font-variant-numeric: tabular-nums; min-width: 42px; }
+		button {
+			margin-left: auto; border: 1px solid #3c617a; border-radius: 9px; padding: 9px 15px;
+			color: var(--ink); background: #17314a; font: inherit; cursor: pointer; transition: background .2s, transform .2s;
+		}
+		button:hover { background: #214563; transform: translateY(-1px); }
+		.note { margin: 12px 2px 0; color: #8091a9; font-size: .78rem; }
+		@media (max-width: 550px) { body { padding: 16px; } .controls { gap: 12px; } button { margin-left: 0; } }
+	</style>
+</head>
+<body>
+	<main class="app">
+		<header>
+			<div class="eyebrow">Optics lab · interactive model</div>
+			<h1>Dispersion through a prism</h1>
+			<p>Watch white light refract and separate into its component colors.</p>
+		</header>
+		<section class="stage" aria-label="Animated light ray passing through a glass prism">
+			<div class="legend">WHITE LIGHT → REFRACTION → SPECTRUM</div>
+			<canvas id="scene" aria-label="A white ray enters a triangular prism and exits as a rainbow"></canvas>
+		</section>
+		<section class="controls" aria-label="Simulation controls">
+			<div class="angle-control">
+				<label for="angle">Incident angle</label>
+				<input id="angle" type="range" min="-12" max="12" value="0" step="1">
+				<output id="angleValue" for="angle">0°</output>
+			</div>
+			<button id="toggle" type="button" aria-pressed="true">Pause animation</button>
+		</section>
+		<p class="note">The angle control changes the incoming ray. Different wavelengths bend by slightly different amounts inside the glass.</p>
+	</main>
+	<script>
+		(() => {
+			const canvas = document.getElementById('scene');
+			const ctx = canvas.getContext('2d');
+			const angleInput = document.getElementById('angle');
+			const angleValue = document.getElementById('angleValue');
+			const toggle = document.getElementById('toggle');
+			const colors = [
+				{ color: '#ff3b55', n: 1.514 }, { color: '#ff8b38', n: 1.516 },
+				{ color: '#ffd64a', n: 1.518 }, { color: '#6cf28c', n: 1.521 },
+				{ color: '#42d8ff', n: 1.524 }, { color: '#548cff', n: 1.528 },
+				{ color: '#bd78ff', n: 1.532 }
+			];
+			let width = 0, height = 0, pixelRatio = 1, running = true, elapsed = 0, lastTime = 0;
+
+			function resize() {
+				const box = canvas.getBoundingClientRect();
+				pixelRatio = Math.min(window.devicePixelRatio || 1, 2);
+				width = box.width; height = box.height;
+				canvas.width = Math.round(width * pixelRatio);
+				canvas.height = Math.round(height * pixelRatio);
+				ctx.setTransform(pixelRatio, 0, 0, pixelRatio, 0, 0);
+				draw();
+			}
+
+			const dot = (a, b) => a.x * b.x + a.y * b.y;
+			const subtract = (a, b) => ({ x: a.x - b.x, y: a.y - b.y });
+			const cross = (a, b) => a.x * b.y - a.y * b.x;
+			const unit = v => { const length = Math.hypot(v.x, v.y) || 1; return { x: v.x / length, y: v.y / length }; };
+
+			function intersection(origin, direction, a, b) {
+				const edge = subtract(b, a), denominator = cross(direction, edge);
+				if (Math.abs(denominator) < 1e-8) return null;
+				const distance = cross(subtract(a, origin), edge) / denominator;
+				const along = cross(subtract(a, origin), direction) / denominator;
+				return distance > 0 && along >= 0 && along <= 1
+					? { x: origin.x + direction.x * distance, y: origin.y + direction.y * distance, distance }
+					: null;
+			}
+
+			function refract(direction, normal, fromIndex, toIndex) {
+				let n = unit(normal);
+				let cosine = -dot(direction, n);
+				if (cosine < 0) { n = { x: -n.x, y: -n.y }; cosine = -dot(direction, n); }
+				const ratio = fromIndex / toIndex;
+				const discriminant = 1 - ratio * ratio * (1 - cosine * cosine);
+				if (discriminant < 0) return direction;
+				return unit({ x: ratio * direction.x + (ratio * cosine - Math.sqrt(discriminant)) * n.x,
+					y: ratio * direction.y + (ratio * cosine - Math.sqrt(discriminant)) * n.y });
+			}
+
+			function traceRay(index, vertices, start, incomingAngle) {
+				const [top, left, right] = vertices;
+				const incoming = unit({ x: 1, y: Math.tan(incomingAngle) });
+				const entry = intersection(start, incoming, top, left);
+				if (!entry) return null;
+				const entryEdge = unit(subtract(left, top));
+				const inside = refract(incoming, { x: -entryEdge.y, y: entryEdge.x }, 1, index);
+				const hits = [intersection(entry, inside, top, right), intersection(entry, inside, left, right)].filter(Boolean);
+				if (!hits.length) return null;
+				const exit = hits.sort((a, b) => a.distance - b.distance)[0];
+				const exitEdge = unit(subtract(right, top));
+				const outgoing = refract(inside, { x: exitEdge.y, y: -exitEdge.x }, index, 1);
+				return { entry, exit, incoming, inside, outgoing };
+			}
+
+			function line(a, b, color, thickness, glow = 0) {
+				ctx.save(); ctx.beginPath(); ctx.moveTo(a.x, a.y); ctx.lineTo(b.x, b.y);
+				ctx.strokeStyle = color; ctx.lineWidth = thickness; ctx.lineCap = 'round';
+				if (glow) { ctx.shadowColor = color; ctx.shadowBlur = glow; }
+				ctx.stroke(); ctx.restore();
+			}
+
+			function draw() {
+				if (!width || !height) return;
+				ctx.clearRect(0, 0, width, height);
+				const scale = Math.min(width / 850, height / 460);
+				const vertices = [
+					{ x: width * .57, y: height * .19 },
+					{ x: width * .38, y: height * .77 },
+					{ x: width * .78, y: height * .77 }
+				];
+				const inputAngle = Number(angleInput.value) * Math.PI / 180;
+				const start = { x: width * .07, y: height * .49 };
+				const rays = colors.map(item => ({ ...item, path: traceRay(item.n, vertices, start, inputAngle) })).filter(item => item.path);
+
+				// Incoming white beam and a soft halo.
+				const center = traceRay(1.522, vertices, start, inputAngle);
+				if (center) {
+					const endX = width * .95;
+					const incomingEnd = center.entry;
+					line(start, incomingEnd, '#a7eaff', 12 * scale, 22 * scale);
+					line(start, incomingEnd, '#ffffff', 3.2 * scale, 10 * scale);
+					line(center.entry, center.exit, '#eaf7ff', 5 * scale, 13 * scale);
+					line(center.entry, center.exit, '#ffffff', 1.5 * scale, 5 * scale);
+
+					rays.forEach((ray, i) => {
+						const { exit, outgoing } = ray.path;
+						const remaining = Math.max(0, endX - exit.x);
+						const end = { x: endX, y: exit.y + outgoing.y / (outgoing.x || 1) * remaining };
+						line(exit, end, ray.color, 8 * scale, 18 * scale);
+						line(exit, end, ray.color, 2.2 * scale, 8 * scale);
+						const travel = (elapsed * 105 + i * 22) % Math.max(1, remaining);
+						const particle = { x: exit.x + outgoing.x * travel, y: exit.y + outgoing.y * travel };
+						ctx.beginPath(); ctx.arc(particle.x, particle.y, 3.2 * scale, 0, Math.PI * 2);
+						ctx.fillStyle = '#ffffff'; ctx.shadowColor = ray.color; ctx.shadowBlur = 14 * scale; ctx.fill(); ctx.shadowBlur = 0;
+					});
+				}
+
+				// Glass body with subtle inner highlight.
+				const [top, left, right] = vertices;
+				const glass = ctx.createLinearGradient(left.x, top.y, right.x, right.y);
+				glass.addColorStop(0, 'rgba(125, 224, 255, .16)');
+				glass.addColorStop(.55, 'rgba(75, 171, 230, .09)');
+				glass.addColorStop(1, 'rgba(180, 130, 255, .16)');
+				ctx.beginPath(); ctx.moveTo(top.x, top.y); ctx.lineTo(left.x, left.y); ctx.lineTo(right.x, right.y); ctx.closePath();
+				ctx.fillStyle = glass; ctx.fill(); ctx.strokeStyle = 'rgba(153, 222, 255, .8)';
+				ctx.lineWidth = 2 * scale; ctx.shadowColor = '#69d9ff'; ctx.shadowBlur = 15 * scale; ctx.stroke(); ctx.shadowBlur = 0;
+				ctx.beginPath(); ctx.moveTo(top.x + 7 * scale, top.y + 13 * scale); ctx.lineTo(left.x + 9 * scale, left.y - 12 * scale);
+				ctx.strokeStyle = 'rgba(224, 249, 255, .23)'; ctx.lineWidth = 1.3 * scale; ctx.stroke();
+
+				// Labels and an understated angle marker.
+				ctx.font = `${Math.max(11, 12 * scale)}px system-ui, sans-serif`;
+				ctx.fillStyle = 'rgba(210, 225, 244, .72)';
+				ctx.fillText('WHITE LIGHT', start.x, start.y - 17 * scale);
+				ctx.fillStyle = 'rgba(192, 215, 239, .72)';
+				ctx.fillText('GLASS PRISM', left.x + 16 * scale, left.y - 18 * scale);
+				const arcCenter = { x: start.x + 31 * scale, y: start.y };
+				ctx.beginPath(); ctx.arc(arcCenter.x, arcCenter.y, 19 * scale, -inputAngle, 0, inputAngle > 0);
+				ctx.strokeStyle = 'rgba(98, 221, 255, .55)'; ctx.lineWidth = 1; ctx.stroke();
+			}
+
+			function animate(time) {
+				if (running) {
+					if (lastTime) elapsed += Math.min((time - lastTime) / 1000, .05);
+					draw();
+				}
+				lastTime = time;
+				requestAnimationFrame(animate);
+			}
+
+			angleInput.addEventListener('input', () => {
+				angleValue.value = `${angleInput.value}°`;
+				angleValue.textContent = `${angleInput.value}°`;
+				draw();
+			});
+			toggle.addEventListener('click', () => {
+				running = !running;
+				toggle.textContent = running ? 'Pause animation' : 'Play animation';
+				toggle.setAttribute('aria-pressed', String(running));
+				if (running) lastTime = 0;
+			});
+			window.addEventListener('resize', resize);
+			resize(); requestAnimationFrame(animate);
+		})();
+	</script>
+</body>
+</html>

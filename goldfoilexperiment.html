@@ -1,0 +1,251 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+	<meta charset="UTF-8">
+	<meta name="viewport" content="width=device-width, initial-scale=1.0">
+	<title>Rutherford Gold Foil Experiment</title>
+	<style>
+		:root {
+			color-scheme: dark;
+			--bg: #090e18;
+			--panel: #111a29;
+			--line: #27354a;
+			--text: #eef4ff;
+			--muted: #9cacc2;
+			--gold: #f5c451;
+			--cyan: #62ddf4;
+		}
+		* { box-sizing: border-box; }
+		body {
+			margin: 0;
+			min-height: 100vh;
+			padding: 28px 18px;
+			color: var(--text);
+			font: 15px/1.5 system-ui, -apple-system, Segoe UI, sans-serif;
+			background: radial-gradient(ellipse at 50% -20%, #1a2a43, var(--bg) 62%);
+		}
+		.app { width: min(1120px, 100%); margin: 0 auto; }
+		header { margin-bottom: 20px; }
+		.eyebrow { color: var(--gold); font-size: .75rem; font-weight: 800; letter-spacing: .16em; text-transform: uppercase; }
+		h1 { margin: 5px 0 6px; font-size: clamp(1.7rem, 4vw, 2.45rem); line-height: 1.15; }
+		header p { margin: 0; max-width: 700px; color: var(--muted); }
+		.layout { display: grid; grid-template-columns: minmax(0, 1fr) 285px; gap: 16px; align-items: start; }
+		.stage, .panel, .insight { border: 1px solid var(--line); border-radius: 14px; background: rgba(17, 26, 41, .92); box-shadow: 0 16px 45px #0003; }
+		.stage { overflow: hidden; }
+		.stage-top { display: flex; justify-content: space-between; gap: 12px; align-items: center; padding: 12px 16px; border-bottom: 1px solid var(--line); }
+		.stage-top strong { font-size: .92rem; }
+		.live { display: inline-flex; gap: 7px; align-items: center; color: #b6c4d7; font-size: .78rem; }
+		.live::before { content: ""; width: 7px; height: 7px; border-radius: 50%; background: #54db9d; box-shadow: 0 0 10px #54db9d; }
+		canvas { display: block; width: 100%; height: auto; aspect-ratio: 800 / 470; background: #08111e; }
+		.legend { display: flex; flex-wrap: wrap; gap: 16px; padding: 10px 16px; border-top: 1px solid var(--line); color: var(--muted); font-size: .78rem; }
+		.legend span { display: inline-flex; align-items: center; gap: 7px; }
+		.swatch { width: 17px; height: 3px; border-radius: 3px; background: var(--cyan); }
+		.swatch.gold { background: var(--gold); }
+		.swatch.red { background: #ff6d79; }
+		.panel { padding: 17px; }
+		.panel h2 { margin: 0 0 15px; font-size: 1.05rem; }
+		.control { margin: 0 0 18px; }
+		.control-head { display: flex; justify-content: space-between; gap: 8px; margin-bottom: 7px; font-size: .84rem; }
+		output { color: var(--gold); font-variant-numeric: tabular-nums; font-weight: 700; }
+		input[type="range"] { width: 100%; accent-color: var(--gold); cursor: pointer; }
+		.hint { margin-top: 3px; color: var(--muted); font-size: .74rem; }
+		.buttons { display: flex; gap: 9px; margin-top: 20px; }
+		button { flex: 1; border: 1px solid #3b4e68; border-radius: 8px; padding: 9px 11px; color: var(--text); background: #1a2940; font: inherit; font-size: .84rem; font-weight: 700; cursor: pointer; }
+		button:hover { background: #243752; }
+		button.primary { color: #1b1608; border-color: var(--gold); background: var(--gold); }
+		button:focus-visible, input:focus-visible { outline: 2px solid var(--cyan); outline-offset: 3px; }
+		.stats { display: grid; grid-template-columns: 1fr 1fr; gap: 9px; margin-top: 17px; }
+		.stat { padding: 10px; border: 1px solid var(--line); border-radius: 9px; background: #0c1421; }
+		.stat span { display: block; color: var(--muted); font-size: .7rem; }
+		.stat strong { font-size: 1.12rem; font-variant-numeric: tabular-nums; }
+		.insight { margin-top: 16px; padding: 15px 17px; color: #c1ccdc; font-size: .86rem; }
+		.insight strong { color: var(--gold); }
+		@media (max-width: 760px) {
+			body { padding: 20px 12px; }
+			.layout { grid-template-columns: 1fr; }
+			.panel { display: grid; grid-template-columns: 1fr 1fr; gap: 0 16px; }
+			.panel h2, .buttons, .stats { grid-column: 1 / -1; }
+			.control { margin-bottom: 14px; }
+		}
+		@media (max-width: 460px) { .panel { display: block; } .stage-top { align-items: flex-start; flex-direction: column; } }
+	</style>
+</head>
+<body>
+	<main class="app">
+		<header>
+			<div class="eyebrow">Interactive physics simulation</div>
+			<h1>Rutherford’s Gold Foil Experiment</h1>
+			<p>Fire positively charged alpha particles at a thin gold foil and observe how the atom’s tiny, dense nucleus changes their paths.</p>
+		</header>
+
+		<div class="layout">
+			<section class="stage" aria-label="Animated gold foil experiment">
+				<div class="stage-top"><strong>Particle trajectories</strong><span class="live">Simulation running</span></div>
+				<canvas id="scene" role="img" aria-label="Alpha particles travel toward a gold foil. Most pass through while some deflect around the nucleus."></canvas>
+				<div class="legend"><span><i class="swatch"></i>Alpha particle path</span><span><i class="swatch gold"></i>Gold foil</span><span><i class="swatch red"></i>Positive nucleus</span></div>
+			</section>
+
+			<aside class="panel" aria-label="Simulation controls">
+				<h2>Experiment controls</h2>
+				<div class="control">
+					<div class="control-head"><label for="energy">Alpha particle energy</label><output id="energyOut">1.0</output></div>
+					<input id="energy" type="range" min="0.5" max="2.5" value="1" step="0.1">
+					<div class="hint">Higher energy means less deflection.</div>
+				</div>
+				<div class="control">
+					<div class="control-head"><label for="charge">Nuclear charge</label><output id="chargeOut">79</output></div>
+					<input id="charge" type="range" min="20" max="100" value="79" step="1">
+					<div class="hint">Gold has 79 protons.</div>
+				</div>
+				<div class="control">
+					<div class="control-head"><label for="rate">Particle emission rate</label><output id="rateOut">5 / sec</output></div>
+					<input id="rate" type="range" min="1" max="12" value="5" step="1">
+					<div class="hint">Adjust how many particles are emitted.</div>
+				</div>
+				<div class="buttons">
+					<button class="primary" id="toggle" type="button">Pause</button>
+					<button id="reset" type="button">Reset</button>
+				</div>
+				<div class="stats" aria-live="polite">
+					<div class="stat"><span>Particles emitted</span><strong id="count">0</strong></div>
+					<div class="stat"><span>Deflected</span><strong id="deflected">0%</strong></div>
+				</div>
+			</aside>
+		</div>
+
+		<div class="insight"><strong>What Rutherford discovered:</strong> Most alpha particles pass straight through because atoms are mostly empty space. A small number deflect sharply, showing that positive charge and most of an atom’s mass are concentrated in a tiny nucleus. <span style="color:#8292a8">This animation is qualitative; the scattering paths are illustrative.</span></div>
+	</main>
+
+	<script>
+		(() => {
+			const canvas = document.getElementById('scene');
+			const ctx = canvas.getContext('2d');
+			const energy = document.getElementById('energy');
+			const charge = document.getElementById('charge');
+			const rate = document.getElementById('rate');
+			const particles = [];
+			const trails = [];
+			let width = 800, height = 470, foilX = 440, centerY = 235;
+			let running = true, emitted = 0, deflectionTotal = 0, lastTime = 0, spawnTimer = 0;
+
+			function resize() {
+				const rect = canvas.getBoundingClientRect();
+				const dpr = Math.min(window.devicePixelRatio || 1, 2);
+				width = Math.max(320, rect.width);
+				height = width * 470 / 800;
+				canvas.width = Math.round(width * dpr);
+				canvas.height = Math.round(height * dpr);
+				ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
+				foilX = width * .55;
+				centerY = height * .5;
+			}
+
+			function launch() {
+				const margin = Math.min(115, height * .28);
+				const impactY = centerY + (Math.random() * 2 - 1) * margin;
+				particles.push({ x: -8, y: impactY, impactY, vx: 1, vy: 0, hit: false, points: [], color: Math.random() < .08 ? '#ffb36b' : '#62ddf4' });
+				emitted++;
+			}
+
+			function drawBackground() {
+				ctx.fillStyle = '#08111e';
+				ctx.fillRect(0, 0, width, height);
+				ctx.strokeStyle = 'rgba(125, 157, 193, .07)';
+				ctx.lineWidth = 1;
+				for (let x = 25; x < width; x += 35) {
+					for (let y = 22; y < height; y += 35) {
+						ctx.beginPath(); ctx.arc(x, y, 1, 0, Math.PI * 2); ctx.stroke();
+					}
+				}
+				// Thin foil and a small cluster of illustrative atoms.
+				ctx.fillStyle = 'rgba(245, 196, 81, .10)';
+				ctx.fillRect(foilX - 10, 0, 20, height);
+				ctx.fillStyle = 'rgba(245, 196, 81, .45)';
+				ctx.fillRect(foilX - 1, 0, 2, height);
+				for (let y = 18; y < height; y += 31) {
+					ctx.beginPath(); ctx.arc(foilX + (Math.floor(y / 31) % 2 ? 3 : -3), y, 2.1, 0, Math.PI * 2); ctx.fill();
+				}
+				// Central gold nucleus icon, exaggerated so it is visible.
+				const r = Math.max(7, width * .012);
+				const glow = ctx.createRadialGradient(foilX, centerY, 1, foilX, centerY, r * 2.7);
+				glow.addColorStop(0, 'rgba(255, 83, 91, .45)'); glow.addColorStop(1, 'rgba(255, 83, 91, 0)');
+				ctx.fillStyle = glow; ctx.beginPath(); ctx.arc(foilX, centerY, r * 2.7, 0, Math.PI * 2); ctx.fill();
+				ctx.fillStyle = '#ff6d79'; ctx.beginPath(); ctx.arc(foilX, centerY, r, 0, Math.PI * 2); ctx.fill();
+				ctx.fillStyle = '#fff0e8'; ctx.font = '12px system-ui'; ctx.fillText('nucleus', foilX + 13, centerY - 12);
+				ctx.fillStyle = '#8395ad'; ctx.font = '12px system-ui'; ctx.fillText('alpha source', 18, 22);
+				ctx.fillText('gold foil', foilX - 27, height - 14);
+			}
+
+			function impact(p) {
+				p.hit = true;
+				const b = p.impactY - centerY;
+				const strength = 13 * (Number(charge.value) / 79) / Number(energy.value);
+				const magnitude = Math.min(2.55, 2 * Math.atan(strength / Math.max(Math.abs(b), 2)));
+				const angle = (b < 0 ? -1 : 1) * magnitude;
+				p.vx = Math.cos(angle);
+				p.vy = Math.sin(angle);
+				if (magnitude > .16) deflectionTotal++;
+				trails.push({ points: p.points, color: p.color });
+				p.points = [];
+			}
+
+			function drawTrails() {
+				for (let i = trails.length - 1; i >= 0; i--) {
+					const t = trails[i];
+					if (t.points.length < 2) { trails.splice(i, 1); continue; }
+					ctx.beginPath(); ctx.moveTo(t.points[0].x, t.points[0].y);
+					for (let j = 1; j < t.points.length; j++) ctx.lineTo(t.points[j].x, t.points[j].y);
+					ctx.strokeStyle = t.color + '45'; ctx.lineWidth = 1.3; ctx.stroke();
+					if (t.points.length > 110) t.points.splice(0, 5);
+				}
+			}
+
+			function frame(time) {
+				const dt = Math.min((time - (lastTime || time)) / 1000, .04);
+				lastTime = time;
+				drawBackground();
+				drawTrails();
+				if (running) {
+					spawnTimer += dt;
+					const interval = 1 / Number(rate.value);
+					while (spawnTimer >= interval) { spawnTimer -= interval; launch(); }
+					const speed = 230 * (Number(energy.value) ** .35);
+					for (let i = particles.length - 1; i >= 0; i--) {
+						const p = particles[i];
+						const oldX = p.x;
+						p.x += p.vx * speed * dt;
+						p.y += p.vy * speed * dt;
+						if (!p.hit && oldX < foilX && p.x >= foilX) {
+							p.x = foilX; p.points.push({ x: p.x, y: p.y }); impact(p);
+						}
+						p.points.push({ x: p.x, y: p.y });
+						if (p.points.length > 75) p.points.shift();
+						if (p.x > width + 15 || p.x < -20 || p.y < -20 || p.y > height + 20) particles.splice(i, 1);
+					}
+				}
+				for (const p of particles) {
+					ctx.beginPath(); ctx.arc(p.x, p.y, 3.2, 0, Math.PI * 2);
+					ctx.fillStyle = p.color; ctx.shadowColor = p.color; ctx.shadowBlur = 9; ctx.fill(); ctx.shadowBlur = 0;
+				}
+				document.getElementById('count').textContent = emitted.toLocaleString();
+				document.getElementById('deflected').textContent = (emitted ? Math.round(deflectionTotal / emitted * 100) : 0) + '%';
+				requestAnimationFrame(frame);
+			}
+
+			energy.addEventListener('input', () => document.getElementById('energyOut').textContent = Number(energy.value).toFixed(1));
+			charge.addEventListener('input', () => document.getElementById('chargeOut').textContent = charge.value);
+			rate.addEventListener('input', () => document.getElementById('rateOut').textContent = rate.value + ' / sec');
+			document.getElementById('toggle').addEventListener('click', event => {
+				running = !running;
+				event.currentTarget.textContent = running ? 'Pause' : 'Resume';
+				document.querySelector('.live').textContent = running ? 'Simulation running' : 'Simulation paused';
+			});
+			document.getElementById('reset').addEventListener('click', () => {
+				particles.length = 0; trails.length = 0; emitted = 0; deflectionTotal = 0; spawnTimer = 0;
+			});
+			new ResizeObserver(resize).observe(canvas);
+			resize(); requestAnimationFrame(frame);
+		})();
+	</script>
+</body>
+</html>

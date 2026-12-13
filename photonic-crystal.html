@@ -1,0 +1,50 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Photonic Crystal Simulation</title>
+<style>
+:root{color-scheme:dark;--bg:#081321;--panel:#111f30;--line:#293d52;--cyan:#5be3df;--muted:#9aadc1}*{box-sizing:border-box}body{margin:0;padding:28px 16px;min-height:100vh;background:radial-gradient(ellipse at 50% -20%,#19334c,var(--bg) 65%);color:#eff7ff;font:15px/1.5 system-ui,sans-serif}.app{width:min(1080px,100%);margin:auto}header{margin-bottom:20px}.tag{color:var(--cyan);font-size:11px;font-weight:700;letter-spacing:.16em;text-transform:uppercase}h1{margin:4px 0;font-size:clamp(27px,4vw,38px);letter-spacing:-.04em}.sub{margin:0;color:var(--muted)}.layout{display:grid;grid-template-columns:minmax(0,1fr) 270px;gap:16px}.card{overflow:hidden;border:1px solid var(--line);border-radius:15px;background:var(--panel);box-shadow:0 16px 45px #0003}.bar{display:flex;justify-content:space-between;align-items:center;padding:13px 16px;border-bottom:1px solid var(--line);font-size:13px}.badge{padding:4px 9px;border:1px solid #38536a;border-radius:20px;color:#c4d7e8;font-size:11px}.stage{position:relative;aspect-ratio:1.6;min-height:270px;background:#07111d}#view{display:block;width:100%;height:100%}.hint{position:absolute;bottom:10px;left:13px;font-size:11px;color:#d1dfeb;text-shadow:0 1px 5px #000}.legend{display:flex;gap:16px;padding:12px 16px;border-top:1px solid var(--line);color:var(--muted);font-size:11px}.legend span{display:flex;align-items:center;gap:6px}.dot{width:9px;height:9px;border-radius:50%;background:#56e3df}.dot.neg{background:#ff9974}.dot.rod{background:#e8ffff;box-shadow:0 0 7px #5be3df}aside{padding:18px}h2{font-size:15px;margin:0 0 18px}.control{margin-bottom:20px}.row{display:flex;justify-content:space-between;margin-bottom:7px;font-size:12px}.row output{color:var(--cyan);font-variant-numeric:tabular-nums}input{width:100%;accent-color:var(--cyan);cursor:pointer}.ends{display:flex;justify-content:space-between;color:#8094a9;font-size:10px}.result{display:flex;justify-content:space-between;margin:3px 0 14px;padding:11px;border:1px solid var(--line);border-radius:9px;background:#0a1725;font-size:12px;color:var(--muted)}.result strong{color:#ffae84}button{width:100%;padding:10px;border:1px solid #397f8a;border-radius:9px;background:#12333d;color:#e3ffff;font:700 13px system-ui;cursor:pointer}button:hover{background:#194957}.spectrum{margin-top:17px;padding-top:14px;border-top:1px solid var(--line)}.spectrum-title{display:flex;justify-content:space-between;color:var(--muted);font-size:11px}#chart{display:block;width:100%;height:70px;margin-top:8px}.note{margin:14px 2px;color:var(--muted);font-size:12px}@media(max-width:720px){body{padding:20px 12px}.layout{grid-template-columns:1fr}.stage{aspect-ratio:1.35;min-height:225px}aside{display:grid;grid-template-columns:1fr 1fr;gap:0 16px}aside h2,.result,button,.spectrum{grid-column:1/-1}.control{margin-bottom:16px}}
+</style>
+</head>
+<body>
+<main class="app">
+	<header><div class="tag">Interactive physics simulation</div><h1>Photonic Crystal Lab</h1><p class="sub">See how a periodic dielectric structure controls light.</p></header>
+	<div class="layout">
+		<section class="card" aria-label="Photonic crystal field animation">
+			<div class="bar"><strong>2D square-lattice crystal</strong><span class="badge">TE mode · schematic</span></div>
+			<div class="stage"><canvas id="view" aria-label="Animated wave field interacting with dielectric rods"></canvas><div class="hint">Incoming wave → periodic crystal → transmitted wave</div></div>
+			<div class="legend"><span><i class="dot"></i> Positive field</span><span><i class="dot neg"></i> Negative field</span><span><i class="dot rod"></i> Dielectric rods</span></div>
+		</section>
+		<aside class="card" aria-label="Simulation controls">
+			<h2>Wave parameters</h2>
+			<div class="control"><div class="row"><label for="frequency">Relative frequency</label><output id="freqOut">1.00 ×</output></div><input id="frequency" type="range" min="0.55" max="1.55" step="0.01" value="1"><div class="ends"><span>Below Bragg</span><span>Above Bragg</span></div></div>
+			<div class="control"><div class="row"><label for="spacing">Lattice spacing</label><output id="spaceOut">46 px</output></div><input id="spacing" type="range" min="32" max="64" step="1" value="46"><div class="ends"><span>Compact</span><span>Wide</span></div></div>
+			<div class="control"><div class="row"><label for="angle">Incidence angle</label><output id="angleOut">0°</output></div><input id="angle" type="range" min="-25" max="25" step="1" value="0"><div class="ends"><span>−25°</span><span>+25°</span></div></div>
+			<div class="result"><span>Estimated reflection</span><strong id="reflectOut">78%</strong></div>
+			<button id="toggle" type="button" aria-pressed="true">Ⅱ &nbsp; Pause animation</button>
+			<div class="spectrum"><div class="spectrum-title"><span>Reflectance estimate</span><span>frequency →</span></div><canvas id="chart" aria-label="Estimated reflectance by frequency"></canvas></div>
+		</aside>
+	</div>
+	<p class="note">Field colors show the instantaneous electric-field direction. Reflection peaks near the Bragg condition (wavelength ≈ 2 × lattice spacing). This is a qualitative visualization, not a full electromagnetic solver.</p>
+</main>
+<script>
+(()=>{
+	const canvas=document.querySelector('#view'),ctx=canvas.getContext('2d'),chart=document.querySelector('#chart'),g=chart.getContext('2d');
+	const freq=document.querySelector('#frequency'),space=document.querySelector('#spacing'),angle=document.querySelector('#angle');
+	let w=0,h=0,t=0,last=0,playing=true,buffer=document.createElement('canvas'),bctx=buffer.getContext('2d');
+	const reflect=f=>.78*Math.exp(-Math.pow((f-1)/.27,2));
+	function resize(){const d=Math.min(devicePixelRatio||1,2),r=canvas.getBoundingClientRect();w=r.width;h=r.height;canvas.width=w*d;canvas.height=h*d;ctx.setTransform(d,0,0,d,0,0);const cw=chart.getBoundingClientRect().width;chart.width=cw*d;chart.height=70*d;g.setTransform(d,0,0,d,0,0);drawChart()}
+	function drawChart(){const cw=chart.getBoundingClientRect().width,ch=70;if(!cw)return;g.clearRect(0,0,cw,ch);g.strokeStyle='#293d52';g.beginPath();g.moveTo(0,ch-8);g.lineTo(cw,ch-8);g.stroke();g.beginPath();for(let x=0;x<=cw;x++){const y=ch-8-reflect(.55+x/cw)*(ch-18);x?g.lineTo(x,y):g.moveTo(x,y)}g.strokeStyle='#5be3df';g.lineWidth=2;g.stroke();const x=(Number(freq.value)-.55)*cw;g.setLineDash([3,3]);g.strokeStyle='#ff9974';g.beginPath();g.moveTo(x,2);g.lineTo(x,ch-8);g.stroke();g.setLineDash([])}
+	function labels(){const f=Number(freq.value);document.querySelector('#freqOut').textContent=f.toFixed(2)+' ×';document.querySelector('#spaceOut').textContent=space.value+' px';document.querySelector('#angleOut').textContent=angle.value+'°';document.querySelector('#reflectOut').textContent=Math.round(reflect(f)*100)+'%';drawChart()}
+	function frame(now){requestAnimationFrame(frame);if(!w||!h)return;const dt=last?Math.min((now-last)/1000,.05):0;last=now;if(playing)t+=dt;const scale=4,bw=Math.ceil(w/scale),bh=Math.ceil(h/scale);if(buffer.width!==bw||buffer.height!==bh){buffer.width=bw;buffer.height=bh}const image=bctx.createImageData(bw,bh),data=image.data,a=Number(space.value),f=Number(freq.value),theta=Number(angle.value)*Math.PI/180,k=Math.PI*f/a,left=w*.27,right=w*.76,r=reflect(f),phaseTime=t*4.2;
+		for(let py=0;py<bh;py++){const y=py*scale;for(let px=0;px<bw;px++){const x=px*scale,inside=x>=left&&x<=right,p=Math.max(0,Math.min(1,(x-left)/(right-left))),mod=inside?.48*Math.sin((x-left)*Math.PI*2/a)*Math.sin(y*Math.PI*2/a):0;let amp=inside?1-.58*r*p:x>right?1-.78*r:1;let field=amp*Math.sin(k*(Math.cos(theta)*x+Math.sin(theta)*(y-h/2))-phaseTime+mod);if(x<left)field+=r*Math.exp(-(left-x)/(w*.24))*Math.sin(k*(-Math.cos(theta)*(x-left)+Math.sin(theta)*(y-h/2))-phaseTime);const v=Math.max(-1,Math.min(1,field)),i=(py*bw+px)*4,q=Math.abs(v);if(v>=0){data[i]=8+30*q;data[i+1]=37+180*q;data[i+2]=55+195*q}else{data[i]=25+225*q;data[i+1]=35+105*q;data[i+2]=53+82*q}data[i+3]=255}}
+		bctx.putImageData(image,0,0);ctx.clearRect(0,0,w,h);ctx.imageSmoothingEnabled=true;ctx.drawImage(buffer,0,0,w,h);ctx.fillStyle='rgba(5,14,24,.12)';ctx.fillRect(left,0,right-left,h);ctx.setLineDash([5,5]);ctx.strokeStyle='rgba(195,225,237,.45)';ctx.beginPath();ctx.moveTo(left,0);ctx.lineTo(left,h);ctx.moveTo(right,0);ctx.lineTo(right,h);ctx.stroke();ctx.setLineDash([]);
+		for(let x=left+a/2;x<right-3;x+=a)for(let y=a/2;y<h-3;y+=a){ctx.beginPath();ctx.arc(x,y,Math.max(4,a*.14),0,Math.PI*2);ctx.fillStyle='#d6f1f0';ctx.shadowColor='#54e5e2';ctx.shadowBlur=9;ctx.fill();ctx.shadowBlur=0;ctx.strokeStyle='#fff';ctx.lineWidth=1;ctx.stroke()}}
+	[freq,space,angle].forEach(el=>el.addEventListener('input',labels));document.querySelector('#toggle').addEventListener('click',e=>{playing=!playing;e.currentTarget.textContent=playing?'Ⅱ  Pause animation':'▶  Resume animation';e.currentTarget.setAttribute('aria-pressed',String(playing))});if('ResizeObserver'in window)new ResizeObserver(resize).observe(canvas);else addEventListener('resize',resize);labels();resize();requestAnimationFrame(frame)
+})();
+</script>
+</body>
+</html>
+

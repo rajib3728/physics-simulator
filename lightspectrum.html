@@ -1,0 +1,295 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+	<meta charset="UTF-8">
+	<meta name="viewport" content="width=device-width, initial-scale=1.0">
+	<meta name="theme-color" content="#07111f">
+	<title>Light Spectrum Explorer</title>
+	<style>
+		:root {
+			color-scheme: dark;
+			--bg: #07111f;
+			--panel: #101e30;
+			--muted: #9dafc5;
+			--text: #f3f7ff;
+			--accent: #61d9ff;
+		}
+		* { box-sizing: border-box; }
+		body {
+			margin: 0;
+			min-height: 100vh;
+			padding: 32px 18px;
+			color: var(--text);
+			background: radial-gradient(ellipse at 50% -20%, #1b3857 0, var(--bg) 60%);
+			font: 16px/1.5 system-ui, -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif;
+		}
+		main { width: min(100%, 1000px); margin: 0 auto; }
+		header { margin: 0 0 24px; text-align: center; }
+		h1 { margin: 0 0 8px; font-size: clamp(2rem, 5vw, 3rem); letter-spacing: -.04em; }
+		header p { margin: 0; color: var(--muted); }
+		.card {
+			overflow: hidden;
+			border: 1px solid #263a51;
+			border-radius: 20px;
+			background: linear-gradient(145deg, #13243a, var(--panel));
+			box-shadow: 0 24px 70px #0005;
+		}
+		.visual { padding: clamp(12px, 3vw, 26px); }
+		canvas { display: block; width: 100%; height: auto; }
+		.controls { padding: 22px clamp(18px, 4vw, 34px) 28px; border-top: 1px solid #263a51; }
+		.readout { display: flex; justify-content: space-between; align-items: baseline; gap: 12px; margin-bottom: 12px; }
+		.readout strong { font-size: 1.15rem; }
+		#colorName { color: var(--accent); font-weight: 700; }
+		#wavelengthValue { font-variant-numeric: tabular-nums; color: var(--muted); }
+		input[type="range"] { width: 100%; margin: 10px 0 4px; accent-color: var(--accent); cursor: pointer; }
+		.scale { display: flex; justify-content: space-between; color: var(--muted); font-size: .78rem; }
+		.actions { display: flex; flex-wrap: wrap; align-items: center; gap: 12px; margin-top: 22px; }
+		button {
+			border: 1px solid #3c5976;
+			border-radius: 10px;
+			padding: 10px 17px;
+			color: var(--text);
+			background: #1b324c;
+			font: inherit;
+			font-weight: 650;
+			cursor: pointer;
+			transition: background .2s, transform .2s;
+		}
+		button:hover { background: #284766; }
+		button:active { transform: scale(.97); }
+		.hint { margin-left: auto; color: var(--muted); font-size: .85rem; }
+		.note { margin: 18px 4px 0; color: var(--muted); font-size: .85rem; text-align: center; }
+		@media (max-width: 520px) {
+			body { padding: 24px 12px; }
+			.readout { align-items: flex-start; flex-direction: column; gap: 2px; }
+			.hint { width: 100%; margin-left: 0; }
+		}
+		@media (prefers-reduced-motion: reduce) { *, *::before, *::after { scroll-behavior: auto !important; } }
+	</style>
+</head>
+<body>
+	<main>
+		<header>
+			<h1>Light Spectrum Explorer</h1>
+			<p>Explore how visible light separates into its component wavelengths.</p>
+		</header>
+
+		<section class="card" aria-label="Interactive visible light spectrum simulation">
+			<div class="visual">
+				<canvas id="spectrumCanvas" aria-label="Animation of white light passing through a prism and separating into colors"></canvas>
+			</div>
+			<div class="controls">
+				<div class="readout" aria-live="polite">
+					<strong><span id="colorName">Green</span> light</strong>
+					<span id="wavelengthValue">550 nm · 545 THz</span>
+				</div>
+				<label for="wavelength">Selected wavelength</label>
+				<input id="wavelength" type="range" min="380" max="750" value="550" step="1" aria-label="Wavelength in nanometers">
+				<div class="scale" aria-hidden="true"><span>380 nm · Violet</span><span>Visible spectrum</span><span>750 nm · Red</span></div>
+				<div class="actions">
+					<button id="playButton" type="button">▶ Animate spectrum</button>
+					<button id="resetButton" type="button">↺ Reset</button>
+					<span class="hint">Drag the slider or animate to scan through colors.</span>
+				</div>
+			</div>
+		</section>
+		<p class="note">Visible light is approximately 380–750 nm. Frequency is calculated using <em>c = fλ</em>.</p>
+	</main>
+
+	<script>
+		(() => {
+			const canvas = document.getElementById('spectrumCanvas');
+			const ctx = canvas.getContext('2d');
+			const slider = document.getElementById('wavelength');
+			const valueText = document.getElementById('wavelengthValue');
+			const colorName = document.getElementById('colorName');
+			const playButton = document.getElementById('playButton');
+			const resetButton = document.getElementById('resetButton');
+			const C = 299792.458; // speed of light in nm·THz
+			let wavelength = Number(slider.value);
+			let playing = false;
+			let direction = 1;
+			let lastTime = 0;
+			let animationFrame;
+			let width = 0;
+			let height = 0;
+			let pixelRatio = 1;
+
+			function colorFor(nm) {
+				let r = 0, g = 0, b = 0;
+				if (nm < 440) { r = -(nm - 440) / 60; b = 1; }
+				else if (nm < 490) { g = (nm - 440) / 50; b = 1; }
+				else if (nm < 510) { g = 1; b = -(nm - 510) / 20; }
+				else if (nm < 580) { r = (nm - 510) / 70; g = 1; }
+				else if (nm < 645) { r = 1; g = -(nm - 645) / 65; }
+				else { r = 1; }
+				let factor = nm < 420 ? 0.3 + 0.7 * (nm - 380) / 40 : nm > 700 ? 0.3 + 0.7 * (750 - nm) / 50 : 1;
+				const gamma = 0.8;
+				const channel = x => Math.round(255 * Math.pow(Math.max(0, x * factor), gamma));
+				return `rgb(${channel(r)}, ${channel(g)}, ${channel(b)})`;
+			}
+
+			function nameFor(nm) {
+				if (nm < 450) return 'Violet';
+				if (nm < 495) return 'Blue';
+				if (nm < 520) return 'Cyan';
+				if (nm < 565) return 'Green';
+				if (nm < 590) return 'Yellow';
+				if (nm < 625) return 'Orange';
+				return 'Red';
+			}
+
+			function updateReadout() {
+				colorName.textContent = nameFor(wavelength);
+				valueText.textContent = `${wavelength} nm · ${(C / wavelength).toFixed(0)} THz`;
+				slider.style.setProperty('--thumb-color', colorFor(wavelength));
+				draw();
+			}
+
+			function roundedRect(x, y, w, h, radius, fill) {
+				ctx.beginPath();
+				ctx.roundRect(x, y, w, h, radius);
+				ctx.fillStyle = fill;
+				ctx.fill();
+			}
+
+			function draw() {
+				if (!width || !height) return;
+				ctx.setTransform(pixelRatio, 0, 0, pixelRatio, 0, 0);
+				ctx.clearRect(0, 0, width, height);
+				const compact = width < 560;
+				const centerY = height * (compact ? .43 : .42);
+				const prismX = width * .42;
+				const prismSize = Math.min(height * .47, width * .22, compact ? 105 : 150);
+				const leftX = width * .08;
+				const rightX = width * .91;
+				const rayY = centerY;
+
+				// Subtle star-like background
+				for (let i = 0; i < 28; i++) {
+					const x = (i * 97 + 31) % width;
+					const y = (i * 53 + 17) % height;
+					ctx.fillStyle = i % 4 === 0 ? '#ffffff55' : '#9eb6d322';
+					ctx.fillRect(x, y, 2, 2);
+				}
+
+				// Incoming white beam
+				const beam = ctx.createLinearGradient(leftX, 0, prismX, 0);
+				beam.addColorStop(0, '#eaf7ff00'); beam.addColorStop(1, '#eaf7ff');
+				ctx.shadowColor = '#c9edff'; ctx.shadowBlur = 14;
+				ctx.strokeStyle = beam; ctx.lineWidth = compact ? 3 : 4;
+				ctx.beginPath(); ctx.moveTo(leftX, rayY); ctx.lineTo(prismX, rayY); ctx.stroke();
+				ctx.shadowBlur = 0;
+
+				// Glass prism
+				const top = { x: prismX, y: centerY - prismSize * .65 };
+				const bottom = { x: prismX, y: centerY + prismSize * .65 };
+				const tip = { x: prismX + prismSize * .8, y: centerY };
+				const glass = ctx.createLinearGradient(prismX, top.y, tip.x, bottom.y);
+				glass.addColorStop(0, '#9deaff25'); glass.addColorStop(.5, '#d6f7ff15'); glass.addColorStop(1, '#85baff35');
+				ctx.beginPath(); ctx.moveTo(top.x, top.y); ctx.lineTo(tip.x, tip.y); ctx.lineTo(bottom.x, bottom.y); ctx.closePath();
+				ctx.fillStyle = glass; ctx.fill(); ctx.strokeStyle = '#bceaffaa'; ctx.lineWidth = 2; ctx.stroke();
+
+				// Dispersed visible spectrum
+				const spectrumX = prismX + prismSize * .8;
+				const bandStart = Math.min(height * .17, centerY - 38);
+				const bandEnd = height * .78;
+				const bandHeight = bandEnd - bandStart;
+				const bandWidth = Math.max(12, Math.min(24, width * .025));
+				const gradient = ctx.createLinearGradient(0, bandStart, 0, bandEnd);
+				gradient.addColorStop(0, '#8a36ff'); gradient.addColorStop(.18, '#276dff');
+				gradient.addColorStop(.38, '#23d9ff'); gradient.addColorStop(.55, '#39ed75');
+				gradient.addColorStop(.73, '#ffe83b'); gradient.addColorStop(.87, '#ff962e'); gradient.addColorStop(1, '#ff3434');
+				ctx.save();
+				ctx.shadowColor = '#a6d9ff'; ctx.shadowBlur = 18;
+				roundedRect(spectrumX, bandStart, bandWidth, bandHeight, bandWidth / 2, gradient);
+				ctx.restore();
+
+				// Highlight selected wavelength, mapped violet-to-red down the band
+				const ratio = (wavelength - 380) / 370;
+				const markerY = bandStart + ratio * bandHeight;
+				const selected = colorFor(wavelength);
+				ctx.shadowColor = selected; ctx.shadowBlur = 18;
+				ctx.strokeStyle = selected; ctx.lineWidth = compact ? 3 : 4;
+				ctx.beginPath(); ctx.moveTo(spectrumX + bandWidth + 3, markerY); ctx.lineTo(rightX, markerY); ctx.stroke();
+				ctx.shadowBlur = 0;
+				ctx.fillStyle = '#f6fbff'; ctx.beginPath(); ctx.arc(spectrumX + bandWidth / 2, markerY, 5, 0, Math.PI * 2); ctx.fill();
+
+				// Captions
+				ctx.textAlign = 'center'; ctx.textBaseline = 'middle';
+				ctx.font = `600 ${compact ? 11 : 13}px system-ui, sans-serif`;
+				ctx.fillStyle = '#c5d5e8'; ctx.fillText('WHITE LIGHT', leftX + (prismX - leftX) / 2, rayY - 18);
+				ctx.fillStyle = '#d7eaff'; ctx.fillText('PRISM', prismX + prismSize * .34, centerY + prismSize * .77);
+				ctx.textAlign = 'left'; ctx.fillStyle = '#dfeeff';
+				ctx.fillText(`${wavelength} nm · ${nameFor(wavelength)}`, spectrumX + bandWidth + 10, markerY - 12);
+				ctx.fillStyle = '#9dafc5';
+				ctx.fillText('Violet', spectrumX + bandWidth + 10, bandStart + 4);
+				ctx.fillText('Red', spectrumX + bandWidth + 10, bandEnd - 4);
+
+				// Animated sinusoidal light wave
+				const waveY = height * .91;
+				const waveLeft = width * .08;
+				const waveRight = width * .92;
+				const cycles = 5 + (wavelength - 380) / 370 * 7;
+				const amplitude = Math.min(11, height * .065);
+				ctx.strokeStyle = selected; ctx.lineWidth = 2;
+				ctx.shadowColor = selected; ctx.shadowBlur = 9;
+				ctx.beginPath();
+				for (let x = waveLeft; x <= waveRight; x += 2) {
+					const phase = ((x - waveLeft) / (waveRight - waveLeft)) * cycles * Math.PI * 2;
+					const y = waveY + Math.sin(phase - performance.now() * .002) * amplitude;
+					if (x === waveLeft) ctx.moveTo(x, y); else ctx.lineTo(x, y);
+				}
+				ctx.stroke(); ctx.shadowBlur = 0;
+				ctx.font = `500 ${compact ? 10 : 12}px system-ui, sans-serif`;
+				ctx.textAlign = 'left'; ctx.fillStyle = '#9dafc5';
+				ctx.fillText('WAVE SHAPE', waveLeft, waveY - amplitude - 12);
+			}
+
+			function resize() {
+				const rect = canvas.getBoundingClientRect();
+				pixelRatio = Math.min(window.devicePixelRatio || 1, 2);
+				width = rect.width;
+				height = width < 560 ? Math.max(290, width * .78) : Math.max(350, width * .48);
+				canvas.style.height = `${height}px`;
+				canvas.width = Math.round(width * pixelRatio);
+				canvas.height = Math.round(height * pixelRatio);
+				draw();
+			}
+
+			function animate(now) {
+				if (!playing) return;
+				if (!lastTime) lastTime = now;
+				const elapsed = Math.min(now - lastTime, 50);
+				lastTime = now;
+				wavelength += direction * elapsed * .035;
+				if (wavelength >= 750) { wavelength = 750; direction = -1; }
+				if (wavelength <= 380) { wavelength = 380; direction = 1; }
+				slider.value = Math.round(wavelength);
+				wavelength = Number(slider.value);
+				updateReadout();
+				animationFrame = requestAnimationFrame(animate);
+			}
+
+			slider.addEventListener('input', () => {
+				wavelength = Number(slider.value);
+				updateReadout();
+			});
+			playButton.addEventListener('click', () => {
+				playing = !playing;
+				playButton.textContent = playing ? '❚❚ Pause animation' : '▶ Animate spectrum';
+				if (playing) { lastTime = 0; animationFrame = requestAnimationFrame(animate); }
+				else cancelAnimationFrame(animationFrame);
+			});
+			resetButton.addEventListener('click', () => {
+				playing = false; cancelAnimationFrame(animationFrame);
+				playButton.textContent = '▶ Animate spectrum';
+				direction = 1; wavelength = 550; slider.value = '550'; updateReadout();
+			});
+			window.addEventListener('resize', resize);
+			resize();
+			updateReadout();
+		})();
+	</script>
+</body>
+</html>

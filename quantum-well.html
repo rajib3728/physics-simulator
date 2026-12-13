@@ -1,0 +1,307 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+	<meta charset="UTF-8">
+	<meta name="viewport" content="width=device-width, initial-scale=1.0">
+	<meta name="theme-color" content="#08111f">
+	<title>Quantum Well — Interactive Simulation</title>
+	<style>
+		:root {
+			color-scheme: dark;
+			--bg: #08111f;
+			--panel: #101c2d;
+			--line: #25364b;
+			--muted: #91a2b8;
+			--text: #eef5ff;
+			--cyan: #62e5ee;
+			--orange: #ffb86b;
+		}
+		* { box-sizing: border-box; }
+		body {
+			margin: 0;
+			min-height: 100vh;
+			padding: 32px 18px;
+			display: grid;
+			place-items: center;
+			background: radial-gradient(ellipse at 50% 0%, #14253a 0, var(--bg) 62%);
+			color: var(--text);
+			font: 15px/1.5 system-ui, -apple-system, "Segoe UI", sans-serif;
+		}
+		.app { width: min(940px, 100%); }
+		header { margin-bottom: 20px; }
+		.eyebrow {
+			color: var(--cyan);
+			text-transform: uppercase;
+			letter-spacing: .16em;
+			font-size: .72rem;
+			font-weight: 700;
+		}
+		h1 { margin: 5px 0 4px; font-size: clamp(1.7rem, 4vw, 2.45rem); letter-spacing: -.04em; }
+		header p { margin: 0; color: var(--muted); }
+		.card {
+			overflow: hidden;
+			border: 1px solid var(--line);
+			border-radius: 18px;
+			background: color-mix(in srgb, var(--panel) 94%, transparent);
+			box-shadow: 0 22px 70px #0005;
+		}
+		.visual { padding: 18px 18px 10px; }
+		canvas { display: block; width: 100%; height: auto; aspect-ratio: 900 / 500; }
+		.legend { display: flex; flex-wrap: wrap; gap: 18px; padding: 2px 6px 6px; color: var(--muted); font-size: .8rem; }
+		.key { display: inline-flex; align-items: center; gap: 7px; }
+		.swatch { width: 19px; height: 3px; border-radius: 4px; background: var(--cyan); }
+		.swatch.wave { background: var(--orange); }
+		.swatch.prob { height: 10px; background: #62e5ee55; border: 1px solid #62e5ee99; }
+		.controls {
+			display: grid;
+			grid-template-columns: 1.15fr 1fr 1fr auto;
+			gap: 18px;
+			align-items: end;
+			border-top: 1px solid var(--line);
+			padding: 20px;
+		}
+		.control label, .control .label-row { display: flex; justify-content: space-between; gap: 10px; margin-bottom: 9px; color: #c9d5e4; font-size: .84rem; }
+		output { color: var(--cyan); font-variant-numeric: tabular-nums; }
+		input[type="range"] { display: block; width: 100%; accent-color: var(--cyan); cursor: pointer; }
+		select, button {
+			min-height: 42px;
+			border: 1px solid #354860;
+			border-radius: 10px;
+			padding: 0 12px;
+			background: #142338;
+			color: var(--text);
+			font: inherit;
+		}
+		select { width: 100%; cursor: pointer; }
+		button { min-width: 106px; border-color: #3bbbc5; background: #12363e; color: #aaf8f5; font-weight: 650; cursor: pointer; }
+		button:hover { background: #194650; }
+		button:focus-visible, select:focus-visible, input:focus-visible { outline: 2px solid var(--cyan); outline-offset: 3px; }
+		.readout {
+			display: flex;
+			justify-content: space-between;
+			gap: 14px;
+			flex-wrap: wrap;
+			padding: 13px 20px 17px;
+			border-top: 1px solid var(--line);
+			color: var(--muted);
+			font-size: .83rem;
+		}
+		.readout strong { color: var(--text); font-weight: 600; }
+		.note { margin: 12px 3px 0; color: #8495aa; font-size: .78rem; }
+		@media (max-width: 680px) {
+			body { padding: 22px 12px; }
+			.visual { padding: 10px 8px 6px; }
+			.controls { grid-template-columns: 1fr 1fr; gap: 16px 13px; padding: 16px; }
+			.play-control { align-self: end; }
+			.readout { padding-inline: 16px; }
+		}
+		@media (max-width: 390px) { .controls { grid-template-columns: 1fr; } }
+	</style>
+</head>
+<body>
+	<main class="app">
+		<header>
+			<div class="eyebrow">Interactive physics</div>
+			<h1>Particle in a quantum well</h1>
+			<p>Explore quantized energy states and the wave nature of a confined particle.</p>
+		</header>
+
+		<section class="card" aria-label="Quantum well simulation">
+			<div class="visual">
+				<canvas id="simulation" role="img" aria-label="Animated diagram of a particle's quantum well energy state, wavefunction, and probability density"></canvas>
+				<div class="legend" aria-hidden="true">
+					<span class="key"><i class="swatch"></i>Potential well &amp; energy levels</span>
+					<span class="key"><i class="swatch wave"></i>Real wavefunction ψ</span>
+					<span class="key"><i class="swatch prob"></i>Probability density |ψ|²</span>
+				</div>
+			</div>
+
+			<div class="controls">
+				<div class="control">
+					<label for="width">Well width <output id="widthValue">60%</output></label>
+					<input id="width" type="range" min="38" max="76" value="60" aria-label="Well width">
+				</div>
+				<div class="control">
+					<label for="level">Quantum state</label>
+					<select id="level" aria-label="Quantum state">
+						<option value="1">n = 1 · ground state</option>
+						<option value="2">n = 2</option>
+						<option value="3">n = 3</option>
+						<option value="4">n = 4</option>
+						<option value="5">n = 5</option>
+					</select>
+				</div>
+				<div class="control">
+					<label for="speed">Animation speed <output id="speedValue">1.0×</output></label>
+					<input id="speed" type="range" min="0.3" max="2.5" step="0.1" value="1" aria-label="Animation speed">
+				</div>
+				<div class="play-control"><button id="play" type="button" aria-pressed="true">Pause</button></div>
+			</div>
+			<div class="readout" aria-live="polite">
+				<span>Selected state: <strong id="stateReadout">n = 1</strong></span>
+				<span>Relative energy: <strong id="energyReadout">E₁</strong></span>
+				<span>Nodes: <strong id="nodesReadout">0</strong></span>
+			</div>
+		</section>
+		<p class="note">Idealized 1D infinite-well model. Energy scales as Eₙ ∝ n²/L²; the probability density of a stationary energy state remains constant while ψ oscillates in phase.</p>
+	</main>
+
+	<script>
+		(() => {
+			const canvas = document.getElementById('simulation');
+			const ctx = canvas.getContext('2d');
+			const widthInput = document.getElementById('width');
+			const levelInput = document.getElementById('level');
+			const speedInput = document.getElementById('speed');
+			const playButton = document.getElementById('play');
+			const widthValue = document.getElementById('widthValue');
+			const speedValue = document.getElementById('speedValue');
+			const stateReadout = document.getElementById('stateReadout');
+			const energyReadout = document.getElementById('energyReadout');
+			const nodesReadout = document.getElementById('nodesReadout');
+			const colors = { bg: '#0b1727', grid: '#203149', text: '#aabbd0', cyan: '#62e5ee', orange: '#ffb86b' };
+			let phase = 0;
+			let lastTime = 0;
+			let running = true;
+			let dpr = 1;
+
+			function resize() {
+				const rect = canvas.getBoundingClientRect();
+				dpr = Math.min(window.devicePixelRatio || 1, 2);
+				canvas.width = Math.round(rect.width * dpr);
+				canvas.height = Math.round(rect.width * (500 / 900) * dpr);
+				draw();
+			}
+
+			function draw() {
+				const w = canvas.width / dpr;
+				const h = canvas.height / dpr;
+				if (!w || !h) return;
+				ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
+				ctx.clearRect(0, 0, w, h);
+				ctx.fillStyle = colors.bg;
+				ctx.fillRect(0, 0, w, h);
+
+				const padL = w * 0.105;
+				const padR = w * 0.07;
+				const x1 = w * (0.5 - Number(widthInput.value) / 200);
+				const x2 = w * (0.5 + Number(widthInput.value) / 200);
+				const top = h * 0.12;
+				const zero = h * 0.55;
+				const barrier = h * 0.19;
+				const state = Number(levelInput.value);
+				const maxEnergy = 25;
+
+				// Potential energy diagram and reference grid.
+				ctx.lineWidth = 1;
+				ctx.strokeStyle = colors.grid;
+				for (let i = 0; i < 4; i++) {
+					const y = top + i * (zero - top) / 3;
+					ctx.beginPath(); ctx.moveTo(padL, y); ctx.lineTo(w - padR, y); ctx.stroke();
+				}
+				ctx.fillStyle = colors.text;
+				ctx.font = `${Math.max(10, w * 0.014)}px system-ui, sans-serif`;
+				ctx.fillText('POTENTIAL ENERGY', padL, h * 0.075);
+				ctx.fillStyle = '#91a2b8';
+				ctx.fillText('V₀', padL - w * 0.045, barrier + 4);
+				ctx.fillText('0', padL - w * 0.03, zero + 4);
+
+				ctx.strokeStyle = '#71839b';
+				ctx.lineWidth = 2;
+				ctx.beginPath();
+				ctx.moveTo(padL, barrier); ctx.lineTo(x1, barrier);
+				ctx.lineTo(x1, zero); ctx.lineTo(x2, zero);
+				ctx.lineTo(x2, barrier); ctx.lineTo(w - padR, barrier);
+				ctx.stroke();
+				ctx.fillStyle = '#62e5ee0d';
+				ctx.fillRect(x1, zero, x2 - x1, h * 0.37);
+
+				// Quantized energy levels (E_n / E_1 = n² for fixed width).
+				for (let n = 1; n <= 5; n++) {
+					const y = zero - (n * n / maxEnergy) * (zero - barrier) * 0.88;
+					ctx.setLineDash(n === state ? [] : [4, 5]);
+					ctx.strokeStyle = n === state ? colors.cyan : '#5c7189';
+					ctx.globalAlpha = n === state ? 1 : 0.5;
+					ctx.lineWidth = n === state ? 2.5 : 1.2;
+					ctx.beginPath(); ctx.moveTo(x1 + 2, y); ctx.lineTo(x2 - 2, y); ctx.stroke();
+					ctx.fillStyle = n === state ? colors.cyan : '#91a2b8';
+					ctx.font = `${Math.max(10, w * 0.014)}px system-ui, sans-serif`;
+					ctx.fillText(`n=${n}`, x2 + 8, y + 4);
+				}
+				ctx.globalAlpha = 1;
+				ctx.setLineDash([]);
+
+				// Lower panel: stationary probability envelope and phase-changing real ψ.
+				const plotTop = h * 0.68;
+				const mid = h * 0.815;
+				const base = h * 0.94;
+				ctx.strokeStyle = colors.grid;
+				ctx.lineWidth = 1;
+				ctx.beginPath(); ctx.moveTo(padL, mid); ctx.lineTo(w - padR, mid); ctx.stroke();
+				ctx.fillStyle = colors.text;
+				ctx.font = `${Math.max(10, w * 0.014)}px system-ui, sans-serif`;
+				ctx.fillText('WAVEFUNCTION & PROBABILITY', padL, h * 0.645);
+
+				const samples = Math.max(180, Math.floor(w * 0.55));
+				const px = (i) => x1 + (x2 - x1) * i / samples;
+				const psi = (i) => Math.sin(state * Math.PI * i / samples);
+				const densityScale = (base - plotTop) * 0.92;
+				ctx.beginPath();
+				ctx.moveTo(x1, base);
+				for (let i = 0; i <= samples; i++) {
+					const y = base - psi(i) ** 2 * densityScale;
+					ctx.lineTo(px(i), y);
+				}
+				ctx.lineTo(x2, base);
+				ctx.closePath();
+				const gradient = ctx.createLinearGradient(0, plotTop, 0, base);
+				gradient.addColorStop(0, '#62e5ee45');
+				gradient.addColorStop(1, '#62e5ee08');
+				ctx.fillStyle = gradient;
+				ctx.fill();
+
+				ctx.beginPath();
+				for (let i = 0; i <= samples; i++) {
+					const y = mid - psi(i) * Math.cos(phase) * (base - mid) * 0.55;
+					if (i === 0) ctx.moveTo(px(i), y); else ctx.lineTo(px(i), y);
+				}
+				ctx.strokeStyle = colors.orange;
+				ctx.lineWidth = 2.2;
+				ctx.stroke();
+				ctx.strokeStyle = '#53667d';
+				ctx.lineWidth = 1;
+				ctx.beginPath(); ctx.moveTo(x1, plotTop); ctx.lineTo(x1, base); ctx.moveTo(x2, plotTop); ctx.lineTo(x2, base); ctx.stroke();
+
+				const widthRatio = Number(widthInput.value) / 60;
+				stateReadout.textContent = `n = ${state}`;
+				energyReadout.textContent = `Eₙ = ${(state * state / (widthRatio * widthRatio)).toFixed(2)} E₁`;
+				nodesReadout.textContent = String(state - 1);
+				widthValue.textContent = `${widthInput.value}%`;
+				speedValue.textContent = `${Number(speedInput.value).toFixed(1)}×`;
+			}
+
+			function animate(time) {
+				if (running && lastTime) {
+					const delta = Math.min((time - lastTime) / 1000, 0.05);
+					const n = Number(levelInput.value);
+					phase += delta * Number(speedInput.value) * n * n * 2.2;
+				}
+				lastTime = time;
+				draw();
+				requestAnimationFrame(animate);
+			}
+
+			[widthInput, levelInput, speedInput].forEach((input) => input.addEventListener('input', draw));
+			playButton.addEventListener('click', () => {
+				running = !running;
+				playButton.textContent = running ? 'Pause' : 'Play';
+				playButton.setAttribute('aria-pressed', String(running));
+				lastTime = 0;
+			});
+			window.addEventListener('resize', resize);
+			resize();
+			requestAnimationFrame(animate);
+		})();
+	</script>
+</body>
+</html>

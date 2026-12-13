@@ -1,0 +1,235 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+	<meta charset="UTF-8">
+	<meta name="viewport" content="width=device-width, initial-scale=1.0">
+	<meta name="theme-color" content="#07111f">
+	<title>Surface Plasmon Polariton | Interactive Simulation</title>
+	<style>
+		:root {
+			color-scheme: dark;
+			--bg: #07111f;
+			--panel: #101d2d;
+			--muted: #91a4ba;
+			--text: #eaf3ff;
+			--cyan: #51e4ef;
+			--gold: #ffbf69;
+		}
+		* { box-sizing: border-box; }
+		body {
+			margin: 0;
+			min-height: 100vh;
+			padding: 28px 18px 36px;
+			background: radial-gradient(ellipse at 50% -20%, #19314b 0, var(--bg) 62%);
+			color: var(--text);
+			font: 15px/1.5 system-ui, -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif;
+		}
+		main { width: min(1050px, 100%); margin: 0 auto; }
+		header { margin: 0 0 18px; }
+		h1 { margin: 0 0 6px; font-size: clamp(1.45rem, 3vw, 2rem); letter-spacing: -.03em; }
+		header p { margin: 0; color: var(--muted); }
+		.simulation {
+			overflow: hidden;
+			border: 1px solid #253a50;
+			border-radius: 16px;
+			background: #091522;
+			box-shadow: 0 24px 70px #0006;
+		}
+		.canvas-wrap { position: relative; height: clamp(310px, 52vw, 490px); }
+		canvas { display: block; width: 100%; height: 100%; }
+		.legend {
+			position: absolute; top: 14px; left: 16px;
+			display: flex; flex-wrap: wrap; gap: 8px 16px;
+			color: #d3e2f2; font-size: .78rem; pointer-events: none;
+		}
+		.legend span { display: inline-flex; align-items: center; gap: 7px; }
+		.swatch { width: 9px; height: 9px; border-radius: 50%; display: inline-block; }
+		.controls {
+			display: grid; grid-template-columns: repeat(3, minmax(140px, 1fr)) auto;
+			gap: 18px; align-items: end; padding: 19px 20px;
+			border-top: 1px solid #253a50; background: #0e1b2a;
+		}
+		label { display: grid; gap: 8px; color: #c5d5e6; font-size: .85rem; }
+		.value { color: var(--cyan); font-variant-numeric: tabular-nums; }
+		input[type="range"] { width: 100%; accent-color: var(--cyan); cursor: pointer; }
+		button {
+			min-height: 42px; padding: 0 18px; border: 1px solid #3b627e; border-radius: 9px;
+			color: var(--text); background: #17314a; font: inherit; font-weight: 650; cursor: pointer;
+		}
+		button:hover { background: #204361; }
+		button:focus-visible, input:focus-visible { outline: 2px solid var(--cyan); outline-offset: 3px; }
+		.notes {
+			display: flex; justify-content: space-between; gap: 18px; padding: 13px 20px;
+			border-top: 1px solid #203448; color: var(--muted); font-size: .8rem;
+		}
+		.notes strong { color: #dceaff; font-weight: 600; }
+		@media (max-width: 700px) {
+			body { padding: 20px 12px; }
+			.controls { grid-template-columns: 1fr 1fr; gap: 14px; padding: 16px; }
+			.controls button { grid-column: 1 / -1; }
+			.notes { flex-direction: column; gap: 5px; padding: 12px 16px; }
+		}
+		@media (prefers-reduced-motion: reduce) { *, *::before, *::after { scroll-behavior: auto !important; } }
+	</style>
+</head>
+<body>
+	<main>
+		<header>
+			<h1>Surface Plasmon Polariton</h1>
+			<p>Explore a light-driven electron-density wave at a metal–dielectric interface.</p>
+		</header>
+
+		<section class="simulation" aria-label="Interactive surface plasmon simulation">
+			<div class="canvas-wrap">
+				<canvas id="scene" aria-label="Animated electromagnetic wave and electron oscillations at a metal surface"></canvas>
+				<div class="legend" aria-hidden="true">
+					<span><i class="swatch" style="background:#51e4ef"></i>Electric field</span>
+					<span><i class="swatch" style="background:#ffbf69"></i>Electron displacement</span>
+				</div>
+			</div>
+			<div class="controls">
+				<label for="wavelength">Wavelength <span class="value" id="wavelengthValue">680 nm</span>
+					<input id="wavelength" type="range" min="450" max="900" value="680" aria-label="Wavelength in nanometers">
+				</label>
+				<label for="amplitude">Field amplitude <span class="value" id="amplitudeValue">65%</span>
+					<input id="amplitude" type="range" min="20" max="100" value="65" aria-label="Field amplitude">
+				</label>
+				<label for="damping">Propagation loss <span class="value" id="dampingValue">Low</span>
+					<input id="damping" type="range" min="0" max="80" value="18" aria-label="Propagation loss">
+				</label>
+				<button id="toggle" type="button" aria-pressed="false">Pause</button>
+			</div>
+			<div class="notes">
+				<span><strong>Dielectric</strong> · evanescent field decays away from the surface</span>
+				<span><strong>Metal</strong> · collective electron motion follows the traveling wave</span>
+			</div>
+		</section>
+	</main>
+
+	<script>
+		(() => {
+			const canvas = document.getElementById('scene');
+			const ctx = canvas.getContext('2d');
+			const wavelength = document.getElementById('wavelength');
+			const amplitude = document.getElementById('amplitude');
+			const damping = document.getElementById('damping');
+			const toggle = document.getElementById('toggle');
+			const reducedMotion = window.matchMedia('(prefers-reduced-motion: reduce)');
+			let width = 0, height = 0, dpr = 1, time = 0, running = !reducedMotion.matches;
+
+			function resize() {
+				const rect = canvas.getBoundingClientRect();
+				dpr = Math.min(window.devicePixelRatio || 1, 2);
+				width = rect.width;
+				height = rect.height;
+				canvas.width = Math.round(width * dpr);
+				canvas.height = Math.round(height * dpr);
+				ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
+			}
+
+			function updateLabels() {
+				document.getElementById('wavelengthValue').textContent = `${wavelength.value} nm`;
+				document.getElementById('amplitudeValue').textContent = `${amplitude.value}%`;
+				const loss = Number(damping.value);
+				document.getElementById('dampingValue').textContent = loss < 25 ? 'Low' : loss < 55 ? 'Medium' : 'High';
+			}
+
+			function drawArrow(x, y, dx, dy, color, alpha) {
+				const ex = x + dx, ey = y + dy;
+				ctx.globalAlpha = alpha;
+				ctx.strokeStyle = color;
+				ctx.fillStyle = color;
+				ctx.lineWidth = 1.5;
+				ctx.beginPath(); ctx.moveTo(x, y); ctx.lineTo(ex, ey); ctx.stroke();
+				const angle = Math.atan2(dy, dx), size = 4;
+				ctx.beginPath();
+				ctx.moveTo(ex, ey);
+				ctx.lineTo(ex - size * Math.cos(angle - .55), ey - size * Math.sin(angle - .55));
+				ctx.lineTo(ex - size * Math.cos(angle + .55), ey - size * Math.sin(angle + .55));
+				ctx.closePath(); ctx.fill();
+				ctx.globalAlpha = 1;
+			}
+
+			function render() {
+				const interfaceY = height * .64;
+				const amp = Number(amplitude.value) / 100;
+				const loss = Number(damping.value) / 100;
+				const lambdaFactor = 680 / Number(wavelength.value);
+				const k = .014 * lambdaFactor;
+				ctx.clearRect(0, 0, width, height);
+
+				const dielectric = ctx.createLinearGradient(0, 0, 0, interfaceY);
+				dielectric.addColorStop(0, '#0b1a2a'); dielectric.addColorStop(1, '#102b40');
+				ctx.fillStyle = dielectric; ctx.fillRect(0, 0, width, interfaceY);
+				const metal = ctx.createLinearGradient(0, interfaceY, 0, height);
+				metal.addColorStop(0, '#263744'); metal.addColorStop(1, '#111e29');
+				ctx.fillStyle = metal; ctx.fillRect(0, interfaceY, width, height - interfaceY);
+
+				// Soft glow follows the surface-bound wave and fades along its propagation direction.
+				for (let x = 0; x < width; x += 3) {
+					const phase = k * x - time;
+					const envelope = Math.exp(-loss * x / Math.max(width, 1) * 2.2);
+					const glow = ctx.createRadialGradient(x, interfaceY, 0, x, interfaceY, 72);
+					glow.addColorStop(0, `rgba(57, 224, 238, ${.11 * envelope * (0.55 + .45 * Math.cos(phase))})`);
+					glow.addColorStop(1, 'rgba(57, 224, 238, 0)');
+					ctx.fillStyle = glow; ctx.fillRect(x - 70, interfaceY - 70, 140, 140);
+				}
+
+				// Electric-field vectors in the dielectric: phase-shifted normal and longitudinal components.
+				const spacing = Math.max(42, Math.min(64, width / 13));
+				for (let y = 31; y < interfaceY - 14; y += 38) {
+					for (let x = 25; x < width - 18; x += spacing) {
+						const phase = k * x - time;
+						const decay = Math.exp(-(interfaceY - y) / 105);
+						const strength = amp * decay * Math.exp(-loss * x / Math.max(width, 1) * 1.8);
+						const dx = Math.cos(phase) * 13 * strength;
+						const dy = -Math.sin(phase) * 11 * strength;
+						drawArrow(x, y, dx, dy, '#69edf2', .2 + .75 * strength);
+					}
+				}
+
+				// Surface displacement is exaggerated for visibility; particles remain attached to the metal.
+				const particleGap = Math.max(17, Math.min(23, width / 35));
+				for (let x = 10; x < width; x += particleGap) {
+					const phase = k * x - time;
+					const envelope = Math.exp(-loss * x / Math.max(width, 1) * 1.8);
+					const shift = Math.cos(phase) * 5.5 * amp * envelope;
+					ctx.beginPath(); ctx.arc(x + shift, interfaceY + 12, 3.2, 0, Math.PI * 2);
+					ctx.fillStyle = '#ffbf69'; ctx.shadowColor = '#ffbf69'; ctx.shadowBlur = 9;
+					ctx.fill(); ctx.shadowBlur = 0;
+				}
+
+				// Surface guide line and region labels.
+				ctx.strokeStyle = '#70eff0'; ctx.globalAlpha = .72; ctx.lineWidth = 1.5;
+				ctx.beginPath(); ctx.moveTo(0, interfaceY); ctx.lineTo(width, interfaceY); ctx.stroke(); ctx.globalAlpha = 1;
+				ctx.font = '12px system-ui, sans-serif'; ctx.fillStyle = '#bdd0e2';
+				ctx.fillText('DIELECTRIC', 18, 30);
+				ctx.fillText('METAL', 18, Math.min(height - 16, interfaceY + 42));
+				ctx.font = '11px system-ui, sans-serif'; ctx.fillStyle = '#b7e9ef';
+				ctx.fillText('surface plasmon polariton →', Math.max(18, width - 190), interfaceY - 12);
+			}
+
+			let previous = 0;
+			function frame(now) {
+				const delta = Math.min((now - previous) / 1000, .05);
+				previous = now;
+				if (running) time += delta * 2.2;
+				render();
+				requestAnimationFrame(frame);
+			}
+
+			[wavelength, amplitude, damping].forEach(input => input.addEventListener('input', updateLabels));
+			toggle.addEventListener('click', () => {
+				running = !running;
+				toggle.textContent = running ? 'Pause' : 'Play';
+				toggle.setAttribute('aria-pressed', String(!running));
+			});
+			reducedMotion.addEventListener?.('change', event => {
+				if (event.matches) { running = false; toggle.textContent = 'Play'; toggle.setAttribute('aria-pressed', 'true'); }
+			});
+			new ResizeObserver(resize).observe(canvas);
+			updateLabels(); resize(); requestAnimationFrame(frame);
+		})();
+	</script>
+</body>
+</html>

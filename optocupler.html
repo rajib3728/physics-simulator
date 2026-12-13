@@ -1,0 +1,193 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+	<meta charset="UTF-8">
+	<meta name="viewport" content="width=device-width, initial-scale=1.0">
+	<title>Optocoupler Simulator</title>
+	<style>
+		:root {
+			color-scheme: dark;
+			--bg: #0b1220;
+			--panel: #121d30;
+			--line: #2a3a53;
+			--text: #e7eefb;
+			--muted: #9aabc4;
+			--cyan: #58d5e8;
+			--green: #64e6a3;
+			--orange: #ffb45e;
+		}
+		* { box-sizing: border-box; }
+		body {
+			margin: 0;
+			min-height: 100vh;
+			padding: 32px 18px;
+			background: radial-gradient(ellipse at 50% 0, #182945, var(--bg) 62%);
+			color: var(--text);
+			font: 16px/1.5 system-ui, -apple-system, Segoe UI, sans-serif;
+		}
+		main { width: min(1050px, 100%); margin: auto; }
+		header { margin-bottom: 22px; }
+		h1 { margin: 0 0 5px; font-size: clamp(1.7rem, 4vw, 2.45rem); letter-spacing: -.03em; }
+		header p { margin: 0; color: var(--muted); }
+		.layout { display: grid; grid-template-columns: minmax(0, 1.55fr) minmax(280px, .85fr); gap: 18px; }
+		.card { border: 1px solid var(--line); border-radius: 16px; background: color-mix(in srgb, var(--panel) 94%, transparent); box-shadow: 0 16px 40px #0003; }
+		.diagram-card { padding: 20px; }
+		.card-title { display: flex; align-items: center; justify-content: space-between; gap: 12px; margin-bottom: 10px; }
+		h2 { margin: 0; font-size: 1rem; }
+		.badge { padding: 4px 9px; border: 1px solid #31425a; border-radius: 999px; color: var(--muted); font-size: .75rem; white-space: nowrap; }
+		.diagram-wrap { overflow: hidden; border-radius: 12px; background: #0b1423; }
+		svg { display: block; width: 100%; height: auto; min-height: 270px; }
+		.wire { fill: none; stroke: #71839d; stroke-width: 3; stroke-linecap: round; stroke-linejoin: round; }
+		.component { fill: #17263b; stroke: #a9bad1; stroke-width: 2; }
+		.part-line { stroke: #a9bad1; stroke-width: 2; fill: none; stroke-linecap: round; }
+		.label { fill: #bdcbe0; font: 13px system-ui, sans-serif; }
+		.small-label { fill: #8498b4; font: 11px system-ui, sans-serif; }
+		.led-core { fill: #6a3541; stroke: #ff8591; stroke-width: 2; transition: .2s; }
+		.led-glow { fill: #ff6878; opacity: 0; filter: drop-shadow(0 0 12px #ff596b); transition: opacity .2s; }
+		.beam { fill: #65e9ff; opacity: 0; filter: drop-shadow(0 0 9px #56e7ff); transition: opacity .2s; }
+		.phototransistor { fill: #193d43; stroke: #70dfc1; stroke-width: 2; transition: .2s; }
+		.active .led-glow { opacity: .9; }
+		.active .beam { opacity: .55; }
+		.active .led-core { fill: #ff7180; }
+		.active .phototransistor { fill: #347b70; filter: drop-shadow(0 0 8px #64e6a380); }
+		.controls { padding: 20px; }
+		.control { margin: 19px 0 23px; }
+		.control-head { display: flex; justify-content: space-between; align-items: baseline; gap: 10px; margin-bottom: 9px; }
+		label { color: #dce7f7; font-size: .9rem; }
+		output { color: var(--cyan); font-variant-numeric: tabular-nums; font-weight: 700; }
+		input[type="range"] { display: block; width: 100%; accent-color: var(--cyan); cursor: pointer; }
+		.ends { display: flex; justify-content: space-between; color: var(--muted); font-size: .72rem; margin-top: 3px; }
+		.readouts { display: grid; grid-template-columns: 1fr 1fr; gap: 10px; margin-top: 22px; }
+		.metric { padding: 12px; border-radius: 10px; background: #0b1423; border: 1px solid #263750; }
+		.metric span { display: block; color: var(--muted); font-size: .75rem; }
+		.metric strong { display: block; margin-top: 3px; font-size: 1.12rem; font-variant-numeric: tabular-nums; }
+		.status { display: flex; align-items: center; gap: 9px; margin-top: 13px; padding: 11px 12px; border-radius: 10px; background: #0b1423; color: var(--muted); font-size: .85rem; }
+		.dot { width: 9px; height: 9px; flex: 0 0 auto; border-radius: 50%; background: #738196; }
+		.status.on { color: #b6f4d3; }
+		.status.on .dot { background: var(--green); box-shadow: 0 0 10px var(--green); }
+		.note { margin: 15px 2px 0; color: var(--muted); font-size: .78rem; }
+		@media (max-width: 760px) { .layout { grid-template-columns: 1fr; } .diagram-card, .controls { padding: 16px; } }
+		@media (prefers-reduced-motion: reduce) { *, *::before, *::after { transition-duration: .01ms !important; } }
+	</style>
+</head>
+<body>
+	<main>
+		<header>
+			<h1>Optocoupler Simulator</h1>
+			<p>Adjust the input and observe how light transfers a signal across an isolated circuit.</p>
+		</header>
+
+		<section class="layout" aria-label="Optocoupler simulation">
+			<article class="card diagram-card">
+				<div class="card-title"><h2>Isolated circuit</h2><span class="badge">LED → phototransistor</span></div>
+				<div class="diagram-wrap" id="diagram">
+					<svg viewBox="0 0 660 350" role="img" aria-labelledby="svgTitle svgDesc">
+						<title id="svgTitle">Optocoupler circuit diagram</title>
+						<desc id="svgDesc">An input resistor and LED shine across an isolation barrier onto an output phototransistor.</desc>
+						<!-- Input circuit -->
+						<path class="wire" d="M72 76 H124 M72 76 V126 M72 221 V276 H250 V221 M250 111 V76 H72" />
+						<text class="label" x="55" y="60">V<tspan baseline-shift="sub">IN</tspan></text>
+						<text class="small-label" x="30" y="156">INPUT</text>
+						<path class="part-line" d="M124 76 V95 L114 103 L134 113 L114 123 L134 133 L114 143 L134 153 L124 161 V178" />
+						<text class="label" x="139" y="132">R<tspan baseline-shift="sub">IN</tspan></text>
+						<circle class="led-core" cx="250" cy="190" r="24" />
+						<path class="part-line" d="M250 166 V178 M250 202 V221 M238 190 H262" />
+						<path class="part-line" d="M242 186 L258 194 M258 186 L242 194" />
+						<path class="led-glow" d="M278 174 L359 143 L359 173 L280 185 Z M280 197 L359 203 L359 233 L278 208 Z" />
+						<path class="part-line" d="M289 166 l13 -11 M298 175 l13 -11" />
+						<path class="part-line" d="M299 155 l-2 8 8 -2 M308 164 l-2 8 8 -2" />
+						<text class="label" x="216" y="250">IR LED</text>
+						<text class="small-label" x="71" y="298">INPUT SIDE</text>
+						<!-- Isolation barrier -->
+						<path d="M330 45 V305" stroke="#52647d" stroke-width="2" stroke-dasharray="6 7" />
+						<text class="small-label" x="294" y="326">ISOLATION</text>
+						<!-- Output circuit -->
+						<path class="wire" d="M440 76 H580 V116 M580 221 V276 H440 V221 M440 116 V76" />
+						<text class="label" x="562" y="60">+V<tspan baseline-shift="sub">CC</tspan></text>
+						<text class="small-label" x="506" y="298">OUTPUT SIDE</text>
+						<path class="part-line" d="M580 116 V130 L570 138 L590 148 L570 158 L590 168 L570 178 L580 186 V196" />
+						<text class="label" x="594" y="163">R<tspan baseline-shift="sub">L</tspan></text>
+						<circle class="phototransistor" cx="440" cy="190" r="28" />
+						<path class="part-line" d="M440 162 V171 M440 209 V221 M440 174 V207 M440 181 L453 170 M440 201 L427 211 M426 190 H413" />
+						<path class="part-line" d="M453 170 l-2 8 8 -3 M427 211 l2 -8 -8 3" />
+						<circle cx="580" cy="221" r="4" fill="#58d5e8" />
+						<path class="wire" d="M580 221 H620" />
+						<text class="label" x="596" y="244">V<tspan baseline-shift="sub">OUT</tspan></text>
+						<text class="small-label" x="393" y="250">PHOTO-TRANSISTOR</text>
+						<path class="beam" d="M284 177 L403 157 L403 174 L284 185 Z M284 198 L403 207 L403 224 L284 208 Z" />
+					</svg>
+				</div>
+				<p class="note">The dashed line represents the electrical isolation barrier. The signal crosses it as light, not as a wire connection.</p>
+			</article>
+
+			<aside class="card controls">
+				<div class="card-title"><h2>Simulation controls</h2><span class="badge">Live</span></div>
+				<div class="control">
+					<div class="control-head"><label for="vin">Input voltage</label><output id="vinValue" for="vin">3.3 V</output></div>
+					<input id="vin" type="range" min="0" max="5" step="0.1" value="3.3">
+					<div class="ends"><span>0 V</span><span>5 V</span></div>
+				</div>
+				<div class="control">
+					<div class="control-head"><label for="rin">Input resistor</label><output id="rinValue" for="rin">220 Ω</output></div>
+					<input id="rin" type="range" min="100" max="1000" step="10" value="220">
+					<div class="ends"><span>100 Ω</span><span>1 kΩ</span></div>
+				</div>
+				<div class="control">
+					<div class="control-head"><label for="ctr">Current transfer ratio (CTR)</label><output id="ctrValue" for="ctr">100%</output></div>
+					<input id="ctr" type="range" min="20" max="200" step="5" value="100">
+					<div class="ends"><span>20%</span><span>200%</span></div>
+				</div>
+				<div class="control">
+					<div class="control-head"><label for="rl">Output load resistor</label><output id="rlValue" for="rl">4.7 kΩ</output></div>
+					<input id="rl" type="range" min="1000" max="10000" step="100" value="4700">
+					<div class="ends"><span>1 kΩ</span><span>10 kΩ</span></div>
+				</div>
+				<div class="readouts" aria-live="polite">
+					<div class="metric"><span>LED current</span><strong id="ifValue">9.5 mA</strong></div>
+					<div class="metric"><span>Phototransistor current</span><strong id="icValue">9.5 mA</strong></div>
+					<div class="metric"><span>Output voltage</span><strong id="voutValue">0.15 V</strong></div>
+					<div class="metric"><span>Output state</span><strong id="stateValue">LOW</strong></div>
+				</div>
+				<div class="status on" id="status" role="status"><span class="dot"></span><span id="statusText">LED is on — light is reaching the output transistor.</span></div>
+			</aside>
+		</section>
+	</main>
+	<script>
+		const controls = {
+			vin: document.getElementById('vin'),
+			rin: document.getElementById('rin'),
+			ctr: document.getElementById('ctr'),
+			rl: document.getElementById('rl')
+		};
+		const fmt = (n, digits = 1) => Number(n).toFixed(digits);
+
+		function simulate() {
+			const vin = Number(controls.vin.value);
+			const rin = Number(controls.rin.value);
+			const ctr = Number(controls.ctr.value);
+			const rl = Number(controls.rl.value);
+			const ledCurrent = Math.max(0, (vin - 1.2) / rin * 1000);
+			const transistorCurrent = ledCurrent * ctr / 100;
+			const vout = Math.max(0.15, Math.min(5, 5 - transistorCurrent / 1000 * rl));
+			const ledOn = ledCurrent > 0.1;
+
+			document.getElementById('vinValue').textContent = `${fmt(vin)} V`;
+			document.getElementById('rinValue').textContent = `${rin >= 1000 ? `${fmt(rin / 1000, 1)} kΩ` : `${rin} Ω`}`;
+			document.getElementById('ctrValue').textContent = `${ctr}%`;
+			document.getElementById('rlValue').textContent = `${fmt(rl / 1000, 1)} kΩ`;
+			document.getElementById('ifValue').textContent = `${fmt(ledCurrent)} mA`;
+			document.getElementById('icValue').textContent = `${fmt(transistorCurrent)} mA`;
+			document.getElementById('voutValue').textContent = `${fmt(vout)} V`;
+			document.getElementById('stateValue').textContent = vout < 2.5 ? 'LOW' : 'HIGH';
+			document.getElementById('diagram').classList.toggle('active', ledOn);
+			document.getElementById('status').classList.toggle('on', ledOn);
+			document.getElementById('statusText').textContent = ledOn
+				? 'LED is on — light is reaching the output transistor.'
+				: 'LED is off — no light is reaching the output transistor.';
+		}
+
+		Object.values(controls).forEach(control => control.addEventListener('input', simulate));
+		simulate();
+	</script>
+</body>
+</html>

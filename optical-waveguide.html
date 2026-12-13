@@ -1,0 +1,249 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+	<meta charset="UTF-8">
+	<meta name="viewport" content="width=device-width, initial-scale=1.0">
+	<title>Optical Waveguide Simulation</title>
+	<style>
+		:root {
+			color-scheme: dark;
+			--bg: #07111f;
+			--panel: #101e30;
+			--muted: #9fb3ca;
+			--cyan: #58e3ff;
+			--line: #243951;
+		}
+		* { box-sizing: border-box; }
+		body {
+			margin: 0;
+			min-height: 100vh;
+			padding: 28px 18px;
+			background: radial-gradient(ellipse at 50% 0%, #142944, var(--bg) 62%);
+			color: #eef7ff;
+			font: 15px/1.5 system-ui, -apple-system, Segoe UI, sans-serif;
+		}
+		main { width: min(1050px, 100%); margin: auto; }
+		header { margin-bottom: 20px; }
+		h1 { margin: 0 0 5px; font-size: clamp(1.55rem, 4vw, 2.2rem); letter-spacing: -.03em; }
+		header p { margin: 0; color: var(--muted); }
+		.layout { display: grid; grid-template-columns: minmax(0, 1fr) 280px; gap: 16px; }
+		.card { overflow: hidden; border: 1px solid var(--line); border-radius: 14px; background: #0c1929dd; box-shadow: 0 16px 45px #0003; }
+		.stage { position: relative; min-height: 390px; }
+		canvas { display: block; width: 100%; height: 390px; }
+		.legend { display: flex; flex-wrap: wrap; gap: 16px; padding: 12px 16px; border-top: 1px solid var(--line); color: var(--muted); font-size: .82rem; }
+		.key { display: inline-flex; align-items: center; gap: 7px; }
+		.swatch { width: 18px; height: 3px; border-radius: 3px; background: var(--cyan); box-shadow: 0 0 8px currentColor; }
+		.swatch.cladding { background: #47627f; box-shadow: none; }
+		.controls { padding: 18px; }
+		h2 { margin: 0 0 15px; font-size: 1rem; }
+		.control { margin: 0 0 17px; }
+		.label-row { display: flex; justify-content: space-between; gap: 10px; margin-bottom: 6px; color: #dceafa; font-size: .88rem; }
+		output { color: var(--cyan); font-variant-numeric: tabular-nums; }
+		input[type="range"] { width: 100%; accent-color: var(--cyan); cursor: pointer; }
+		.actions { display: flex; gap: 9px; margin-top: 5px; }
+		button { flex: 1; padding: 9px 10px; border: 1px solid #36516d; border-radius: 8px; background: #172a40; color: #eef7ff; font: inherit; cursor: pointer; }
+		button:hover { border-color: var(--cyan); }
+		.readout { margin-top: 17px; padding: 12px; border-radius: 9px; background: #081522; color: var(--muted); font-size: .84rem; }
+		.readout strong { display: block; margin-bottom: 3px; color: #83f0bd; font-size: .95rem; }
+		.readout.warning strong { color: #ffbf78; }
+		.formula { margin-top: 12px; color: #9fb3ca; font-size: .78rem; text-align: center; }
+		@media (max-width: 760px) {
+			body { padding: 20px 12px; }
+			.layout { grid-template-columns: 1fr; }
+			.stage, canvas { min-height: 320px; height: 320px; }
+			.controls { display: grid; grid-template-columns: 1fr 1fr; gap: 0 18px; }
+			.controls h2, .actions, .readout, .formula { grid-column: 1 / -1; }
+		}
+		@media (prefers-reduced-motion: reduce) { * { scroll-behavior: auto !important; } }
+	</style>
+</head>
+<body>
+	<main>
+		<header>
+			<h1>Optical Waveguide</h1>
+			<p>Explore light confinement by total internal reflection in a step-index slab.</p>
+		</header>
+		<section class="layout" aria-label="Waveguide simulation and controls">
+			<div class="card">
+				<div class="stage"><canvas id="waveguide" aria-label="Animated light ray inside a waveguide"></canvas></div>
+				<div class="legend">
+					<span class="key"><i class="swatch"></i> Guided light</span>
+					<span class="key"><i class="swatch cladding"></i> Cladding</span>
+					<span class="key">Core is the bright central layer</span>
+				</div>
+			</div>
+			<aside class="card controls">
+				<h2>Waveguide parameters</h2>
+				<div class="control">
+					<div class="label-row"><label for="nCore">Core index (n₁)</label><output id="nCoreValue">1.50</output></div>
+					<input id="nCore" type="range" min="1.42" max="1.80" step="0.01" value="1.50">
+				</div>
+				<div class="control">
+					<div class="label-row"><label for="nClad">Cladding index (n₂)</label><output id="nCladValue">1.40</output></div>
+					<input id="nClad" type="range" min="1.30" max="1.70" step="0.01" value="1.40">
+				</div>
+				<div class="control">
+					<div class="label-row"><label for="angle">Ray angle to axis</label><output id="angleValue">18°</output></div>
+					<input id="angle" type="range" min="2" max="75" step="1" value="18">
+				</div>
+				<div class="control">
+					<div class="label-row"><label for="wavelength">Wavelength</label><output id="wavelengthValue">520 nm</output></div>
+					<input id="wavelength" type="range" min="400" max="700" step="5" value="520">
+				</div>
+				<div class="actions">
+					<button id="pauseButton" type="button">Pause</button>
+					<button id="resetButton" type="button">Reset</button>
+				</div>
+				<div id="status" class="readout" aria-live="polite"></div>
+				<div class="formula">Critical angle: θ<sub>c</sub> = sin<sup>−1</sup>(n₂ / n₁)</div>
+			</aside>
+		</section>
+	</main>
+	<script>
+		(() => {
+			const canvas = document.getElementById('waveguide');
+			const ctx = canvas.getContext('2d');
+			const controls = {
+				core: document.getElementById('nCore'),
+				clad: document.getElementById('nClad'),
+				angle: document.getElementById('angle'),
+				wavelength: document.getElementById('wavelength')
+			};
+			const outputs = {
+				core: document.getElementById('nCoreValue'),
+				clad: document.getElementById('nCladValue'),
+				angle: document.getElementById('angleValue'),
+				wavelength: document.getElementById('wavelengthValue')
+			};
+			const status = document.getElementById('status');
+			let width = 0, height = 0, phase = 0, running = true, lastTime = 0;
+
+			function wavelengthColor(nm) {
+				const hue = 270 - (nm - 400) * 0.48;
+				return `hsl(${hue}, 100%, 68%)`;
+			}
+
+			function resize() {
+				const rect = canvas.getBoundingClientRect();
+				const dpr = Math.min(window.devicePixelRatio || 1, 2);
+				width = rect.width;
+				height = rect.height;
+				canvas.width = Math.round(width * dpr);
+				canvas.height = Math.round(height * dpr);
+				ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
+				draw();
+			}
+
+			function updateReadouts() {
+				const n1 = Number(controls.core.value);
+				const n2 = Number(controls.clad.value);
+				const angle = Number(controls.angle.value);
+				const wavelength = Number(controls.wavelength.value);
+				outputs.core.value = n1.toFixed(2);
+				outputs.clad.value = n2.toFixed(2);
+				outputs.angle.value = `${angle}°`;
+				outputs.wavelength.value = `${wavelength} nm`;
+
+				const guided = n1 > n2;
+				const critical = guided ? Math.asin(n2 / n1) * 180 / Math.PI : NaN;
+				const incidence = 90 - angle;
+				const totalReflection = guided && incidence > critical;
+				status.classList.toggle('warning', !totalReflection);
+				status.innerHTML = totalReflection
+					? `<strong>Guided — total internal reflection</strong>Critical angle: ${critical.toFixed(1)}° · Interface incidence: ${incidence.toFixed(1)}°`
+					: `<strong>Not confined — light radiates into cladding</strong>${!guided ? 'The core index must exceed the cladding index.' : `Incidence ${incidence.toFixed(1)}° is below the ${critical.toFixed(1)}° critical angle.`}`;
+			}
+
+			function draw() {
+				if (!width || !height) return;
+				const n1 = Number(controls.core.value);
+				const n2 = Number(controls.clad.value);
+				const angle = Number(controls.angle.value) * Math.PI / 180;
+				const wavelength = Number(controls.wavelength.value);
+				const color = wavelengthColor(wavelength);
+				const cx = width * 0.09;
+				const right = width * 0.92;
+				const cy = height / 2;
+				const halfCore = Math.min(height * 0.24, 92);
+				const top = cy - halfCore;
+				const bottom = cy + halfCore;
+				const guided = n1 > n2 && (90 - Number(controls.angle.value)) > Math.asin(Math.min(1, n2 / n1)) * 180 / Math.PI;
+
+				ctx.clearRect(0, 0, width, height);
+				const bg = ctx.createLinearGradient(0, 0, width, height);
+				bg.addColorStop(0, '#0b1929'); bg.addColorStop(1, '#07111d');
+				ctx.fillStyle = bg; ctx.fillRect(0, 0, width, height);
+
+				ctx.fillStyle = 'rgba(77, 111, 148, .13)';
+				ctx.fillRect(cx, 22, right - cx, top - 22);
+				ctx.fillRect(cx, bottom, right - cx, height - bottom - 22);
+				const coreGrad = ctx.createLinearGradient(0, top, 0, bottom);
+				coreGrad.addColorStop(0, '#174263'); coreGrad.addColorStop(.5, '#153955'); coreGrad.addColorStop(1, '#174263');
+				ctx.fillStyle = coreGrad; ctx.fillRect(cx, top, right - cx, bottom - top);
+				ctx.strokeStyle = '#4d7798'; ctx.lineWidth = 1;
+				ctx.beginPath(); ctx.moveTo(cx, top); ctx.lineTo(right, top); ctx.moveTo(cx, bottom); ctx.lineTo(right, bottom); ctx.stroke();
+
+				ctx.fillStyle = '#a9c1d9'; ctx.font = '12px system-ui';
+				ctx.fillText(`CLADDING  n₂ = ${n2.toFixed(2)}`, cx + 9, Math.max(17, top - 10));
+				ctx.fillStyle = '#bdeeff'; ctx.fillText(`CORE  n₁ = ${n1.toFixed(2)}`, cx + 9, top + 19);
+
+				const rayStartY = cy + halfCore * 0.48;
+				const slope = Math.tan(angle) * (guided ? 1 : 0.45);
+				const travel = right - cx;
+				const crossings = Math.max(3, Math.ceil(travel * Math.abs(slope) / (halfCore * 2)) + 2);
+				const rayPoints = [{ x: cx, y: rayStartY }];
+				let x = cx, y = rayStartY, direction = -1;
+				for (let i = 0; i < crossings && x < right; i++) {
+					const wall = direction < 0 ? top : bottom;
+					const dx = (wall - y) / (direction * Math.abs(slope) || 0.001);
+					const nextX = Math.min(right, x + Math.abs(dx));
+					const nextY = x + Math.abs(dx) >= right ? y + direction * Math.abs(slope) * (right - x) : wall;
+					rayPoints.push({ x: nextX, y: nextY });
+					x = nextX; y = nextY;
+					if (y === wall) direction *= -1;
+				}
+				if (rayPoints[rayPoints.length - 1].x < right) rayPoints.push({ x: right, y: rayPoints[rayPoints.length - 1].y });
+
+				ctx.save();
+				ctx.beginPath(); rayPoints.forEach((p, i) => i ? ctx.lineTo(p.x, p.y) : ctx.moveTo(p.x, p.y));
+				ctx.strokeStyle = guided ? color : '#ffae68'; ctx.lineWidth = 2.4;
+				ctx.shadowColor = ctx.strokeStyle; ctx.shadowBlur = 13; ctx.stroke();
+				ctx.restore();
+
+				const totalLength = rayPoints.slice(1).reduce((sum, p, i) => sum + Math.hypot(p.x - rayPoints[i].x, p.y - rayPoints[i].y), 0);
+				const distance = ((phase % 1) * totalLength + totalLength) % totalLength;
+				let remaining = distance, dot = rayPoints[0];
+				for (let i = 1; i < rayPoints.length; i++) {
+					const a = rayPoints[i - 1], b = rayPoints[i], len = Math.hypot(b.x - a.x, b.y - a.y);
+					if (remaining <= len) { const t = len ? remaining / len : 0; dot = { x: a.x + (b.x - a.x) * t, y: a.y + (b.y - a.y) * t }; break; }
+					remaining -= len;
+				}
+				ctx.beginPath(); ctx.arc(dot.x, dot.y, 4, 0, Math.PI * 2);
+				ctx.fillStyle = guided ? '#fff' : '#ffd4ad'; ctx.shadowColor = guided ? color : '#ff9b53'; ctx.shadowBlur = 18; ctx.fill(); ctx.shadowBlur = 0;
+				ctx.fillStyle = '#9fb3ca'; ctx.font = '11px system-ui'; ctx.fillText('INPUT', cx - 1, rayStartY + 22);
+			}
+
+			function animate(time) {
+				const delta = Math.min((time - (lastTime || time)) / 1000, 0.05);
+				lastTime = time;
+				if (running) { phase += delta * 0.24; draw(); }
+				requestAnimationFrame(animate);
+			}
+
+			Object.values(controls).forEach(input => input.addEventListener('input', () => { updateReadouts(); draw(); }));
+			document.getElementById('pauseButton').addEventListener('click', event => {
+				running = !running;
+				event.currentTarget.textContent = running ? 'Pause' : 'Resume';
+			});
+			document.getElementById('resetButton').addEventListener('click', () => {
+				controls.core.value = '1.50'; controls.clad.value = '1.40'; controls.angle.value = '18'; controls.wavelength.value = '520';
+				phase = 0; running = true; lastTime = 0;
+				document.getElementById('pauseButton').textContent = 'Pause';
+				updateReadouts(); draw();
+			});
+			window.addEventListener('resize', resize);
+			updateReadouts(); resize(); requestAnimationFrame(animate);
+		})();
+	</script>
+</body>
+</html>

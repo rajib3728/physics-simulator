@@ -1,0 +1,1 @@
+generate code of simulation animation of optocupler using html css javascript

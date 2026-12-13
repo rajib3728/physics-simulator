@@ -1,0 +1,259 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+	<meta charset="UTF-8">
+	<meta name="viewport" content="width=device-width, initial-scale=1.0">
+	<meta name="theme-color" content="#07111f">
+	<title>Cyclotron — Particle Motion Simulation</title>
+	<style>
+		:root {
+			color-scheme: dark;
+			--bg: #07111f;
+			--panel: #101d2e;
+			--panel-2: #14243a;
+			--text: #edf5ff;
+			--muted: #91a5bd;
+			--cyan: #62e5ff;
+			--blue: #638bff;
+			--line: rgba(157, 190, 225, .15);
+		}
+		* { box-sizing: border-box; }
+		body {
+			margin: 0;
+			min-height: 100vh;
+			color: var(--text);
+			background: radial-gradient(ellipse at 18% 0%, #142744 0, transparent 38%), var(--bg);
+			font: 15px/1.5 system-ui, -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif;
+		}
+		.page { width: min(1120px, calc(100% - 36px)); margin: 0 auto; padding: 38px 0 42px; }
+		header { margin-bottom: 24px; }
+		.eyebrow { color: var(--cyan); text-transform: uppercase; letter-spacing: .16em; font-size: .73rem; font-weight: 750; }
+		h1 { margin: 6px 0 7px; font-size: clamp(2rem, 5vw, 3.1rem); line-height: 1.08; letter-spacing: -.045em; }
+		header p { margin: 0; max-width: 700px; color: var(--muted); }
+		.layout { display: grid; grid-template-columns: minmax(0, 1fr) 310px; gap: 18px; align-items: stretch; }
+		.card { border: 1px solid var(--line); border-radius: 18px; background: rgba(16, 29, 46, .92); box-shadow: 0 18px 55px rgba(0,0,0,.2); overflow: hidden; }
+		.stage-card { display: flex; flex-direction: column; min-width: 0; }
+		.stage-top { display: flex; justify-content: space-between; align-items: center; gap: 12px; padding: 16px 19px; border-bottom: 1px solid var(--line); }
+		.stage-top strong { font-size: .95rem; }
+		.status { display: inline-flex; align-items: center; gap: 7px; color: var(--muted); font-size: .78rem; }
+		.status::before { content: ""; width: 7px; height: 7px; border-radius: 50%; background: var(--cyan); box-shadow: 0 0 10px var(--cyan); }
+		.canvas-wrap { position: relative; flex: 1; min-height: 420px; background: radial-gradient(ellipse at center, rgba(28, 62, 94, .36), rgba(7, 17, 31, .45) 72%); }
+		canvas { display: block; width: 100%; height: 100%; min-height: 420px; }
+		.legend { position: absolute; left: 18px; bottom: 14px; display: flex; flex-wrap: wrap; gap: 14px; color: var(--muted); font-size: .72rem; pointer-events: none; }
+		.legend span { display: inline-flex; align-items: center; gap: 6px; }
+		.swatch { width: 9px; height: 9px; border-radius: 50%; background: var(--cyan); box-shadow: 0 0 9px var(--cyan); }
+		.swatch.dee { border-radius: 2px; background: var(--blue); box-shadow: none; }
+		.side { padding: 20px; }
+		.side h2 { margin: 0 0 17px; font-size: 1.05rem; }
+		.control { margin: 0 0 19px; }
+		.control-head { display: flex; justify-content: space-between; align-items: baseline; gap: 8px; margin-bottom: 8px; }
+		label { color: #dce8f6; font-size: .84rem; font-weight: 600; }
+		output { color: var(--cyan); font-variant-numeric: tabular-nums; font-size: .82rem; }
+		input[type="range"] { width: 100%; accent-color: var(--cyan); cursor: pointer; }
+		.range-labels { display: flex; justify-content: space-between; color: #71859d; font-size: .68rem; margin-top: 2px; }
+		.buttons { display: flex; gap: 9px; margin-top: 22px; }
+		button { border: 1px solid rgba(98,229,255,.35); border-radius: 10px; padding: 10px 14px; color: #05131e; background: var(--cyan); font: inherit; font-size: .84rem; font-weight: 750; cursor: pointer; transition: transform .15s, filter .15s; }
+		button:hover { filter: brightness(1.09); transform: translateY(-1px); }
+		button.secondary { color: var(--text); background: var(--panel-2); border-color: var(--line); }
+		button:focus-visible, input:focus-visible { outline: 2px solid white; outline-offset: 3px; }
+		.readout { display: grid; grid-template-columns: 1fr 1fr; gap: 9px; margin-top: 22px; }
+		.metric { padding: 11px 12px; border: 1px solid var(--line); border-radius: 11px; background: rgba(7,17,31,.45); }
+		.metric span { display: block; color: var(--muted); font-size: .7rem; }
+		.metric strong { display: block; margin-top: 3px; font-size: .94rem; font-variant-numeric: tabular-nums; }
+		.note { margin: 14px 0 0; color: var(--muted); font-size: .75rem; }
+		.info { margin-top: 18px; padding: 17px 19px; color: var(--muted); font-size: .84rem; }
+		.info strong { color: var(--text); }
+		.equation { display: inline-block; margin: 0 4px; padding: 3px 8px; border-radius: 6px; color: var(--cyan); background: rgba(98,229,255,.08); font-family: Georgia, serif; font-size: 1rem; }
+		@media (max-width: 790px) {
+			.layout { grid-template-columns: 1fr; }
+			.canvas-wrap, canvas { min-height: min(68vw, 440px); }
+			.side { display: grid; grid-template-columns: 1fr 1fr; column-gap: 22px; }
+			.side h2, .buttons, .readout, .note { grid-column: 1 / -1; }
+			.side h2 { margin-bottom: 12px; }
+			.control { margin-bottom: 14px; }
+		}
+		@media (max-width: 480px) {
+			.page { width: min(100% - 22px, 1120px); padding-top: 25px; }
+			.side { display: block; }
+			.control { margin-bottom: 17px; }
+			.canvas-wrap, canvas { min-height: 330px; }
+			.stage-top { padding: 13px 15px; }
+		}
+	</style>
+</head>
+<body>
+	<main class="page">
+		<header>
+			<div class="eyebrow">Interactive physics lab</div>
+			<h1>Inside a cyclotron</h1>
+			<p>Explore how a magnetic field bends a charged particle while an alternating electric field accelerates it across the gap.</p>
+		</header>
+
+		<section class="layout" aria-label="Cyclotron simulation">
+			<div class="card stage-card">
+				<div class="stage-top"><strong>Top view · magnetic field points out of the screen</strong><span class="status" id="status">Running</span></div>
+				<div class="canvas-wrap"><canvas id="simulation" aria-label="Animated particle spiraling outward inside two D-shaped electrodes"></canvas>
+					<div class="legend"><span><i class="swatch"></i> particle path</span><span><i class="swatch dee"></i> D-shaped electrodes</span></div>
+				</div>
+			</div>
+
+			<aside class="card side" aria-label="Simulation controls">
+				<h2>Adjust parameters</h2>
+				<div class="control">
+					<div class="control-head"><label for="field">Magnetic field, B</label><output id="fieldValue" for="field">1.0 T</output></div>
+					<input id="field" type="range" min="0.5" max="2" step="0.1" value="1" aria-label="Magnetic field strength">
+					<div class="range-labels"><span>0.5 T</span><span>2.0 T</span></div>
+				</div>
+				<div class="control">
+					<div class="control-head"><label for="voltage">Accelerating voltage, V</label><output id="voltageValue" for="voltage">50 kV</output></div>
+					<input id="voltage" type="range" min="10" max="100" step="5" value="50" aria-label="Accelerating voltage">
+					<div class="range-labels"><span>10 kV</span><span>100 kV</span></div>
+				</div>
+				<div class="control">
+					<div class="control-head"><label for="mass">Particle mass</label><output id="massValue" for="mass">1.0 u</output></div>
+					<input id="mass" type="range" min="0.5" max="2" step="0.1" value="1" aria-label="Particle mass">
+					<div class="range-labels"><span>0.5 u</span><span>2.0 u</span></div>
+				</div>
+				<div class="buttons">
+					<button id="toggle" type="button">Pause</button>
+					<button id="reset" class="secondary" type="button">Reset</button>
+				</div>
+				<div class="readout" aria-live="polite">
+					<div class="metric"><span>Orbit radius</span><strong id="radiusReadout">—</strong></div>
+					<div class="metric"><span>Revolutions</span><strong id="turnReadout">0.0</strong></div>
+				</div>
+				<p class="note">Illustrative model; values are scaled for clarity, not a precision beam calculation.</p>
+			</aside>
+		</section>
+
+		<div class="card info"><strong>Why does the particle spiral outward?</strong> The magnetic force provides centripetal acceleration, bending the particle into a semicircular path. Each time it crosses the gap between the electrodes (the “dees”), the electric field adds energy. Its speed and orbit radius increase, while the cyclotron frequency is approximately <span class="equation">f = qB / 2πm</span>.</div>
+	</main>
+
+	<script>
+		(() => {
+			const canvas = document.getElementById('simulation');
+			const ctx = canvas.getContext('2d');
+			const field = document.getElementById('field');
+			const voltage = document.getElementById('voltage');
+			const mass = document.getElementById('mass');
+			const toggle = document.getElementById('toggle');
+			const status = document.getElementById('status');
+			const trail = [];
+			let angle = 0;
+			let orbitRadius = 13;
+			let running = true;
+			let lastTime = 0;
+			let width = 0;
+			let height = 0;
+			let dpr = 1;
+
+			function resize() {
+				const rect = canvas.getBoundingClientRect();
+				dpr = Math.min(window.devicePixelRatio || 1, 2);
+				width = rect.width;
+				height = rect.height;
+				canvas.width = Math.round(width * dpr);
+				canvas.height = Math.round(height * dpr);
+				ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
+				draw();
+			}
+
+			function draw() {
+				if (!width || !height) return;
+				ctx.clearRect(0, 0, width, height);
+				const cx = width / 2;
+				const cy = height / 2;
+				const maxRadius = Math.min(width * .39, height * .39, 205);
+
+				// Subtle field markers indicate a magnetic field directed out of the page.
+				ctx.fillStyle = 'rgba(126, 163, 205, .2)';
+				const spacing = 26;
+				for (let x = cx - maxRadius; x <= cx + maxRadius; x += spacing) {
+					for (let y = cy - maxRadius; y <= cy + maxRadius; y += spacing) {
+						if (Math.hypot(x - cx, y - cy) < maxRadius - 8) {
+							ctx.beginPath(); ctx.arc(x, y, 1.25, 0, Math.PI * 2); ctx.fill();
+						}
+					}
+				}
+
+				// Two shaded D-shaped electrodes separated by the accelerating gap.
+				ctx.save();
+				ctx.beginPath(); ctx.arc(cx, cy, maxRadius, -Math.PI / 2, Math.PI / 2); ctx.lineTo(cx, cy - maxRadius); ctx.closePath();
+				ctx.fillStyle = 'rgba(91, 130, 255, .16)'; ctx.fill();
+				ctx.beginPath(); ctx.arc(cx, cy, maxRadius, Math.PI / 2, Math.PI * 1.5); ctx.lineTo(cx, cy + maxRadius); ctx.closePath();
+				ctx.fillStyle = 'rgba(49, 194, 225, .12)'; ctx.fill();
+				ctx.setLineDash([5, 6]); ctx.lineWidth = 1; ctx.strokeStyle = 'rgba(190, 214, 242, .24)';
+				ctx.beginPath(); ctx.arc(cx, cy, maxRadius, 0, Math.PI * 2); ctx.stroke();
+				ctx.setLineDash([]);
+				ctx.lineWidth = 2; ctx.strokeStyle = 'rgba(133, 171, 255, .65)';
+				ctx.beginPath(); ctx.moveTo(cx, cy - maxRadius); ctx.lineTo(cx, cy + maxRadius); ctx.stroke();
+				ctx.fillStyle = 'rgba(193, 211, 235, .62)'; ctx.font = '600 11px system-ui'; ctx.textAlign = 'center';
+				ctx.fillText('DEE', cx - maxRadius * .48, cy + 4);
+				ctx.fillText('DEE', cx + maxRadius * .48, cy + 4);
+				ctx.restore();
+
+				// Draw the accumulated particle trail with a soft fade.
+				if (trail.length > 1) {
+					for (let i = 1; i < trail.length; i++) {
+						const alpha = .08 + .78 * i / trail.length;
+						ctx.beginPath(); ctx.moveTo(cx + trail[i - 1].x, cy + trail[i - 1].y); ctx.lineTo(cx + trail[i].x, cy + trail[i].y);
+						ctx.strokeStyle = `rgba(98, 229, 255, ${alpha})`; ctx.lineWidth = 2; ctx.stroke();
+					}
+				}
+
+				const scale = maxRadius / 205;
+				const px = cx + Math.cos(angle) * orbitRadius * scale;
+				const py = cy + Math.sin(angle) * orbitRadius * scale;
+				const glow = ctx.createRadialGradient(px, py, 1, px, py, 15);
+				glow.addColorStop(0, 'rgba(98,229,255,.9)'); glow.addColorStop(1, 'rgba(98,229,255,0)');
+				ctx.fillStyle = glow; ctx.beginPath(); ctx.arc(px, py, 15, 0, Math.PI * 2); ctx.fill();
+				ctx.fillStyle = '#eaffff'; ctx.beginPath(); ctx.arc(px, py, 4, 0, Math.PI * 2); ctx.fill();
+				ctx.strokeStyle = '#62e5ff'; ctx.lineWidth = 1.5; ctx.stroke();
+
+				document.getElementById('radiusReadout').textContent = `${(orbitRadius * scale / maxRadius * 10).toFixed(2)} cm`;
+				document.getElementById('turnReadout').textContent = (angle / (Math.PI * 2)).toFixed(1);
+			}
+
+			function frame(time) {
+				if (!lastTime) lastTime = time;
+				const dt = Math.min((time - lastTime) / 1000, .05);
+				lastTime = time;
+				if (running) {
+					const previousHalfTurn = Math.floor(angle / Math.PI);
+					angle += dt * (1.7 * Number(field.value) / Number(mass.value));
+					const currentHalfTurn = Math.floor(angle / Math.PI);
+					if (currentHalfTurn > previousHalfTurn) {
+						orbitRadius += .65 * (Number(voltage.value) / 50) / Number(mass.value);
+						if (orbitRadius > 194) { angle = 0; orbitRadius = 13; trail.length = 0; }
+					}
+					const maxRadius = Math.min(width * .39, height * .39, 205);
+					const scale = maxRadius / 205;
+					trail.push({ x: Math.cos(angle) * orbitRadius * scale, y: Math.sin(angle) * orbitRadius * scale });
+					if (trail.length > 1800) trail.shift();
+					draw();
+				}
+				requestAnimationFrame(frame);
+			}
+
+			function updateLabels() {
+				document.getElementById('fieldValue').value = `${Number(field.value).toFixed(1)} T`;
+				document.getElementById('voltageValue').value = `${voltage.value} kV`;
+				document.getElementById('massValue').value = `${Number(mass.value).toFixed(1)} u`;
+			}
+			[field, voltage, mass].forEach(input => input.addEventListener('input', () => { updateLabels(); draw(); }));
+			toggle.addEventListener('click', () => {
+				running = !running;
+				toggle.textContent = running ? 'Pause' : 'Resume';
+				status.textContent = running ? 'Running' : 'Paused';
+			});
+			document.getElementById('reset').addEventListener('click', () => {
+				angle = 0; orbitRadius = 13; trail.length = 0; lastTime = 0; draw();
+			});
+			window.addEventListener('resize', resize);
+			updateLabels();
+			resize();
+			requestAnimationFrame(frame);
+		})();
+	</script>
+</body>
+</html>

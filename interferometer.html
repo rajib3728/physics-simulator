@@ -1,0 +1,68 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Interferometer Simulation</title>
+<style>
+*{box-sizing:border-box}body{margin:0;padding:28px 16px;background:#0a1220;color:#eaf2ff;font:15px system-ui,sans-serif}.app{max-width:950px;margin:auto}.header{text-align:center;margin-bottom:18px}.header h1{margin:0;font-size:clamp(1.7rem,4vw,2.4rem)}.header p{color:#aabbd0;margin:6px 0}.panel{overflow:hidden;border:1px solid #293a52;border-radius:14px;background:#111e30;box-shadow:0 18px 55px #0005}canvas{display:block;width:100%;height:auto;background:#091320}.controls{display:grid;grid-template-columns:repeat(3,minmax(130px,1fr)) auto;gap:16px;align-items:end;padding:18px}.control label{display:flex;justify-content:space-between;gap:8px;margin-bottom:7px;font-weight:600}.control output{color:#65e5ff;white-space:nowrap}input{width:100%;accent-color:#65e5ff}.buttons{display:flex;gap:8px}button{padding:9px 13px;border:1px solid #3a5876;border-radius:8px;background:#1a3550;color:#fff;font:inherit;cursor:pointer}button:hover{background:#244766}.stats{padding:0 18px 17px;color:#afc0d5;display:flex;gap:22px;flex-wrap:wrap}.stats strong{color:#fff}.caption{text-align:center;color:#aabbd0;font-size:.9rem;margin:12px 0}@media(max-width:680px){.controls{grid-template-columns:1fr 1fr}.buttons{grid-column:1/-1}}@media(max-width:430px){.controls{grid-template-columns:1fr}.buttons{grid-column:auto}}
+</style>
+</head>
+<body>
+<main class="app">
+	<header class="header"><h1>Michelson Interferometer</h1><p>Adjust the wavelength and mirror to explore light interference.</p></header>
+	<section class="panel" aria-label="Interactive interferometer simulation">
+		<canvas id="scene" aria-label="Interferometer optical paths and interference fringes"></canvas>
+		<div class="controls">
+			<div class="control"><label for="wave">Wavelength <output id="waveOut">550 nm</output></label><input id="wave" type="range" min="400" max="700" value="550"></div>
+			<div class="control"><label for="mirror">Mirror shift <output id="mirrorOut">0.00 μm</output></label><input id="mirror" type="range" min="-2" max="2" step="0.01" value="0"></div>
+			<div class="control"><label for="speed">Animation <output id="speedOut">1.0×</output></label><input id="speed" type="range" min="0" max="2" step="0.1" value="1"></div>
+			<div class="buttons"><button id="pause" type="button">Pause</button><button id="reset" type="button">Reset</button></div>
+		</div>
+		<div class="stats"><span>Optical path difference: <strong id="opd">0.00 μm</strong></span><span>Center intensity: <strong id="intensity">100%</strong></span></div>
+	</section>
+	<p class="caption">The movable mirror changes the round-trip optical path by twice its displacement.</p>
+</main>
+<script>
+(()=>{
+	const canvas=document.querySelector('#scene'),ctx=canvas.getContext('2d');
+	const wave=document.querySelector('#wave'),mirror=document.querySelector('#mirror'),speed=document.querySelector('#speed');
+	const W=900,H=500;let ratio=1,phase=0,running=true,last=0;
+	const el=id=>document.getElementById(id);
+	function resize(){ratio=Math.min(window.devicePixelRatio||1,2);canvas.width=W*ratio;canvas.height=H*ratio;canvas.style.aspectRatio=`${W}/${H}`;draw()}
+	function stroke(points,color,width=4,dash=[]){ctx.save();ctx.beginPath();ctx.setLineDash(dash);ctx.lineWidth=width;ctx.lineCap='round';ctx.lineJoin='round';ctx.strokeStyle=color;ctx.shadowColor=color;ctx.shadowBlur=width>2?12:0;points.forEach(([x,y],i)=>i?ctx.lineTo(x,y):ctx.moveTo(x,y));ctx.stroke();ctx.restore()}
+	function label(value,x,y,color='#b5c5d8'){ctx.fillStyle=color;ctx.font='13px system-ui';ctx.textAlign='center';ctx.fillText(value,x,y)}
+	function draw(){
+		ctx.setTransform(ratio,0,0,ratio,0,0);ctx.clearRect(0,0,W,H);
+		const bg=ctx.createLinearGradient(0,0,W,H);bg.addColorStop(0,'#102038');bg.addColorStop(1,'#08111d');ctx.fillStyle=bg;ctx.fillRect(0,0,W,H);
+		const displacement=Number(mirror.value),shift=displacement*13;
+		// Incident beam and the two returning optical arms.
+		stroke([[105,245],[365,245]],'#ffd166');stroke([[365,245],[690,245-shift]],'#60e5ff');stroke([[365,245],[365,85]],'#ad94ff');
+		stroke([[690,245-shift],[365,245],[365,85]],'#60e5ff',2,[7,8]);stroke([[365,85],[365,245],[605,380]],'#ad94ff',2,[7,8]);
+		// Traveling light pulses make the beam paths visibly animated.
+		const t=phase%1;[[105+260*t,245,'#fff0ad'],[365+325*t,245,'#b4f7ff'],[365,245-160*t,'#e1d8ff']].forEach(([x,y,c])=>{ctx.beginPath();ctx.fillStyle=c;ctx.shadowColor=c;ctx.shadowBlur=16;ctx.arc(x,y,5,0,Math.PI*2);ctx.fill()});ctx.shadowBlur=0;
+		const nm=Number(wave.value),hue=nm<490?220-(nm-400)*.2:nm<590?200-(nm-490)*1.3:70-(nm-590)*.2,lightColor=`hsl(${hue} 100% 68%)`;
+		// Source
+		ctx.save();ctx.shadowColor=lightColor;ctx.shadowBlur=20;ctx.fillStyle='#192c43';ctx.strokeStyle='#8da6c1';ctx.lineWidth=2;ctx.beginPath();ctx.arc(78,245,25,0,Math.PI*2);ctx.fill();ctx.stroke();ctx.fillStyle=lightColor;ctx.beginPath();ctx.arc(78,245,8,0,Math.PI*2);ctx.fill();ctx.restore();label('Light source',78,291);
+		// Beam splitter
+		ctx.save();ctx.translate(365,245);ctx.rotate(-Math.PI/4);ctx.fillStyle='#a8e8ff55';ctx.strokeStyle='#a8e8ff';ctx.lineWidth=2;ctx.fillRect(-9,-32,18,64);ctx.strokeRect(-9,-32,18,64);ctx.restore();label('Beam splitter',365,306);
+		// Mirrors
+		ctx.save();ctx.translate(690,245-shift);ctx.rotate(-Math.PI/8);ctx.fillStyle='#d5e1ed';ctx.fillRect(-5,-28,10,56);ctx.restore();label('Movable mirror',690,202);
+		ctx.save();ctx.translate(365,85);ctx.rotate(Math.PI/2);ctx.fillStyle='#d5e1ed';ctx.fillRect(-5,-28,10,56);ctx.restore();label('Reference mirror',365,45);
+		label('Adjustable arm',520,218,'#8deeff');label('Reference arm',407,120,'#c9b8ff');
+		// Detector output: concentric fringes shift with optical path difference.
+		const x=600,y=335,w=220,h=112,cx=x+w/2,cy=y+h/2,opd=2*displacement,phaseShift=2*Math.PI*opd/(nm/1000);
+		ctx.save();ctx.beginPath();ctx.roundRect(x,y,w,h,8);ctx.clip();ctx.fillStyle='#02070d';ctx.fillRect(x,y,w,h);
+		for(let r=3;r<150;r+=2){const alpha=.04+.78*(.5+.5*Math.cos(r/18*Math.PI+phaseShift));ctx.beginPath();ctx.strokeStyle=`rgba(190,230,255,${alpha})`;ctx.lineWidth=2.5;ctx.arc(cx,cy,r,0,Math.PI*2);ctx.stroke()}ctx.restore();
+		ctx.strokeStyle='#7792ad';ctx.lineWidth=2;ctx.beginPath();ctx.roundRect(x,y,w,h,8);ctx.stroke();label('INTERFERENCE SCREEN',cx,y+h+22);
+	}
+	function update(){const nm=Number(wave.value),d=Number(mirror.value),opd=2*d;el('waveOut').value=`${nm} nm`;el('mirrorOut').value=`${d.toFixed(2)} μm`;el('speedOut').value=`${Number(speed.value).toFixed(1)}×`;el('opd').textContent=`${opd.toFixed(2)} μm`;el('intensity').textContent=`${Math.round(100*(.5+.5*Math.cos(2*Math.PI*opd/(nm/1000))))}%`;draw()}
+	function animate(now){if(running&&now-last>30){phase+=.012*Number(speed.value);last=now;draw()}requestAnimationFrame(animate)}
+	[wave,mirror,speed].forEach(input=>input.addEventListener('input',update));
+	el('pause').addEventListener('click',()=>{running=!running;el('pause').textContent=running?'Pause':'Resume'});
+	el('reset').addEventListener('click',()=>{wave.value=550;mirror.value=0;speed.value=1;phase=0;running=true;el('pause').textContent='Pause';update()});
+	window.addEventListener('resize',resize);update();resize();requestAnimationFrame(animate);
+})();
+</script>
+</body>
+</html>

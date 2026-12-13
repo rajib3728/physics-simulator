@@ -1,0 +1,319 @@
+<!doctype html>
+<html lang="en">
+<head>
+	<meta charset="utf-8">
+	<meta name="viewport" content="width=device-width, initial-scale=1">
+	<title>Millikan Oil-Drop Experiment</title>
+	<style>
+		:root {
+			color-scheme: dark;
+			--bg: #09111d;
+			--panel: #111d2c;
+			--panel-2: #172538;
+			--line: #2a3b50;
+			--text: #e8f0fa;
+			--muted: #9aacc2;
+			--cyan: #54d6df;
+			--orange: #ffb55e;
+			--green: #84e2a2;
+		}
+		* { box-sizing: border-box; }
+		body {
+			margin: 0;
+			min-height: 100vh;
+			background: radial-gradient(ellipse at 50% -20%, #1b2b40 0, var(--bg) 62%);
+			color: var(--text);
+			font: 15px/1.5 system-ui, -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif;
+		}
+		.page { width: min(1120px, calc(100% - 32px)); margin: 30px auto; }
+		header { margin: 0 0 22px; }
+		.eyebrow { color: var(--cyan); font-size: .75rem; font-weight: 750; letter-spacing: .16em; text-transform: uppercase; }
+		h1 { margin: 5px 0 6px; font-size: clamp(1.7rem, 3vw, 2.45rem); letter-spacing: -.035em; }
+		header p { margin: 0; max-width: 720px; color: var(--muted); }
+		.layout { display: grid; grid-template-columns: minmax(0, 1.65fr) minmax(280px, .85fr); gap: 18px; align-items: stretch; }
+		.card { background: linear-gradient(145deg, rgba(20,33,49,.97), rgba(13,24,37,.97)); border: 1px solid var(--line); border-radius: 15px; box-shadow: 0 16px 42px #0003; overflow: hidden; }
+		.stage-head { display: flex; justify-content: space-between; gap: 12px; align-items: center; padding: 14px 18px; border-bottom: 1px solid var(--line); }
+		.stage-head strong { font-size: .92rem; }
+		.badge { display: inline-flex; align-items: center; gap: 7px; color: var(--muted); font-size: .78rem; }
+		.dot { width: 7px; height: 7px; border-radius: 50%; background: var(--orange); }
+		.dot.live { background: var(--green); box-shadow: 0 0 10px var(--green); }
+		.canvas-wrap { position: relative; height: clamp(380px, 55vw, 560px); background: linear-gradient(180deg, #0b1522, #0c1928); }
+		canvas { display: block; width: 100%; height: 100%; }
+		.canvas-caption { position: absolute; left: 16px; bottom: 13px; color: #91a5bc; font-size: .72rem; pointer-events: none; }
+		.controls { padding: 18px; }
+		.controls h2 { margin: 0 0 16px; font-size: 1.05rem; }
+		.control { margin: 0 0 17px; }
+		.control-top { display: flex; justify-content: space-between; align-items: baseline; gap: 10px; margin-bottom: 7px; }
+		label { font-size: .84rem; color: #d6e2f0; }
+		output { color: var(--cyan); font-variant-numeric: tabular-nums; font-size: .83rem; font-weight: 700; }
+		input[type="range"] { width: 100%; accent-color: var(--cyan); cursor: pointer; }
+		.range-hints { display: flex; justify-content: space-between; color: #71859c; font-size: .68rem; margin-top: 1px; }
+		.actions { display: grid; grid-template-columns: 1fr 1fr; gap: 9px; margin: 20px 0 18px; }
+		button { border: 1px solid #3a526a; background: #1b2b3e; color: var(--text); border-radius: 8px; padding: 10px 12px; font: inherit; font-size: .84rem; font-weight: 700; cursor: pointer; transition: background .15s, transform .15s; }
+		button:hover { background: #243a52; }
+		button:active { transform: translateY(1px); }
+		button.primary { background: #087c89; border-color: #1498a2; color: white; }
+		button.primary:hover { background: #0995a0; }
+		.readout { display: grid; grid-template-columns: 1fr 1fr; gap: 9px; }
+		.metric { padding: 11px 12px; border-radius: 9px; background: var(--panel-2); }
+		.metric span { display: block; color: var(--muted); font-size: .7rem; }
+		.metric strong { display: block; margin-top: 2px; font-size: .93rem; font-variant-numeric: tabular-nums; }
+		.equation { margin-top: 13px; padding: 12px; border: 1px solid #26394d; border-radius: 9px; color: #b6c8dc; font: .82rem/1.7 ui-monospace, SFMono-Regular, Consolas, monospace; }
+		.equation b { color: var(--cyan); font-weight: 600; }
+		.note { margin: 15px 0 0; color: #8599b0; font-size: .75rem; }
+		@media (max-width: 760px) {
+			.page { margin: 20px auto; }
+			.layout { grid-template-columns: 1fr; }
+			.canvas-wrap { height: 440px; }
+		}
+		@media (max-width: 420px) { .page { width: calc(100% - 20px); } .canvas-wrap { height: 380px; } .controls { padding: 15px; } }
+	</style>
+</head>
+<body>
+	<main class="page">
+		<header>
+			<div class="eyebrow">Interactive physics lab</div>
+			<h1>Millikan Oil-Drop Experiment</h1>
+			<p>Adjust the electric field and observe how it changes the motion of a charged oil drop between two parallel plates.</p>
+		</header>
+
+		<section class="layout" aria-label="Oil drop simulation">
+			<div class="card">
+				<div class="stage-head">
+					<strong>Parallel-plate chamber</strong>
+					<span class="badge"><i class="dot" id="statusDot"></i><span id="statusText">Paused</span></span>
+				</div>
+				<div class="canvas-wrap">
+					<canvas id="scene" aria-label="Animated oil drop between charged plates"></canvas>
+					<div class="canvas-caption">Schematic view · drop size enlarged for visibility</div>
+				</div>
+			</div>
+
+			<aside class="card controls">
+				<h2>Experiment controls</h2>
+				<div class="control">
+					<div class="control-top"><label for="voltage">Potential difference</label><output id="voltageOut">1100 V</output></div>
+					<input id="voltage" type="range" min="0" max="1500" step="10" value="1100">
+					<div class="range-hints"><span>0 V</span><span>1500 V</span></div>
+				</div>
+				<div class="control">
+					<div class="control-top"><label for="charge">Drop charge</label><output id="chargeOut">−1 e</output></div>
+					<input id="charge" type="range" min="-5" max="5" step="1" value="-1">
+					<div class="range-hints"><span>−5 e</span><span>+5 e</span></div>
+				</div>
+				<div class="control">
+					<div class="control-top"><label for="radius">Drop radius</label><output id="radiusOut">1.00 μm</output></div>
+					<input id="radius" type="range" min="0.6" max="1.6" step="0.05" value="1">
+					<div class="range-hints"><span>0.60 μm</span><span>1.60 μm</span></div>
+				</div>
+				<div class="control">
+					<div class="control-top"><label for="spacing">Plate separation</label><output id="spacingOut">5.0 mm</output></div>
+					<input id="spacing" type="range" min="3" max="8" step="0.5" value="5">
+					<div class="range-hints"><span>3 mm</span><span>8 mm</span></div>
+				</div>
+				<div class="actions">
+					<button class="primary" id="playBtn" type="button">▶ Start</button>
+					<button id="resetBtn" type="button">↺ Reset drop</button>
+				</div>
+				<div class="readout" aria-live="polite">
+					<div class="metric"><span>Electric field</span><strong id="fieldOut">2.20 × 10⁵ V/m</strong></div>
+					<div class="metric"><span>Net force</span><strong id="forceOut">0.00 × 10⁻¹⁴ N</strong></div>
+					<div class="metric"><span>Drop speed</span><strong id="speedOut">0.00 mm/s</strong></div>
+					<div class="metric"><span>Motion</span><strong id="motionOut">Balanced</strong></div>
+				</div>
+				<div class="equation">F<sub>net</sub> = qE − mg − 6πηrv<br><b>E = V / d</b> &nbsp;·&nbsp; η = 1.81 × 10⁻⁵ Pa·s</div>
+				<p class="note">The model uses Stokes drag and a spherical oil drop (density 860 kg/m³). The simulation runs faster than real time.</p>
+			</aside>
+		</section>
+	</main>
+
+	<script>
+		(() => {
+			const canvas = document.getElementById('scene');
+			const ctx = canvas.getContext('2d');
+			const $ = id => document.getElementById(id);
+			const controls = { voltage: $('voltage'), charge: $('charge'), radius: $('radius'), spacing: $('spacing') };
+			const E_CHARGE = 1.602176634e-19;
+			const RHO = 860;
+			const ETA = 1.81e-5;
+			const G = 9.81;
+			const TIME_SCALE = 12;
+			let running = false;
+			let lastTime = 0;
+			let y = 0.72;
+			let velocity = 0;
+			let width = 0;
+			let height = 0;
+			let dpr = 1;
+
+			function values() {
+				const r = Number(controls.radius.value) * 1e-6;
+				const q = Number(controls.charge.value) * E_CHARGE;
+				const distance = Number(controls.spacing.value) * 1e-3;
+				const voltage = Number(controls.voltage.value);
+				const field = voltage / distance;
+				const mass = (4 / 3) * Math.PI * r ** 3 * RHO;
+				const weight = mass * G;
+				const electric = q * field;
+				const net = electric - weight;
+				const drag = 6 * Math.PI * ETA * r;
+				return { r, q, distance, voltage, field, mass, weight, electric, net, drag };
+			}
+
+			function formatForce(force) {
+				const n = force / 1e-14;
+				return `${n < 0 ? '−' : ''}${Math.abs(n).toFixed(2)} × 10⁻¹⁴ N`;
+			}
+
+			function updateReadouts() {
+				const v = values();
+				const chargeN = Number(controls.charge.value);
+				$('voltageOut').textContent = `${v.voltage} V`;
+				$('chargeOut').textContent = `${chargeN < 0 ? '−' : chargeN > 0 ? '+' : ''}${Math.abs(chargeN)} e`;
+				$('radiusOut').textContent = `${(v.r * 1e6).toFixed(2)} μm`;
+				$('spacingOut').textContent = `${(v.distance * 1000).toFixed(1)} mm`;
+				$('fieldOut').textContent = `${(v.field / 1e5).toFixed(2)} × 10⁵ V/m`;
+				$('forceOut').textContent = formatForce(v.net);
+				$('speedOut').textContent = `${(Math.abs(velocity) * 1000).toFixed(3)} mm/s`;
+				$('motionOut').textContent = Math.abs(v.net) < v.weight * 0.035 ? 'Balanced' : v.net > 0 ? 'Rises ↑' : 'Falls ↓';
+			}
+
+			function resize() {
+				const rect = canvas.getBoundingClientRect();
+				dpr = Math.min(window.devicePixelRatio || 1, 2);
+				width = rect.width;
+				height = rect.height;
+				canvas.width = Math.round(width * dpr);
+				canvas.height = Math.round(height * dpr);
+				ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
+				draw();
+			}
+
+			function arrow(x1, y1, x2, y2, color, label) {
+				const angle = Math.atan2(y2 - y1, x2 - x1);
+				ctx.strokeStyle = color;
+				ctx.fillStyle = color;
+				ctx.lineWidth = 2;
+				ctx.beginPath(); ctx.moveTo(x1, y1); ctx.lineTo(x2, y2); ctx.stroke();
+				ctx.beginPath();
+				ctx.moveTo(x2, y2);
+				ctx.lineTo(x2 - 7 * Math.cos(angle - .45), y2 - 7 * Math.sin(angle - .45));
+				ctx.lineTo(x2 - 7 * Math.cos(angle + .45), y2 - 7 * Math.sin(angle + .45));
+				ctx.closePath(); ctx.fill();
+				ctx.font = '12px system-ui';
+				ctx.fillText(label, x2 + 7, y2 + 4);
+			}
+
+			function draw() {
+				if (!width || !height) return;
+				const v = values();
+				ctx.clearRect(0, 0, width, height);
+				const left = width * .19;
+				const right = width * .81;
+				const top = 52;
+				const bottom = height - 52;
+				const centerX = (left + right) / 2;
+
+				// Faint chamber grid
+				ctx.strokeStyle = 'rgba(126,157,190,.08)';
+				ctx.lineWidth = 1;
+				for (let x = left + 24; x < right; x += 38) {
+					ctx.beginPath(); ctx.moveTo(x, top + 8); ctx.lineTo(x, bottom - 8); ctx.stroke();
+				}
+
+				// Plate faces and terminals
+				const plateGradient = ctx.createLinearGradient(left - 10, 0, left + 8, 0);
+				plateGradient.addColorStop(0, '#42566d'); plateGradient.addColorStop(.5, '#a5b7c8'); plateGradient.addColorStop(1, '#50647a');
+				ctx.fillStyle = plateGradient;
+				ctx.fillRect(left - 8, top, 16, bottom - top);
+				ctx.fillRect(right - 8, top, 16, bottom - top);
+				ctx.fillStyle = '#d7e4f1';
+				ctx.font = 'bold 16px system-ui'; ctx.textAlign = 'center';
+				ctx.fillText(v.voltage > 0 ? '+' : '−', centerX, top - 15);
+				ctx.fillText(v.voltage > 0 ? '−' : '+', centerX, bottom + 32);
+				ctx.textAlign = 'left';
+				ctx.fillStyle = '#92a7bd'; ctx.font = '11px system-ui';
+				ctx.fillText('UPPER PLATE', left - 12, top - 25);
+				ctx.fillText('LOWER PLATE', left - 12, bottom + 47);
+
+				// Electric field lines; direction reverses with voltage polarity.
+				const fieldDown = v.voltage >= 0;
+				const fieldColor = 'rgba(84,214,223,.56)';
+				for (let x = left + 44; x < right - 22; x += 49) {
+					const start = fieldDown ? top + 21 : bottom - 21;
+					const end = fieldDown ? bottom - 21 : top + 21;
+					arrow(x, start, x, end, fieldColor, '');
+				}
+				ctx.fillStyle = '#75dce3'; ctx.font = '12px system-ui';
+				ctx.fillText(`E = ${(v.field / 1e5).toFixed(2)} × 10⁵ V/m`, left + 16, top + 20);
+
+				// Scale simulation position to the visible gap.
+				const dropY = top + 18 + y * (bottom - top - 36);
+				const radiusPx = 8 + (v.r * 1e6 - .6) * 3.3;
+				const qn = Number(controls.charge.value);
+				const dropColor = qn < 0 ? '#ffbd70' : qn > 0 ? '#8ad4ff' : '#d6c6ff';
+				const glow = ctx.createRadialGradient(centerX - 3, dropY - 4, 1, centerX, dropY, radiusPx * 2.8);
+				glow.addColorStop(0, dropColor); glow.addColorStop(.28, dropColor); glow.addColorStop(1, 'rgba(255,190,110,0)');
+				ctx.fillStyle = glow;
+				ctx.beginPath(); ctx.arc(centerX, dropY, radiusPx * 2.8, 0, Math.PI * 2); ctx.fill();
+				const bead = ctx.createRadialGradient(centerX - radiusPx * .35, dropY - radiusPx * .4, 1, centerX, dropY, radiusPx);
+				bead.addColorStop(0, '#fff3ce'); bead.addColorStop(.35, dropColor); bead.addColorStop(1, '#b36539');
+				ctx.fillStyle = bead; ctx.beginPath(); ctx.arc(centerX, dropY, radiusPx, 0, Math.PI * 2); ctx.fill();
+				ctx.strokeStyle = '#fff2d6'; ctx.lineWidth = 1; ctx.stroke();
+				ctx.fillStyle = '#e2ecf6'; ctx.font = '12px system-ui';
+				ctx.fillText(`q = ${qn > 0 ? '+' : ''}${qn}e`, centerX + radiusPx + 12, dropY - 5);
+				ctx.fillStyle = '#91a5bc'; ctx.fillText(`r = ${(v.r * 1e6).toFixed(2)} μm`, centerX + radiusPx + 12, dropY + 13);
+
+				// Force arrows give a visual cue; their lengths are relative and capped.
+				const forceX = left - 58;
+				const arrowLen = Math.min(78, Math.max(12, Math.abs(v.weight) / (Math.abs(v.net) + v.weight) * 78));
+				arrow(forceX, dropY - 17, forceX, dropY - 17 - arrowLen, '#ffb55e', 'Fₑ');
+				arrow(forceX, dropY + 17, forceX, dropY + 17 + Math.min(62, Math.max(16, 35)), '#91a5bc', 'mg');
+
+				// Separation indicator
+				ctx.strokeStyle = '#62788f'; ctx.setLineDash([3, 4]);
+				ctx.beginPath(); ctx.moveTo(right + 29, top); ctx.lineTo(right + 29, bottom); ctx.stroke(); ctx.setLineDash([]);
+				ctx.beginPath(); ctx.moveTo(right + 22, top); ctx.lineTo(right + 36, top); ctx.moveTo(right + 22, bottom); ctx.lineTo(right + 36, bottom); ctx.stroke();
+				ctx.save(); ctx.translate(right + 47, (top + bottom) / 2); ctx.rotate(-Math.PI / 2);
+				ctx.fillStyle = '#9aacc2'; ctx.textAlign = 'center'; ctx.font = '12px system-ui';
+				ctx.fillText(`d = ${(v.distance * 1000).toFixed(1)} mm`, 0, 0); ctx.restore();
+			}
+
+			function animate(now) {
+				if (running && lastTime) {
+					const dt = Math.min((now - lastTime) / 1000, .04) * TIME_SCALE;
+					const v = values();
+					const acceleration = (v.net - v.drag * velocity) / v.mass;
+					velocity += acceleration * dt;
+					// Map physical motion into the plate gap while retaining direction and relative speed.
+					y += velocity * dt / (v.distance * 1.7);
+					if (y < .035) { y = .035; velocity = Math.max(0, velocity) * .15; }
+					if (y > .965) { y = .965; velocity = Math.min(0, velocity) * .15; }
+					updateReadouts();
+				}
+				lastTime = now;
+				draw();
+				requestAnimationFrame(animate);
+			}
+
+			Object.values(controls).forEach(input => input.addEventListener('input', () => {
+				updateReadouts(); draw();
+			}));
+			$('playBtn').addEventListener('click', () => {
+				running = !running;
+				$('playBtn').textContent = running ? 'Ⅱ Pause' : '▶ Start';
+				$('statusText').textContent = running ? 'Running' : 'Paused';
+				$('statusDot').classList.toggle('live', running);
+				lastTime = 0;
+			});
+			$('resetBtn').addEventListener('click', () => {
+				y = .72; velocity = 0; updateReadouts(); draw();
+			});
+			window.addEventListener('resize', resize);
+			updateReadouts();
+			resize();
+			requestAnimationFrame(animate);
+		})();
+	</script>
+</body>
+</html>

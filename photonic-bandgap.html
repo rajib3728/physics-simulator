@@ -1,0 +1,96 @@
+<!doctype html>
+<html lang="en">
+<head>
+	<meta charset="utf-8">
+	<meta name="viewport" content="width=device-width, initial-scale=1">
+	<title>Photonic Bandgap Simulation</title>
+	<style>
+		:root{color-scheme:dark;--bg:#08111f;--panel:#111f32;--edge:#293d56;--muted:#9aabc1;--cyan:#51e2ef;--gold:#ffcb70;--purple:#a88bff}
+		*{box-sizing:border-box}body{margin:0;background:radial-gradient(ellipse at 50% -20%,#1b3453,transparent 58%),var(--bg);color:#eaf3ff;font:15px/1.5 system-ui,Segoe UI,sans-serif}
+		main{max-width:1120px;margin:auto;padding:32px 20px 46px}h1{font-size:clamp(28px,4vw,40px);letter-spacing:-.04em;margin:0}header p{color:var(--muted);margin:5px 0 22px}.layout{display:grid;grid-template-columns:290px minmax(0,1fr);gap:17px}.panel{background:linear-gradient(145deg,#122239,#0d192a);border:1px solid var(--edge);border-radius:14px;padding:18px;box-shadow:0 12px 35px #0002}.panel h2{font-size:16px;margin:0 0 14px}.control{margin:0 0 18px}.row{display:flex;justify-content:space-between;margin-bottom:7px}.row label{font-weight:600}.value{color:var(--cyan);font-variant-numeric:tabular-nums}input{width:100%;accent-color:var(--cyan);cursor:pointer}small,.hint,.caption{color:var(--muted);font-size:12px}.buttons{display:flex;gap:8px;margin:16px 0}.buttons button{background:#18314d;color:#eef6ff;border:1px solid #35516d;border-radius:8px;padding:8px 13px;font:inherit;cursor:pointer}.buttons button:hover{border-color:var(--cyan)}.buttons .primary{background:#126071;border-color:#228999}.stats{display:grid;grid-template-columns:1fr 1fr;gap:8px}.stat{padding:10px;border:1px solid var(--edge);border-radius:8px}.stat span{display:block;color:var(--muted);font-size:11px;text-transform:uppercase;letter-spacing:.06em}.stat strong{font-size:18px}.visual{min-width:0}.canvasbox{overflow:hidden;border:1px solid var(--edge);border-radius:9px;background:#08121f}.canvasbox canvas{display:block;width:100%;height:auto}.visual h2:not(:first-child){margin-top:19px}.caption{margin:8px 1px 0}.hint{margin:13px 0 0}.legend{display:flex;gap:15px;flex-wrap:wrap;margin-top:8px;color:var(--muted);font-size:12px}.dot{display:inline-block;width:9px;height:9px;border-radius:50%;margin-right:5px}
+		@media(max-width:780px){main{padding:23px 13px}.layout{grid-template-columns:1fr}.visual{order:0}.controls{order:1}}
+	</style>
+</head>
+<body>
+<main>
+	<header><h1>Photonic Bandgap Lab</h1><p>See how a periodic dielectric stack reflects selected frequencies of light.</p></header>
+	<div class="layout">
+		<aside class="panel controls">
+			<h2>Stack parameters</h2>
+			<div class="control"><div class="row"><label for="index">High refractive index</label><span class="value" id="indexValue"></span></div><input id="index" type="range" min="1.2" max="3" step="0.05" value="2.2"><small>Low-index layers and surrounding medium: n = 1.00</small></div>
+			<div class="control"><div class="row"><label for="pairs">Layer pairs</label><span class="value" id="pairsValue"></span></div><input id="pairs" type="range" min="2" max="14" step="1" value="7"></div>
+			<div class="control"><div class="row"><label for="freq">Probe frequency</label><span class="value" id="freqValue"></span></div><input id="freq" type="range" min="0.45" max="1.65" step="0.01" value="1"><small>Normalized to the quarter-wave design frequency f₀</small></div>
+			<div class="buttons"><button class="primary" id="toggle">Pause animation</button><button id="reset">Reset</button></div>
+			<div class="stats"><div class="stat"><span>Reflectance</span><strong id="rValue">—</strong></div><div class="stat"><span>Transmittance</span><strong id="tValue">—</strong></div></div>
+			<p class="hint">The highlighted spectrum region indicates reflectance above 90%.</p>
+		</aside>
+		<section class="panel visual">
+			<h2>Wave interacting with the stack</h2>
+			<div class="canvasbox"><canvas id="wave" width="850" height="280" aria-label="Animated incident, reflected and transmitted waves"></canvas></div>
+			<div class="legend"><span><i class="dot" style="background:#51e2ef"></i>incident / transmitted</span><span><i class="dot" style="background:#ffcb70"></i>reflected</span><span><i class="dot" style="background:#a88bff"></i>high-index layer</span></div>
+			<h2>Reflectance spectrum</h2>
+			<div class="canvasbox"><canvas id="plot" width="850" height="220" aria-label="Reflectance against normalized frequency"></canvas></div>
+			<p class="caption">Calculated with a normal-incidence transfer matrix; layer optical thickness is quarter-wave at f = f₀.</p>
+		</section>
+	</div>
+</main>
+<script>
+(() => {
+	const $ = id => document.getElementById(id);
+	const index = $('index'), pairs = $('pairs'), freq = $('freq');
+	const wave = $('wave'), plot = $('plot'), wc = wave.getContext('2d'), pc = plot.getContext('2d');
+	let playing = true, elapsed = 0, last = 0;
+	const clamp = (x,a,b) => Math.max(a,Math.min(b,x));
+	const cadd=(a,b)=>[a[0]+b[0],a[1]+b[1]], cmul=(a,b)=>[a[0]*b[0]-a[1]*b[1],a[0]*b[1]+a[1]*b[0]];
+	function reflectance(f,nH,count){
+		let a=[1,0],b=[0,0],c=[0,0],d=[1,0];
+		for(let k=0;k<count;k++) for(const n of [nH,1]){
+			const delta=Math.PI*f/2, co=Math.cos(delta), si=Math.sin(delta), off=[0,si/n], low=[0,si*n];
+			[a,b,c,d]=[cadd(cmul(a,[co,0]),cmul(b,low)),cadd(cmul(a,off),cmul(b,[co,0])),cadd(cmul(c,[co,0]),cmul(d,low)),cadd(cmul(c,off),cmul(d,[co,0]))];
+		}
+		const B=cadd(a,b), C=cadd(c,d), den=cadd(B,C), num=[B[0]-C[0],B[1]-C[1]];
+		const norm=z=>z[0]*z[0]+z[1]*z[1];
+		return clamp(norm(num)/Math.max(norm(den),1e-14),0,1);
+	}
+	function renderPlot(){
+		const w=plot.width,h=plot.height,L=49,R=15,T=12,B=32,pw=w-L-R,ph=h-T-B;
+		pc.clearRect(0,0,w,h);pc.fillStyle='#08121f';pc.fillRect(0,0,w,h);
+		const x=f=>L+(f-.45)/1.2*pw,y=v=>T+(1-v)*ph;
+		pc.font='12px system-ui';pc.textAlign='right';pc.textBaseline='middle';
+		for(let v=0;v<=1.001;v+=.25){pc.strokeStyle='#203149';pc.beginPath();pc.moveTo(L,y(v));pc.lineTo(w-R,y(v));pc.stroke();pc.fillStyle='#9aabc1';pc.fillText(Math.round(v*100)+'%',L-7,y(v));}
+		for(let f=.5;f<=1.5001;f+=.25){pc.strokeStyle='#203149';pc.beginPath();pc.moveTo(x(f),T);pc.lineTo(x(f),h-B);pc.stroke();pc.textAlign='center';pc.textBaseline='top';pc.fillStyle='#9aabc1';pc.fillText(f.toFixed(2),x(f),h-B+7);}
+		const pts=[];for(let i=0;i<=300;i++){const f=.45+1.2*i/300;pts.push([x(f),y(reflectance(f,+index.value,+pairs.value))]);}
+		pc.beginPath();pc.moveTo(pts[0][0],y(.9));for(const p of pts)pc.lineTo(p[0],p[1]);pc.lineTo(pts[pts.length-1][0],y(.9));pc.closePath();pc.fillStyle='rgba(81,226,239,.08)';pc.fill();
+		pc.beginPath();pts.forEach((p,i)=>i?pc.lineTo(p[0],p[1]):pc.moveTo(p[0],p[1]));pc.strokeStyle='#51e2ef';pc.lineWidth=2.5;pc.stroke();
+		pc.setLineDash([4,4]);pc.strokeStyle='#ffcb70';pc.beginPath();pc.moveTo(x(+freq.value),T);pc.lineTo(x(+freq.value),h-B);pc.stroke();pc.setLineDash([]);
+		pc.fillStyle='#c8d8eb';pc.textAlign='center';pc.textBaseline='bottom';pc.fillText('Normalized frequency (f / f₀)',L+pw/2,h-1);
+	}
+	function renderWave(R){
+		const w=wave.width,h=wave.height,left=35,right=w-30,top=52,bottom=222,stackL=w*.36,stackR=w*.68,n=+pairs.value;
+		wc.clearRect(0,0,w,h);wc.fillStyle='#08121f';wc.fillRect(0,0,w,h);
+		wc.fillStyle='#101d30';wc.fillRect(stackL,top,stackR-stackL,bottom-top);
+		const lw=(stackR-stackL)/(2*n);
+		for(let i=0;i<2*n;i++){wc.fillStyle=i%2===0?'rgba(168,139,255,.52)':'rgba(81,226,239,.15)';wc.fillRect(stackL+i*lw,top,lw,bottom-top);wc.strokeStyle='#50627a';wc.strokeRect(stackL+i*lw,top,lw,bottom-top);}
+		wc.font='12px system-ui';wc.fillStyle='#9aabc1';wc.textAlign='left';wc.fillText('AIR',left,top-12);wc.textAlign='right';wc.fillText('AIR',right,bottom+17);
+		wc.fillStyle='#d5c9ff';wc.textAlign='center';wc.fillText('nH '+(+index.value).toFixed(2),stackL+lw/2,top+16);wc.fillStyle='#a9eaf0';wc.fillText('nL 1.00',stackL+lw*1.5,top+16);
+		const omega=2*Math.PI*+freq.value, amp=32;
+		function draw(x1,x2,fn,color,alpha=1){wc.beginPath();for(let x=x1;x<=x2;x+=2){const yy=143-amp*fn(x);x===x1?wc.moveTo(x,yy):wc.lineTo(x,yy);}wc.globalAlpha=alpha;wc.strokeStyle=color;wc.lineWidth=2.4;wc.stroke();wc.globalAlpha=1;}
+		draw(left,stackL,x=>Math.sin(omega*(stackL-x)/95-elapsed),'#51e2ef',.85);
+		draw(left,stackL,x=>Math.sqrt(R)*Math.sin(omega*(x-stackL)/95-elapsed+.7),'#ffcb70');
+		draw(stackR,right,x=>Math.sqrt(1-R)*Math.sin(omega*(x-stackR)/95-elapsed-.5),'#51e2ef',.9);
+		wc.strokeStyle='#40516a';wc.beginPath();wc.moveTo(left,143);wc.lineTo(right,143);wc.stroke();
+		wc.fillStyle='#d5e5f7';wc.textAlign='left';wc.fillText('Incident',left,h-12);wc.textAlign='center';wc.fillText('Reflected',stackL-43,h-12);wc.textAlign='right';wc.fillText('Transmitted',right,h-12);
+	}
+	function update(){
+		$('indexValue').textContent=(+index.value).toFixed(2);$('pairsValue').textContent=pairs.value;$('freqValue').textContent=(+freq.value).toFixed(2)+' f₀';
+		const r=reflectance(+freq.value,+index.value,+pairs.value);$('rValue').textContent=(r*100).toFixed(1)+'%';$('tValue').textContent=((1-r)*100).toFixed(1)+'%';renderPlot();renderWave(r);
+	}
+	[index,pairs,freq].forEach(el=>el.addEventListener('input',update));
+	$('toggle').addEventListener('click',()=>{playing=!playing;$('toggle').textContent=playing?'Pause animation':'Play animation';});
+	$('reset').addEventListener('click',()=>{index.value='2.2';pairs.value='7';freq.value='1';elapsed=0;update();});
+	function frame(t){if(last&&playing)elapsed+=(t-last)/1000*2.2;last=t;renderWave(reflectance(+freq.value,+index.value,+pairs.value));requestAnimationFrame(frame);}
+	update();requestAnimationFrame(frame);
+})();
+</script>
+</body>
+</html>

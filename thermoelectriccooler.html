@@ -1,0 +1,197 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+	<meta charset="UTF-8">
+	<meta name="viewport" content="width=device-width, initial-scale=1.0">
+	<meta name="theme-color" content="#101827">
+	<title>Thermoelectric Cooler | Interactive Simulation</title>
+	<style>
+		:root {
+			color-scheme: dark;
+			--bg: #101827;
+			--panel: #182337;
+			--muted: #9cadc4;
+			--text: #edf4ff;
+			--cyan: #45d9ff;
+			--pink: #ff6b77;
+			--gold: #ffc96a;
+		}
+		* { box-sizing: border-box; }
+		body {
+			min-height: 100vh;
+			margin: 0;
+			padding: 32px 18px;
+			color: var(--text);
+			background: radial-gradient(ellipse at 50% 0%, #233450 0, var(--bg) 58%);
+			font: 15px/1.5 system-ui, -apple-system, Segoe UI, sans-serif;
+		}
+		main { width: min(940px, 100%); margin: auto; }
+		header { text-align: center; margin: 0 auto 25px; }
+		h1 { margin: 0 0 7px; font-size: clamp(1.7rem, 4vw, 2.45rem); letter-spacing: -.04em; }
+		header p { margin: 0; color: var(--muted); }
+		.layout { display: grid; grid-template-columns: minmax(0, 1.65fr) minmax(245px, .8fr); gap: 18px; }
+		.card { border: 1px solid #ffffff15; border-radius: 17px; background: #182337eF; box-shadow: 0 18px 50px #0003; }
+		.simulation { padding: 20px; overflow: hidden; }
+		.stage {
+			position: relative; min-height: 380px; display: grid; place-items: center;
+			overflow: hidden; border-radius: 12px;
+			background: radial-gradient(ellipse at 50% 53%, #273650 0, #151f30 66%);
+		}
+		.device { position: relative; width: min(350px, 82%); height: 224px; filter: drop-shadow(0 16px 18px #0006); }
+		.plate { position: absolute; left: 0; right: 0; height: 24px; border: 1px solid #ffffff35; z-index: 2; }
+		.plate.cold { top: 0; border-radius: 8px 8px 2px 2px; background: linear-gradient(90deg, #1d8fba, #51dcff, #1689b5); box-shadow: 0 0 26px #45d9ff45; }
+		.plate.hot { bottom: 0; border-radius: 2px 2px 8px 8px; background: linear-gradient(90deg, #bc4b50, #ff9270, #c44a54); box-shadow: 0 0 26px #ff6b7740; }
+		.legs { position: absolute; top: 24px; bottom: 24px; left: 8%; right: 8%; display: flex; justify-content: space-around; align-items: stretch; }
+		.leg { position: relative; width: 31%; overflow: hidden; border: 1px solid #ffffff35; }
+		.leg.n { background: linear-gradient(100deg, #127c9f, #20bad1 48%, #08708f); }
+		.leg.p { background: linear-gradient(100deg, #a23d5f, #ed6685 48%, #963855); }
+		.leg ins { position: absolute; inset: 0; opacity: .14; background-image: radial-gradient(#fff 1px, transparent 1.6px); background-size: 13px 13px; }
+		.leg-label { position: absolute; inset: 0; display: grid; place-items: center; font-size: 23px; font-weight: 800; color: #fff; text-shadow: 0 2px 8px #0008; }
+		.particle { position: absolute; left: 15%; top: -9px; width: 8px; height: 8px; border-radius: 50%; background: #e8fbff; box-shadow: 0 0 10px 3px #8df4ff; animation: flow var(--duration, 1.8s) linear infinite; }
+		.leg.p .particle { width: 7px; height: 7px; background: #fff0bf; box-shadow: 0 0 9px 3px #ffc96a; animation-direction: reverse; }
+		@keyframes flow { to { transform: translateY(190px); } }
+		.heat { position: absolute; z-index: 3; font-size: 23px; font-weight: 800; animation: drift 1.8s ease-in-out infinite alternate; }
+		.heat.cold { left: 16%; top: -47px; color: var(--cyan); }
+		.heat.hot { right: 17%; bottom: -48px; color: var(--pink); }
+		@keyframes drift { to { transform: translateY(-9px); opacity: .45; } }
+		.wire { position: absolute; height: 28px; width: 55%; left: 22.5%; top: -28px; border: 3px solid #c0cede; border-bottom: 0; border-radius: 14px 14px 0 0; }
+		.current-dot { position: absolute; top: -34px; left: 30%; color: var(--gold); animation: wireflow 1.4s linear infinite; }
+		@keyframes wireflow { to { left: 67%; } }
+		.labels { display: flex; justify-content: space-between; gap: 12px; margin: 15px 3px 0; color: var(--muted); font-size: .88rem; }
+		.labels strong { display: block; color: var(--text); font-size: .98rem; }
+		.labels .right { text-align: right; }
+		.side { padding: 20px; }
+		.side h2 { margin: 0 0 17px; font-size: 1.12rem; }
+		.readings { display: grid; grid-template-columns: 1fr 1fr; gap: 10px; }
+		.reading { padding: 12px; border-radius: 11px; background: #ffffff08; border: 1px solid #ffffff0d; }
+		.reading span { display: block; color: var(--muted); font-size: .78rem; }
+		.reading strong { font-size: 1.25rem; font-variant-numeric: tabular-nums; }
+		.reading.cold strong { color: var(--cyan); }
+		.reading.hot strong { color: var(--pink); }
+		.control { margin-top: 21px; }
+		.control label { display: flex; justify-content: space-between; gap: 8px; margin-bottom: 8px; font-weight: 650; }
+		output { color: var(--gold); font-variant-numeric: tabular-nums; }
+		input[type="range"] { width: 100%; accent-color: var(--cyan); cursor: pointer; }
+		.scale { display: flex; justify-content: space-between; color: var(--muted); font-size: .76rem; }
+		.buttons { display: flex; gap: 9px; margin-top: 19px; }
+		button { flex: 1; padding: 10px 12px; border: 1px solid #ffffff22; border-radius: 9px; color: var(--text); background: #26364e; font: inherit; font-weight: 650; cursor: pointer; }
+		button:hover { background: #324763; }
+		button:focus-visible, input:focus-visible { outline: 2px solid var(--cyan); outline-offset: 3px; }
+		.explanation { margin-top: 17px; padding: 12px; border-left: 3px solid var(--cyan); border-radius: 5px; background: #45d9ff0a; color: #bdcbe0; font-size: .84rem; }
+		.explanation b { color: var(--text); }
+		.key { display: flex; gap: 14px; justify-content: center; margin-top: 14px; color: var(--muted); font-size: .8rem; }
+		.key span { display: inline-flex; align-items: center; gap: 6px; }
+		.swatch { width: 9px; height: 9px; border-radius: 50%; background: var(--cyan); }
+		.swatch.p { background: #ed6685; }
+		.paused .particle, .paused .heat, .paused .current-dot { animation-play-state: paused; }
+		@media (max-width: 700px) { .layout { grid-template-columns: 1fr; } .stage { min-height: 340px; } }
+		@media (prefers-reduced-motion: reduce) { *, *::before, *::after { animation-duration: .01ms !important; animation-iteration-count: 1 !important; scroll-behavior: auto !important; } }
+	</style>
+</head>
+<body>
+	<main>
+		<header>
+			<h1>Thermoelectric Cooler</h1>
+			<p>Explore how electric current moves heat through a Peltier module.</p>
+		</header>
+		<div class="layout">
+			<section class="card simulation" aria-label="Animated thermoelectric cooler diagram">
+				<div class="stage" id="stage">
+					<div class="device" aria-hidden="true">
+						<div class="wire"><span class="current-dot">➤</span></div>
+						<div class="plate cold"></div>
+						<div class="legs">
+							<div class="leg n"><ins></ins><span class="leg-label">N</span></div>
+							<div class="leg p"><ins></ins><span class="leg-label">P</span></div>
+							<div class="leg n"><ins></ins><span class="leg-label">N</span></div>
+						</div>
+						<div class="plate hot"></div>
+						<span class="heat cold">−Q<sub>c</sub></span>
+						<span class="heat hot">+Q<sub>h</sub></span>
+					</div>
+				</div>
+				<div class="labels">
+					<div><strong>Cold side</strong>Heat is absorbed</div>
+					<div class="right"><strong>Hot side</strong>Heat is released</div>
+				</div>
+				<div class="key" aria-label="Semiconductor legend"><span><i class="swatch"></i>N-type leg</span><span><i class="swatch p"></i>P-type leg</span><span>● Charge carriers</span></div>
+			</section>
+
+			<aside class="card side" aria-label="Simulation controls">
+				<h2>Live readings</h2>
+				<div class="readings" aria-live="polite">
+					<div class="reading cold"><span>Cold plate</span><strong id="coldTemp">12.0 °C</strong></div>
+					<div class="reading hot"><span>Hot plate</span><strong id="hotTemp">38.0 °C</strong></div>
+					<div class="reading"><span>Current</span><strong id="currentRead">2.0 A</strong></div>
+					<div class="reading"><span>Heat moved</span><strong id="heatRead">18 W</strong></div>
+				</div>
+				<div class="control">
+					<label for="current">Drive current <output id="currentOut">2.0 A</output></label>
+					<input id="current" type="range" min="0.5" max="5" step="0.1" value="2" aria-label="Drive current in amperes">
+					<div class="scale"><span>0.5 A</span><span>5.0 A</span></div>
+				</div>
+				<div class="buttons">
+					<button id="pauseBtn" type="button" aria-pressed="false">Pause animation</button>
+					<button id="reverseBtn" type="button">Reverse current</button>
+				</div>
+				<div class="explanation"><b>How it works:</b> Current through alternating P- and N-type semiconductor legs carries heat from the cold plate to the hot plate. Reversing current swaps the hot and cold sides.</div>
+			</aside>
+		</div>
+	</main>
+	<script>
+		const stage = document.getElementById('stage');
+		const slider = document.getElementById('current');
+		const currentOut = document.getElementById('currentOut');
+		const currentRead = document.getElementById('currentRead');
+		const heatRead = document.getElementById('heatRead');
+		const coldTemp = document.getElementById('coldTemp');
+		const hotTemp = document.getElementById('hotTemp');
+		const pauseBtn = document.getElementById('pauseBtn');
+		const reverseBtn = document.getElementById('reverseBtn');
+		let reversed = false;
+
+		function updateSimulation() {
+			const current = Number(slider.value);
+			const intensity = current / 2;
+			const cold = 22 - 5 * intensity;
+			const hot = 28 + 5 * intensity;
+			const heat = Math.max(0, 12 * intensity - 2 * intensity * intensity);
+			currentOut.value = `${current.toFixed(1)} A`;
+			currentRead.textContent = `${current.toFixed(1)} A`;
+			heatRead.textContent = `${heat.toFixed(0)} W`;
+			coldTemp.textContent = `${(reversed ? hot : cold).toFixed(1)} °C`;
+			hotTemp.textContent = `${(reversed ? cold : hot).toFixed(1)} °C`;
+			document.querySelectorAll('.particle').forEach(particle => {
+				particle.style.setProperty('--duration', `${Math.max(.45, 2.4 / intensity)}s`);
+			});
+		}
+
+		// Add moving charge carriers to each semiconductor leg.
+		document.querySelectorAll('.leg').forEach((leg, index) => {
+			for (let i = 0; i < 5; i++) {
+				const particle = document.createElement('span');
+				particle.className = 'particle';
+				particle.style.left = `${12 + ((i * 19 + index * 13) % 76)}%`;
+				particle.style.animationDelay = `${-(i * .37 + index * .2)}s`;
+				leg.appendChild(particle);
+			}
+		});
+
+		slider.addEventListener('input', updateSimulation);
+		pauseBtn.addEventListener('click', () => {
+			const paused = stage.classList.toggle('paused');
+			pauseBtn.textContent = paused ? 'Resume animation' : 'Pause animation';
+			pauseBtn.setAttribute('aria-pressed', String(paused));
+		});
+		reverseBtn.addEventListener('click', () => {
+			reversed = !reversed;
+			stage.classList.toggle('reversed', reversed);
+			document.querySelectorAll('.particle, .current-dot').forEach(el => {
+				el.style.animationDirection = reversed ? 'reverse' : '';
+			});
+			updateSimulation();
+		});
+		updateSimulation();
+	</script>
+</body>
+</html>
