@@ -1,0 +1,69 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Zeeman Effect Simulation</title>
+<style>
+:root{color-scheme:dark;--bg:#08111f;--panel:#101d2e;--line:#26394f;--muted:#9aadc2;--cyan:#69ddff;--violet:#c39bff;--gold:#ffd477}
+*{box-sizing:border-box}body{margin:0;background:radial-gradient(ellipse at 50% 0,#17324c 0,transparent 55%),var(--bg);color:#eaf3ff;font:15px/1.5 system-ui,-apple-system,"Segoe UI",sans-serif}
+main{width:min(1080px,calc(100% - 32px));margin:35px auto}header{margin-bottom:20px}.tag{color:var(--cyan);font-size:11px;letter-spacing:.16em;text-transform:uppercase;font-weight:700}h1{font-size:clamp(28px,5vw,42px);line-height:1.1;margin:7px 0}.intro{margin:0;color:var(--muted)}
+.grid{display:grid;grid-template-columns:1.4fr 1fr;gap:15px}.card{background:linear-gradient(145deg,#122238,#0d1929);border:1px solid var(--line);border-radius:15px;overflow:hidden}.heading{display:flex;justify-content:space-between;align-items:center;gap:10px;padding:15px 18px 8px}.heading h2{font-size:14px;margin:0}.hint{font-size:11px;color:var(--muted)}canvas{display:block;width:100%}#atom{height:350px}.legend{display:flex;gap:16px;flex-wrap:wrap;padding:0 18px 16px;color:#afc0d3;font-size:11px}.legend i{display:inline-block;width:8px;height:8px;border-radius:50%;margin-right:6px}
+.side{display:grid;gap:15px;align-content:start}.controls{padding:10px 18px 18px}.row{margin:10px 0 17px}.label{display:flex;justify-content:space-between;font-size:12px;margin-bottom:7px}.label output{color:var(--cyan);font-weight:700}input{width:100%;accent-color:var(--cyan);cursor:pointer}.limits{display:flex;justify-content:space-between;color:#71869d;font-size:10px}.buttons{display:flex;gap:9px;margin:15px 0}button{background:#152a42;color:#eaf3ff;border:1px solid var(--line);border-radius:8px;padding:9px 13px;font:inherit;font-size:12px;cursor:pointer}button:hover{background:#1b3855}.primary{color:#8fe5ff;border-color:#326177}.stats{display:grid;grid-template-columns:1fr 1fr;gap:8px}.stat{padding:9px 10px;border:1px solid var(--line);border-radius:9px}.stat small{display:block;color:var(--muted);font-size:10px}.stat strong{font-size:13px;font-variant-numeric:tabular-nums}
+#spectrum{height:180px}.formula{border-top:1px solid var(--line);padding:11px 16px;color:#acbdd0;font-size:11px}.formula strong{color:#eaf3ff}.note{padding:13px 17px;color:#aabbd0;font-size:12px}.note p{margin:0}.note p+p{margin-top:7px}.footer{text-align:center;color:#71869d;font-size:11px;margin-top:16px}
+@media(max-width:720px){main{margin:23px auto;width:calc(100% - 24px)}.grid{grid-template-columns:1fr}#atom{height:300px}}
+</style>
+</head>
+<body>
+<main>
+	<header><div class="tag">Interactive physics lab</div><h1>The Zeeman Effect</h1><p class="intro">Explore how a magnetic field splits atomic energy levels and spectral lines.</p></header>
+	<div class="grid">
+		<section class="card">
+			<div class="heading"><h2>Atom in a magnetic field</h2><span class="hint">Field direction: vertical</span></div>
+			<canvas id="atom" aria-label="Animated atom with magnetic field lines"></canvas>
+			<div class="legend"><span><i style="background:#69ddff"></i>Magnetic field B</span><span><i style="background:#ffd477"></i>Electron orbit</span><span><i style="background:#c39bff"></i>Emitted photon</span></div>
+		</section>
+		<div class="side">
+			<section class="card">
+				<div class="heading"><h2>Experiment controls</h2><span class="hint">Adjust parameters</span></div>
+				<div class="controls">
+					<div class="row"><div class="label"><label for="field">Magnetic field strength</label><output id="fieldValue">2.0 T</output></div><input id="field" type="range" min="0" max="5" step="0.1" value="2"><div class="limits"><span>0 T</span><span>5 T</span></div></div>
+					<div class="row"><div class="label"><label for="lande">Landé g-factor</label><output id="landeValue">1.00</output></div><input id="lande" type="range" min="0.5" max="2" step="0.01" value="1"><div class="limits"><span>0.50</span><span>2.00</span></div></div>
+					<div class="buttons"><button class="primary" id="toggle">❚❚ Pause</button><button id="reset">Reset</button></div>
+					<div class="stats"><div class="stat"><small>Adjacent energy shift</small><strong id="energy">0.116 meV</strong></div><div class="stat"><small>Wavelength shift*</small><strong id="wave">0.093 nm</strong></div></div>
+				</div>
+			</section>
+			<section class="card"><div class="heading"><h2>Energy levels &amp; spectrum</h2><span class="hint">Δm = −1, 0, +1</span></div><canvas id="spectrum" aria-label="Diagram of split energy levels and spectral lines"></canvas><div class="formula"><strong>Zeeman shift:</strong> ΔE = m<sub>J</sub> g<sub>J</sub> μ<sub>B</sub> B &nbsp;·&nbsp; μ<sub>B</sub> = 5.788 × 10<sup>−5</sup> eV/T</div></section>
+			<aside class="card note"><p><strong>Observe:</strong> At zero field, the transitions overlap. Increasing B separates them into a triplet.</p><p>*Illustrative shift around a 500 nm reference line. Real atoms may have more complex patterns.</p></aside>
+		</div>
+	</div>
+	<div class="footer">Simplified normal Zeeman effect model · Interactive visualization</div>
+</main>
+<script>
+(() => {
+	const field=document.querySelector('#field'), lande=document.querySelector('#lande');
+	const atom=document.querySelector('#atom'), spectrum=document.querySelector('#spectrum');
+	let t=0,playing=true;
+	function canvasSize(c){const r=c.getBoundingClientRect(),d=Math.min(devicePixelRatio||1,2),x=c.getContext('2d');c.width=Math.round(r.width*d);c.height=Math.round(r.height*d);x.setTransform(d,0,0,d,0,0);return{x,w:r.width,h:r.height}}
+	function line(x,a,b,c,d,color,width=1){x.beginPath();x.moveTo(a,b);x.lineTo(c,d);x.strokeStyle=color;x.lineWidth=width;x.lineCap='round';x.stroke()}
+	function drawAtom(){const {x,w,h}=canvasSize(atom);if(!w)return;const B=+field.value,cx=w*.51,cy=h*.52,rx=Math.min(w*.2,105),ry=Math.min(h*.25,76);x.clearRect(0,0,w,h);
+		for(let i=0;i<34;i++){x.fillStyle=`rgba(180,210,239,${.12+(i%3)*.035})`;x.fillRect((i*97+21)%w,(i*53+13)%h,1.4,1.4)}
+		const n=Math.max(2,Math.floor(w/75));for(let i=0;i<n;i++){const px=24+i*(w-48)/Math.max(1,n-1);x.setLineDash([5,7]);line(x,px,24,px,h-22,`rgba(105,221,255,${.2+B*.06})`,1.2);x.setLineDash([]);x.beginPath();x.moveTo(px,40);x.lineTo(px,50);x.moveTo(px-3,46);x.lineTo(px,50);x.lineTo(px+3,46);x.strokeStyle='rgba(105,221,255,.8)';x.stroke()}
+		x.fillStyle='#69ddff';x.font='12px system-ui';x.fillText('B',12,25);
+		x.save();x.translate(cx,cy);x.rotate(-.27);x.beginPath();x.ellipse(0,0,rx,ry,0,0,Math.PI*2);x.strokeStyle='rgba(255,212,119,.75)';x.lineWidth=1.5;x.stroke();x.restore();
+		const glow=x.createRadialGradient(cx,cy,1,cx,cy,25);glow.addColorStop(0,'#ffe2a1');glow.addColorStop(.25,'rgba(255,196,105,.45)');glow.addColorStop(1,'rgba(255,196,105,0)');x.fillStyle=glow;x.beginPath();x.arc(cx,cy,25,0,7);x.fill();x.fillStyle='#fff0c8';x.beginPath();x.arc(cx,cy,4,0,7);x.fill();
+		const a=t*(.9+B*.07),ex=cx+Math.cos(a)*rx,ey=cy+Math.sin(a)*ry;x.shadowBlur=15;x.shadowColor='#ffd477';x.fillStyle='#ffe6ad';x.beginPath();x.arc(ex,ey,5,0,7);x.fill();x.shadowBlur=0;x.fillStyle='#dce8f5';x.font='10px system-ui';x.textAlign='center';x.fillText('electron',ex,ey-12);
+		if(B>.05){const p=(t*.45)%1,px=cx+rx+20+p*Math.max(20,w*.17),py=cy-20-Math.sin(p*Math.PI)*25;x.shadowBlur=12;x.shadowColor='#c39bff';x.fillStyle=`rgba(195,155,255,${.4+(1-p)*.6})`;x.beginPath();x.arc(px,py,4,0,7);x.fill();x.shadowBlur=0}
+		x.fillStyle='#91a5bd';x.font='10px system-ui';x.fillText(B<.05?'No splitting at B = 0':`Field strength  ${B.toFixed(1)} T`,cx,h-10);x.textAlign='left';
+	}
+	function drawSpectrum(){const {x,w,h}=canvasSize(spectrum);if(!w)return;const B=+field.value,g=+lande.value,left=45,right=w-17,cx=left+(right-left)*.52,shift=Math.min(40,B*g*8),yu=37,yl=88;x.clearRect(0,0,w,h);x.font='10px system-ui';x.fillStyle='#91a5bd';x.fillText('Upper state',7,yu+4);x.fillText('Lower state',7,yl+4);line(x,left,yl,right,yl,'rgba(226,238,251,.65)',1.5);const colors=['#79dfff','#e4efff','#d3a0ff'];
+		[-shift,0,shift].forEach((o,i)=>{const xx=cx+o;line(x,xx-25,yu,xx+25,yu,colors[i],2.4);x.setLineDash([3,3]);line(x,xx,yu+5,xx,yl-3,colors[i],1);x.setLineDash([]);x.textAlign='center';x.fillStyle=colors[i];x.fillText(['m = −1','m = 0','m = +1'][i],xx,yu-9)});x.fillStyle='#91a5bd';x.fillText('Energy levels',cx,17);
+		const ay=151,al=31,ar=w-15,sc=(al+ar)/2,sep=Math.min((ar-al)*.29,B*g*7.5);line(x,al,ay,ar,ay,'rgba(159,190,224,.35)');x.textAlign='left';x.fillStyle='#91a5bd';x.fillText('Emission spectrum',al,124);[sc-sep,sc,sc+sep].forEach((xx,i)=>{const gr=x.createLinearGradient(0,ay-45,0,ay);gr.addColorStop(0,'rgba(0,0,0,0)');gr.addColorStop(1,colors[i]);x.fillStyle=gr;x.fillRect(xx-1.3,ay-45,2.6,45);x.beginPath();x.arc(xx,ay,2.5,0,7);x.fillStyle=colors[i];x.fill()});x.textAlign='left';x.fillStyle='#71869d';x.fillText('shorter λ',al,h-3);x.textAlign='right';x.fillText('longer λ',ar,h-3);
+	}
+	function update(){const B=+field.value,g=+lande.value;document.querySelector('#fieldValue').value=`${B.toFixed(1)} T`;document.querySelector('#landeValue').value=g.toFixed(2);const de=.0578838*g*B;document.querySelector('#energy').textContent=`${de.toFixed(3)} meV`;document.querySelector('#wave').textContent=`${((500*500/1239.84)*(de/1000)).toFixed(3)} nm`;drawSpectrum()}
+	function frame(){if(playing)t+=1/60;drawAtom();requestAnimationFrame(frame)}
+	field.addEventListener('input',update);lande.addEventListener('input',update);document.querySelector('#toggle').addEventListener('click',e=>{playing=!playing;e.currentTarget.textContent=playing?'❚❚ Pause':'▶ Resume'});document.querySelector('#reset').addEventListener('click',()=>{field.value=2;lande.value=1;playing=true;t=0;document.querySelector('#toggle').textContent='❚❚ Pause';update()});window.addEventListener('resize',()=>{drawAtom();drawSpectrum()});update();frame();
+})();
+</script>
+</body>
+</html>

@@ -1,0 +1,52 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+	<meta charset="UTF-8">
+	<meta name="viewport" content="width=device-width, initial-scale=1">
+	<title>Tuning Fork Simulation</title>
+	<style>
+		*{box-sizing:border-box}body{margin:0;min-height:100vh;padding:28px 16px;background:#0b1220;color:#eaf1ff;font:15px system-ui,sans-serif;display:grid;place-items:center}.app{width:min(900px,100%)}h1{margin:0;font-size:clamp(26px,5vw,38px)}.sub{color:#9eacc2;margin:5px 0 20px}.panel{display:grid;grid-template-columns:minmax(0,1.5fr) minmax(230px,.8fr);border:1px solid #26344c;border-radius:16px;background:#111b2d;overflow:hidden;box-shadow:0 20px 60px #0005}.stage{position:relative;min-height:390px;background:radial-gradient(ellipse,#172b44,#0e1728 70%)}canvas{display:block;width:100%;height:390px}.tag{position:absolute;top:15px;left:17px;color:#90a4bf;font-size:11px;text-transform:uppercase;letter-spacing:.13em}.controls{padding:24px;border-left:1px solid #26344c}.controls h2{margin:0 0 22px;font-size:17px}.row{margin:20px 0}.rowhead{display:flex;justify-content:space-between;margin-bottom:9px;color:#c6d2e5;font-size:13px}output{color:#69ddfa;font-weight:700}input{width:100%;accent-color:#69ddfa;cursor:pointer}button{width:100%;padding:11px;margin-top:8px;border:1px solid #33445f;border-radius:9px;background:#1a2941;color:#eef6ff;font:inherit;font-weight:650;cursor:pointer}button:hover{background:#263a58}.primary{color:#06131d;border:0;background:linear-gradient(110deg,#69ddfa,#9ab9ff)}.status{margin-top:15px;color:#9eacc2;font-size:12px}.dot{display:inline-block;width:7px;height:7px;border-radius:50%;background:#68778d;margin-right:7px}.dot.on{background:#72efbc;box-shadow:0 0 10px #72efbc}.stats{display:grid;grid-template-columns:1fr 1fr;gap:8px;margin-top:19px}.stat{padding:10px;border:1px solid #26344c;border-radius:9px;background:#0d1728;color:#93a3bb;font-size:11px}.stat b{display:block;color:#eaf1ff;font-size:14px;margin-top:3px}.explain{margin:13px 0 0;padding:14px 17px;border:1px solid #26344c;border-radius:12px;background:#111b2d;color:#9eacc2;font-size:12px}.explain b{color:#d5e0f0}@media(max-width:650px){.panel{grid-template-columns:1fr}.stage,canvas{height:320px;min-height:320px}.controls{border-left:0;border-top:1px solid #26344c}.controls{padding:20px}}
+	</style>
+</head>
+<body>
+	<main class="app">
+		<h1>Tuning Fork</h1>
+		<p class="sub">An interactive look at vibration and sound waves</p>
+		<section class="panel">
+			<div class="stage"><span class="tag">Vibration · wave propagation</span><canvas id="scene" aria-label="Animated tuning fork"></canvas></div>
+			<aside class="controls">
+				<h2>Simulation controls</h2>
+				<div class="row"><div class="rowhead"><label for="freq">Frequency</label><output id="freqOut">440 Hz</output></div><input id="freq" type="range" min="180" max="880" value="440"></div>
+				<div class="row"><div class="rowhead"><label for="amp">Amplitude</label><output id="ampOut">60%</output></div><input id="amp" type="range" min="10" max="100" value="60"></div>
+				<button class="primary" id="play">▶ Start vibration</button>
+				<button id="audio">♫ Enable sound</button>
+				<div class="status"><span class="dot" id="dot"></span><span id="status">Paused · ready to play</span></div>
+				<div class="stats"><div class="stat">Period<b id="period">2.27 ms</b></div><div class="stat">Wave type<b>Longitudinal</b></div></div>
+			</aside>
+		</section>
+		<p class="explain"><b>Observe:</b> The prongs move in opposite directions. Their vibrations create pressure waves in the air. Higher frequency means a shorter period.</p>
+	</main>
+	<script>
+		(()=>{
+			const canvas=document.querySelector('#scene'),ctx=canvas.getContext('2d');
+			const freq=document.querySelector('#freq'),amp=document.querySelector('#amp');
+			let w=0,h=0,dpr=1,running=false,phase=0,last=0,audioCtx=null,osc=null,gain=null,sound=false;
+			function resize(){const r=canvas.getBoundingClientRect();w=r.width;h=r.height;dpr=Math.min(devicePixelRatio||1,2);canvas.width=w*dpr;canvas.height=h*dpr;ctx.setTransform(dpr,0,0,dpr,0,0);draw()}
+			function draw(){if(!w)return;ctx.clearRect(0,0,w,h);const compact=w<440,cx=w*.51,top=h*.22,bottom=h*.75,spread=Math.min(w*.11,compact?34:49),v=running?Number(amp.value)/100*9*Math.sin(phase):0;
+				const glow=ctx.createRadialGradient(cx,h*.48,2,cx,h*.48,w*.55);glow.addColorStop(0,'#1d456322');glow.addColorStop(1,'#0b122000');ctx.fillStyle=glow;ctx.fillRect(0,0,w,h);
+				if(running){const gap=22+(880-Number(freq.value))/35;for(let i=0;i<9;i++){const radius=(phase*18+i*gap)%(w*.72)+15;ctx.beginPath();ctx.ellipse(cx,top+36,radius,radius*.55,0,0,Math.PI*2);ctx.strokeStyle=`rgba(92,218,250,${.17*(1-radius/(w*.85))})`;ctx.lineWidth=1;ctx.stroke()}}
+				ctx.lineCap='round';ctx.lineJoin='round';ctx.lineWidth=compact?15:19;ctx.shadowColor='#69ddfa66';ctx.shadowBlur=15;
+				const metal=ctx.createLinearGradient(cx-spread-15,0,cx+spread+15,0);metal.addColorStop(0,'#647b9f');metal.addColorStop(.25,'#e1efff');metal.addColorStop(.5,'#8199ba');metal.addColorStop(.78,'#f1f7ff');metal.addColorStop(1,'#647b9f');ctx.strokeStyle=metal;
+				ctx.beginPath();ctx.moveTo(cx,bottom);ctx.lineTo(cx,top+39);ctx.moveTo(cx,top+39);ctx.lineTo(cx-spread+v,top);ctx.moveTo(cx,top+39);ctx.lineTo(cx+spread-v,top);ctx.stroke();ctx.shadowBlur=0;
+				ctx.fillStyle='#bdcfe7';ctx.beginPath();ctx.ellipse(cx,bottom,compact?31:39,7,0,0,Math.PI*2);ctx.fill();ctx.setLineDash([3,5]);ctx.strokeStyle='#a68bff99';ctx.beginPath();ctx.moveTo(cx,top);ctx.lineTo(cx,top-23);ctx.stroke();ctx.setLineDash([]);
+				ctx.textAlign='center';ctx.font='12px system-ui';ctx.fillStyle='#bbaaff';ctx.fillText(running?'← vibrating prongs →':'prongs at rest',cx,top-30);ctx.font='11px system-ui';ctx.fillStyle='#91a1bb';ctx.fillText('handle',cx,bottom+26)
+			}
+			function update(){const hz=Number(freq.value);document.querySelector('#freqOut').value=hz+' Hz';document.querySelector('#ampOut').value=amp.value+'%';document.querySelector('#period').textContent=(1000/hz).toFixed(2)+' ms';if(osc)osc.frequency.setTargetAtTime(hz,audioCtx.currentTime,.03);if(gain&&sound)gain.gain.setTargetAtTime(Number(amp.value)/100*.12,audioCtx.currentTime,.03);draw()}
+			function frame(t){const dt=last?Math.min((t-last)/1000,.05):0;last=t;if(running)phase+=dt*Number(freq.value)/12;draw();requestAnimationFrame(frame)}
+			document.querySelector('#play').addEventListener('click',e=>{running=!running;e.currentTarget.textContent=running?'Ⅱ Pause vibration':'▶ Start vibration';document.querySelector('#status').textContent=running?'Vibrating · waves propagating':'Paused · ready to play';document.querySelector('#dot').classList.toggle('on',running);draw()});
+			document.querySelector('#audio').addEventListener('click',async e=>{if(!sound){try{const AC=window.AudioContext||window.webkitAudioContext;if(!AC)throw Error();audioCtx??=new AC();if(!osc){osc=audioCtx.createOscillator();gain=audioCtx.createGain();osc.type='sine';osc.connect(gain);gain.connect(audioCtx.destination);osc.start()}await audioCtx.resume();sound=true;osc.frequency.value=Number(freq.value);gain.gain.setTargetAtTime(Number(amp.value)/100*.12,audioCtx.currentTime,.03);e.currentTarget.textContent='♫ Mute sound'}catch(_){e.currentTarget.textContent='Sound unavailable'}}else{sound=false;gain.gain.setTargetAtTime(0,audioCtx.currentTime,.03);e.currentTarget.textContent='♫ Enable sound'}});
+			freq.addEventListener('input',update);amp.addEventListener('input',update);addEventListener('resize',resize);resize();update();requestAnimationFrame(frame)
+		})();
+	</script>
+</body>
+</html>

@@ -1,0 +1,107 @@
+<!doctype html>
+<html lang="en">
+<head>
+	<meta charset="utf-8">
+	<meta name="viewport" content="width=device-width, initial-scale=1">
+	<title>Zeeman Splitting Simulation</title>
+	<style>
+		:root{color-scheme:dark;--bg:#08111f;--panel:#111e30;--line:#2b3d54;--text:#edf4ff;--muted:#a6b5c9;--cyan:#51d8f4;--purple:#bd9cff;--amber:#ffbd69}
+		*{box-sizing:border-box}body{margin:0;padding:32px 18px 48px;background:radial-gradient(ellipse at 50% -20%,#193956,var(--bg) 62%);color:var(--text);font:15px/1.5 system-ui,-apple-system,"Segoe UI",sans-serif}
+		main{max-width:1080px;margin:auto}.eyebrow{color:var(--cyan);font-size:.75rem;font-weight:700;letter-spacing:.15em;text-transform:uppercase}h1{font-size:clamp(2rem,5vw,3.2rem);line-height:1.08;letter-spacing:-.04em;margin:8px 0}.intro{color:var(--muted);max-width:700px;margin:0}
+		.controls,.panel{border:1px solid var(--line);border-radius:15px;background:linear-gradient(145deg,#14243a,#101a2a);box-shadow:0 12px 35px #0003}.controls{display:grid;grid-template-columns:minmax(220px,1fr) auto auto;gap:22px;align-items:center;margin:25px 0 18px;padding:17px 20px}.label-row{display:flex;justify-content:space-between;gap:12px;margin-bottom:7px;font-weight:650}output{color:var(--cyan);font-variant-numeric:tabular-nums}input[type=range]{width:100%;accent-color:var(--cyan);cursor:pointer}button{border:1px solid #45617c;border-radius:9px;padding:9px 16px;background:#1a334d;color:var(--text);font:inherit;font-weight:650;cursor:pointer}button:hover{background:#234666}button:focus-visible,input:focus-visible{outline:2px solid var(--cyan);outline-offset:3px}.toggle{display:flex;align-items:center;gap:8px;color:var(--muted);white-space:nowrap}.toggle input{accent-color:var(--cyan);width:17px;height:17px}
+		.charts{display:grid;grid-template-columns:1fr 1fr;gap:18px}.panel{padding:17px;min-width:0}.panel-head{display:flex;justify-content:space-between;align-items:baseline;gap:10px;margin-bottom:8px}h2{font-size:1.05rem;margin:0}.hint{font-size:.8rem;color:var(--muted)}svg{display:block;width:100%;height:auto}.legend{display:flex;flex-wrap:wrap;gap:8px 17px;color:var(--muted);font-size:.8rem;padding:4px 2px}.legend span{display:inline-flex;align-items:center;gap:7px}.swatch{width:9px;height:9px;border-radius:50%;display:inline-block}.note{margin:18px 0 0;padding:14px 17px;border-left:3px solid var(--cyan);border-radius:3px 10px 10px 3px;background:#112139;color:#c5d2e2}.note strong{color:var(--text)}.formula{color:var(--cyan);font-family:ui-monospace,Consolas,monospace}.footnote{color:var(--muted);font-size:.78rem;margin:10px 2px}
+		@media(max-width:720px){.charts{grid-template-columns:1fr}.controls{grid-template-columns:1fr auto}.field-control{grid-column:1/-1}}@media(max-width:430px){body{padding:23px 13px}.controls{grid-template-columns:1fr}.field-control{grid-column:auto}.toggle{white-space:normal}}
+		@media(prefers-reduced-motion:reduce){*,*::before,*::after{scroll-behavior:auto!important;transition:none!important}}
+	</style>
+</head>
+<body>
+<main>
+	<header><div class="eyebrow">Interactive atomic physics</div><h1>The Zeeman effect</h1><p class="intro">Explore how a magnetic field changes atomic energy levels and splits an emission line into three spectral components.</p></header>
+	<section class="controls" aria-label="Simulation controls">
+		<div class="field-control"><div class="label-row"><label for="field">Magnetic field strength</label><output id="fieldValue" for="field">5.0 T</output></div><input id="field" type="range" min="0" max="10" step="0.1" value="5" aria-label="Magnetic field strength, tesla"></div>
+		<label class="toggle"><input id="animate" type="checkbox" checked> Animate transitions</label><button id="reset" type="button">Reset</button>
+	</section>
+	<section class="charts" aria-label="Simulation diagrams">
+		<article class="panel"><div class="panel-head"><h2>Energy levels</h2><span class="hint">Magnetic quantum number m</span></div><svg id="energy" viewBox="0 0 520 300" role="img" aria-label="Energy levels before and after applying a magnetic field"></svg><div class="legend"><span><i class="swatch" style="background:var(--purple)"></i>m = −1</span><span><i class="swatch" style="background:var(--cyan)"></i>m = 0</span><span><i class="swatch" style="background:var(--amber)"></i>m = +1</span></div></article>
+		<article class="panel"><div class="panel-head"><h2>Emission spectrum</h2><span class="hint">Relative wavelength shift</span></div><svg id="spectrum" viewBox="0 0 520 300" role="img" aria-label="Emission spectrum showing three Zeeman components"></svg><div class="legend"><span><i class="swatch" style="background:var(--purple)"></i>σ− · Δm = −1</span><span><i class="swatch" style="background:var(--cyan)"></i>π · Δm = 0</span><span><i class="swatch" style="background:var(--amber)"></i>σ+ · Δm = +1</span></div></article>
+	</section>
+	<p class="note"><strong>Observe:</strong> At zero field, the transitions overlap. Raising the field separates the σ components while the π component remains at the center. The energy shift is proportional to field strength: <span class="formula">ΔE = g μ<sub>B</sub> m B</span>.</p>
+	<p class="footnote">Illustrative normal Zeeman triplet (g = 1). Splitting is shown on a relative scale; real values depend on the atom and transition.</p>
+</main>
+<script>
+(() => {
+	const field = document.querySelector('#field');
+	const output = document.querySelector('#fieldValue');
+	const animate = document.querySelector('#animate');
+	const energy = document.querySelector('#energy');
+	const spectrum = document.querySelector('#spectrum');
+	const NS = 'http://www.w3.org/2000/svg';
+	const C = {minus:'#bd9cff', zero:'#51d8f4', plus:'#ffbd69', muted:'#a6b5c9', white:'#edf4ff'};
+	function add(svg,tag,attrs={},label='') {
+		const node=document.createElementNS(NS,tag);
+		for (const [key,value] of Object.entries(attrs)) node.setAttribute(key,value);
+		if(label) node.textContent=label;
+		svg.appendChild(node); return node;
+	}
+	function label(svg,x,y,value,attrs={}) { add(svg,'text',{x,y,fill:C.muted,'font-size':12,...attrs},value); }
+	function drawEnergy(B) {
+		energy.replaceChildren();
+		const shift=B*3.1, base=224, colors=[C.minus,C.zero,C.plus], marks=['−1','0','+1'];
+		add(energy,'line',{x1:42,y1:260,x2:500,y2:260,stroke:'#40536b'});
+		add(energy,'line',{x1:42,y1:40,x2:42,y2:260,stroke:'#40536b'});
+		label(energy,19,51,'E',{fill:C.white,'font-size':14,'font-style':'italic'});
+		label(energy,135,58,'B = 0',{fill:C.white,'text-anchor':'middle','font-weight':700});
+		label(energy,376,58,`B = ${B.toFixed(1)} T`,{fill:C.white,'text-anchor':'middle','font-weight':700});
+		// At zero field both states are degenerate; the three transitions coincide.
+		add(energy,'line',{x1:79,y1:base,x2:191,y2:base,stroke:'#dce8f7','stroke-width':3,'stroke-linecap':'round'});
+		add(energy,'line',{x1:79,y1:94,x2:191,y2:94,stroke:'#dce8f7','stroke-width':3,'stroke-linecap':'round'});
+		add(energy,'line',{x1:135,y1:99,x2:135,y2:base-6,stroke:'#dce8f7','stroke-width':1,'stroke-dasharray':'4 5',opacity:.6});
+		const xs=[342,376,410];
+		for(let i=0;i<3;i++){
+			const lower=base+(i-1)*shift, upper=94+(i-1)*shift;
+			add(energy,'line',{x1:xs[i]-15,y1:lower,x2:xs[i]+15,y2:lower,stroke:colors[i],'stroke-width':3,'stroke-linecap':'round'});
+			add(energy,'line',{x1:xs[i]-15,y1:upper,x2:xs[i]+15,y2:upper,stroke:colors[i],'stroke-width':3,'stroke-linecap':'round'});
+			add(energy,'line',{x1:xs[i],y1:upper+5,x2:xs[i],y2:lower-7,stroke:colors[i],'stroke-width':1.5,'stroke-dasharray':'4 5',opacity:.8});
+			add(energy,'path',{d:`M${xs[i]-4} ${lower-14} L${xs[i]} ${lower-6} L${xs[i]+4} ${lower-14}`,fill:'none',stroke:colors[i],'stroke-width':1.5});
+			label(energy,xs[i],lower+20,`m ${marks[i]}`,{fill:colors[i],'font-size':10,'text-anchor':'middle'});
+			if(animate.checked && B>0){
+				const dot=add(energy,'circle',{r:3.5,fill:colors[i]});
+				const motion=document.createElementNS(NS,'animateMotion');
+				motion.setAttribute('dur',`${1.3+i*.2}s`); motion.setAttribute('repeatCount','indefinite');
+				motion.setAttribute('path',`M${xs[i]} ${upper+8} L${xs[i]} ${lower-16}`); dot.appendChild(motion);
+			}
+		}
+		label(energy,135,280,'No field: degenerate levels',{ 'text-anchor':'middle','font-size':11});
+		label(energy,376,280,'Applied field: levels split',{ 'text-anchor':'middle','font-size':11});
+	}
+	function drawSpectrum(B) {
+		spectrum.replaceChildren();
+		const left=58,right=492,axis=246,center=275,spread=B*13;
+		add(spectrum,'line',{x1:left,y1:axis,x2:right,y2:axis,stroke:'#61738a','stroke-width':1.2});
+		label(spectrum,center,283,'Relative wavelength',{fill:C.white,'text-anchor':'middle'});
+		label(spectrum,left,267,'← shorter',{'font-size':10});
+		label(spectrum,right,267,'longer →',{'font-size':10,'text-anchor':'end'});
+		label(spectrum,60,42,B===0?'Unsplit spectral line':`Triplet separation ∝ ${B.toFixed(1)} T`,{fill:C.white,'font-size':13,'font-weight':650});
+		const lines=[{x:center-spread,c:C.minus,name:'σ−',rule:'Δm = −1'},{x:center,c:C.zero,name:'π',rule:'Δm = 0'},{x:center+spread,c:C.plus,name:'σ+',rule:'Δm = +1'}];
+		lines.forEach((line,i)=>{
+			const x=Math.max(left+2,Math.min(right-2,line.x));
+			add(spectrum,'line',{x1:x,y1:76,x2:x,y2:axis,stroke:line.c,'stroke-width':2,opacity:.22});
+			add(spectrum,'line',{x1:x,y1:103,x2:x,y2:axis,stroke:line.c,'stroke-width':3.5,'stroke-linecap':'round'});
+			add(spectrum,'circle',{cx:x,cy:103,r:7,fill:line.c,opacity:.25});
+			label(spectrum,x,76,line.name,{fill:line.c,'font-size':13,'font-weight':700,'text-anchor':'middle'});
+			label(spectrum,x,232,line.rule,{fill:line.c,'font-size':10,'text-anchor':'middle'});
+			if(animate.checked&&B>0&&i!==1){
+				const pulse=add(spectrum,'circle',{cx:x,cy:103,r:3,fill:'#fff'});
+				const a=document.createElementNS(NS,'animate');a.setAttribute('attributeName','opacity');a.setAttribute('values','1;.15;1');a.setAttribute('dur','1.4s');a.setAttribute('repeatCount','indefinite');pulse.appendChild(a);
+			}
+		});
+		if(B===0) label(spectrum,center,126,'Three components overlap',{fill:C.white,'font-size':11,'text-anchor':'middle'});
+	}
+	function update(){const B=Number(field.value);output.value=`${B.toFixed(1)} T`;output.textContent=output.value;drawEnergy(B);drawSpectrum(B);}
+	field.addEventListener('input',update); animate.addEventListener('change',update);
+	document.querySelector('#reset').addEventListener('click',()=>{field.value='0';animate.checked=true;update();});
+	update();
+})();
+</script>
+</body>
+</html>

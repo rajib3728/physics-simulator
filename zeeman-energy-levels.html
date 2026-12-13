@@ -1,0 +1,69 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+	<meta charset="UTF-8">
+	<meta name="viewport" content="width=device-width, initial-scale=1">
+	<title>Zeeman Effect — Energy Level Simulation</title>
+	<style>
+		:root{color-scheme:dark;--bg:#08111f;--panel:#101d30;--text:#edf5ff;--muted:#9aacc4;--cyan:#66e4ee;--violet:#b7a3ff;--gold:#ffc96c}
+		*{box-sizing:border-box}body{margin:0;padding:32px 18px 44px;background:radial-gradient(ellipse at 75% 0,#182d4e 0,transparent 42%),var(--bg);color:var(--text);font:15px/1.5 system-ui,-apple-system,"Segoe UI",sans-serif}
+		main{width:min(1080px,100%);margin:auto}header{margin-bottom:22px}.eyebrow{color:var(--cyan);font-size:.75rem;font-weight:700;letter-spacing:.15em;text-transform:uppercase}h1{font-size:clamp(2rem,5vw,3.15rem);line-height:1.1;letter-spacing:-.04em;margin:8px 0}.intro{max-width:720px;color:var(--muted);margin:0}
+		.layout{display:grid;grid-template-columns:minmax(0,1fr) 300px;gap:18px;align-items:start}.panel{background:rgba(16,29,48,.94);border:1px solid #9bb2d322;border-radius:16px;box-shadow:0 18px 50px #0003}.viz{overflow:hidden}.viz-head{padding:18px 20px 10px;display:flex;align-items:center;justify-content:space-between;gap:12px}h2{font-size:1rem;margin:0}.badge{color:var(--cyan);border:1px solid #66e4ee44;background:#66e4ee0c;border-radius:99px;padding:4px 10px;white-space:nowrap;font-variant-numeric:tabular-nums}.chart{padding:0 10px}svg{display:block;width:100%;height:auto}.chart-bg{fill:#0a1626}.gridline{stroke:#9bb2d322}.axis{stroke:#8ca2bd80}.axis-label,.tick-label,.note{fill:#9aacc4;font-family:inherit}.axis-label{font-size:12px}.tick-label,.note{font-size:11px}.level{stroke-width:4;stroke-linecap:round}.level-label{fill:#edf5ff;font:12px ui-monospace,monospace}.energy-label{fill:#b6c7dc;font:10px ui-monospace,monospace}.transition{stroke:var(--gold);stroke-width:1.6;stroke-dasharray:5 5;opacity:.8}.transition-dot{fill:var(--gold);filter:drop-shadow(0 0 5px #ffc96c)}.legend{padding:0 20px 16px;display:flex;flex-wrap:wrap;gap:15px;color:var(--muted);font-size:.8rem}.legend span{display:inline-flex;align-items:center;gap:7px}.swatch{width:16px;height:3px;border-radius:3px;background:var(--cyan)}.swatch.base{background:var(--violet)}.swatch.photon{background:var(--gold)}
+		.controls{padding:19px}.controls h2{margin-bottom:17px}.control{margin-bottom:17px}.control-head{display:flex;justify-content:space-between;gap:8px;margin-bottom:7px}label{font-size:.87rem}output{color:var(--cyan);font-size:.85rem;font-variant-numeric:tabular-nums}input[type=range]{width:100%;accent-color:var(--cyan);cursor:pointer}select,button{font:inherit;color:var(--text);background:#0a1728;border:1px solid #52678370;border-radius:8px}select{width:100%;padding:8px}button{padding:9px;cursor:pointer}button:hover{background:#142a42;border-color:#66e4ee99}.buttons{display:flex;gap:9px;margin:20px 0 0}.buttons button{flex:1}.primary{background:var(--cyan);border-color:var(--cyan);color:#07111f;font-weight:700}.primary:hover{background:#98f1f5}.formula{margin-top:16px;padding:12px;border:1px solid #9bb2d322;border-radius:10px;background:#081322;color:#cbd9eb;font-size:.86rem}.formula strong{display:block;color:var(--text);font-size:1rem}.formula small{display:block;color:var(--muted);margin-top:6px}.explanation{margin-top:18px;padding:17px 19px}.explanation h2{margin-bottom:6px}.explanation p{margin:0;color:var(--muted)}
+		@media(max-width:760px){body{padding:24px 13px}.layout{grid-template-columns:1fr}.controls{order:-1}.control-grid{display:grid;grid-template-columns:1fr 1fr;gap:0 16px}}@media(max-width:460px){.control-grid{grid-template-columns:1fr}.viz-head{align-items:flex-start;flex-direction:column}}@media(prefers-reduced-motion:reduce){*{scroll-behavior:auto!important;transition:none!important}}
+	</style>
+</head>
+<body>
+	<main>
+		<header><div class="eyebrow">Interactive atomic physics</div><h1>The Zeeman effect</h1><p class="intro">Explore how an external magnetic field splits atomic energy levels. Adjust the field strength and angular momentum to see the magnetic sublevels shift.</p></header>
+		<div class="layout">
+			<section class="panel viz" aria-labelledby="diagramHeading">
+				<div class="viz-head"><h2 id="diagramHeading">Magnetic sublevel energy diagram</h2><span class="badge" id="fieldBadge">B = 0.00 T</span></div>
+				<div class="chart"><svg viewBox="0 0 760 410" role="img" aria-labelledby="svgTitle svgDesc"><title id="svgTitle">Zeeman energy levels</title><desc id="svgDesc">Energy levels split according to magnetic quantum number as magnetic field strength changes.</desc>
+					<rect class="chart-bg" x="62" y="25" width="670" height="335" rx="8"/><g id="grid"></g><g id="transitions"></g><g id="levels"></g>
+					<line class="axis" x1="62" y1="360" x2="732" y2="360"/><line class="axis" x1="62" y1="25" x2="62" y2="360"/>
+					<text class="axis-label" x="397" y="398" text-anchor="middle">Magnetic quantum number, m</text><text class="axis-label" transform="translate(18 193) rotate(-90)" text-anchor="middle">Energy shift, ΔE (gμB·T)</text><text class="note" x="78" y="45">Energy increases ↑</text>
+				</svg></div>
+				<div class="legend"><span><i class="swatch"></i> Split sublevels</span><span><i class="swatch base"></i> Zero-field energy</span><span><i class="swatch photon"></i> Neighboring transition (Δm = ±1)</span></div>
+			</section>
+			<aside class="panel controls" aria-label="Simulation controls">
+				<h2>Simulation controls</h2>
+				<div class="control-grid">
+					<div class="control"><div class="control-head"><label for="field">Magnetic field, B</label><output id="fieldOut" for="field">0.00 T</output></div><input id="field" type="range" min="0" max="5" step="0.01" value="0"></div>
+					<div class="control"><div class="control-head"><label for="jSelect">Total angular momentum, J</label></div><select id="jSelect"><option value="0.5">1/2</option><option value="1" selected>1</option><option value="1.5">3/2</option><option value="2">2</option><option value="2.5">5/2</option><option value="3">3</option></select></div>
+					<div class="control"><div class="control-head"><label for="gFactor">Landé factor, g</label><output id="gOut" for="gFactor">1.00</output></div><input id="gFactor" type="range" min="0.2" max="2.5" step="0.01" value="1"></div>
+					<div class="control"><div class="control-head"><label for="speed">Animation speed</label><output id="speedOut" for="speed">1.0×</output></div><input id="speed" type="range" min="0.25" max="2" step="0.05" value="1"></div>
+				</div>
+				<div class="buttons"><button class="primary" id="playBtn" type="button">▶ Animate field</button><button id="resetBtn" type="button">Reset</button></div>
+				<div class="formula" aria-live="polite"><strong>ΔE = g μ<sub>B</sub> m<sub>J</sub> B</strong><span id="energyInfo">Adjacent-level separation: 0.000 gμ<sub>B</sub>·T</span><small>Energy values are normalized by the Bohr magneton μ<sub>B</sub>.</small></div>
+			</aside>
+		</div>
+		<section class="panel explanation"><h2>What you’re seeing</h2><p>At zero field, the 2J + 1 states with m<sub>J</sub> = −J, …, +J are degenerate. The magnetic field shifts each state by ΔE = gμ<sub>B</sub>m<sub>J</sub>B. Neighboring levels differ by gμ<sub>B</sub>B; the diagram highlights transitions with Δm = ±1.</p></section>
+	</main>
+	<script>
+		(()=>{
+			const field=document.getElementById('field'),jSelect=document.getElementById('jSelect'),gFactor=document.getElementById('gFactor'),speed=document.getElementById('speed');
+			const grid=document.getElementById('grid'),levels=document.getElementById('levels'),transitions=document.getElementById('transitions'),playBtn=document.getElementById('playBtn');
+			const ns='http://www.w3.org/2000/svg',plot={left:62,right:732,top:25,bottom:360};let frame=null,lastTime=0,direction=1;
+			function el(tag,attrs={}){const node=document.createElementNS(ns,tag);for(const [key,value] of Object.entries(attrs))node.setAttribute(key,value);return node}
+			function render(){
+				const B=Number(field.value),J=Number(jSelect.value),g=Number(gFactor.value),twiceJ=Math.round(2*J),mValues=Array.from({length:twiceJ+1},(_,i)=>-J+i);
+				const maxE=Math.max(1,g*J*5)*1.18,y=e=>plot.bottom-(e+maxE)/(2*maxE)*(plot.bottom-plot.top),x=m=>plot.left+(m+J)/(2*J||1)*(plot.right-plot.left);
+				document.getElementById('fieldOut').textContent=B.toFixed(2)+' T';document.getElementById('fieldBadge').textContent='B = '+B.toFixed(2)+' T';document.getElementById('gOut').textContent=g.toFixed(2);document.getElementById('speedOut').textContent=Number(speed.value).toFixed(1)+'×';
+				document.getElementById('energyInfo').innerHTML='Adjacent-level separation: '+(g*B).toFixed(3)+' gμ<sub>B</sub>·T';grid.replaceChildren();levels.replaceChildren();transitions.replaceChildren();
+				for(let i=-2;i<=2;i++){const value=maxE*i/2,yy=y(value),line=el('line',{x1:plot.left,y1:yy,x2:plot.right,y2:yy,class:i===0?'axis':'gridline'}),label=el('text',{x:plot.left-9,y:yy+4,'text-anchor':'end',class:'tick-label'});label.textContent=value.toFixed(1);grid.append(line,label)}
+				mValues.forEach(m=>{const xx=x(m),tick=el('line',{x1:xx,y1:plot.bottom,x2:xx,y2:plot.bottom+5,class:'axis'}),label=el('text',{x:xx,y:plot.bottom+19,'text-anchor':'middle',class:'tick-label'});label.textContent=Number.isInteger(m)?String(m):m.toFixed(1);grid.append(tick,label)});
+				mValues.forEach((m,index)=>{const xx=x(m),energy=g*m*B,yy=y(energy),line=el('line',{x1:xx-22,y1:yy,x2:xx+22,y2:yy,class:'level',stroke:B===0?'#b7a3ff':'#66e4ee'}),label=el('text',{x:xx,y:yy-9,'text-anchor':'middle',class:'level-label'}),energyLabel=el('text',{x:xx,y:yy+15,'text-anchor':'middle',class:'energy-label'});label.textContent='m='+ (Number.isInteger(m)?m:m.toFixed(1));energyLabel.textContent=(energy>=0?'+':'')+energy.toFixed(2);levels.append(line,label,energyLabel);
+					if(B>0&&index<mValues.length-1){const nextM=mValues[index+1],nextY=y(g*nextM*B),path=el('line',{x1:xx+24,y1:yy,x2:x(nextM)-24,y2:nextY,class:'transition'}),dot=el('circle',{cx:(xx+x(nextM))/2,cy:(yy+nextY)/2,r:4,class:'transition-dot'}),pulse=el('animate',{attributeName:'opacity',values:'.25;1;.25',dur:'1.8s',repeatCount:'indefinite'});dot.append(pulse);transitions.append(path,dot)}
+				});
+				if(B===0)transitions.append(el('line',{x1:plot.left+20,y1:y(0),x2:plot.right-20,y2:y(0),stroke:'#b7a3ff','stroke-width':2,'stroke-dasharray':'4 5',opacity:.55}));
+			}
+			function stop(){if(frame!==null)cancelAnimationFrame(frame);frame=null;lastTime=0;playBtn.textContent='▶ Animate field'}
+			function animate(time){if(!lastTime)lastTime=time;const elapsed=(time-lastTime)/1000;lastTime=time;let next=Number(field.value)+direction*elapsed*Number(speed.value)*.8;if(next>=Number(field.max)){next=Number(field.max);direction=-1}if(next<=Number(field.min)){next=Number(field.min);direction=1}field.value=next.toFixed(2);render();frame=requestAnimationFrame(animate)}
+			[field,jSelect,gFactor,speed].forEach(control=>control.addEventListener('input',render));
+			playBtn.addEventListener('click',()=>{if(frame!==null){stop();return}direction=Number(field.value)>=Number(field.max)?-1:1;playBtn.textContent='Ⅱ Pause animation';frame=requestAnimationFrame(animate)});
+			document.getElementById('resetBtn').addEventListener('click',()=>{stop();field.value='0';jSelect.value='1';gFactor.value='1';speed.value='1';direction=1;render()});render();
+		})();
+	</script>
+</body>
+</html>

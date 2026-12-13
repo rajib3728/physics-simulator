@@ -1,0 +1,48 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Wien Filter Simulation</title>
+<style>
+:root{color-scheme:dark;--bg:#081321;--panel:#112136;--line:#29415b;--text:#eaf3ff;--muted:#a9bbcf;--cyan:#54dff2;--green:#73e5a5;--orange:#ffb36b}
+*{box-sizing:border-box}body{margin:0;padding:26px;background:radial-gradient(ellipse at 50% 0,#1b3551,var(--bg) 65%);color:var(--text);font:15px/1.5 system-ui,sans-serif}.app{max-width:1080px;margin:auto}header{margin-bottom:18px}.tag{color:var(--cyan);font-size:.75rem;font-weight:700;letter-spacing:.15em;text-transform:uppercase}h1{font-size:clamp(1.8rem,4vw,2.5rem);margin:4px 0}header p{margin:0;color:var(--muted)}.layout{display:grid;grid-template-columns:minmax(0,1fr) 290px;gap:16px;align-items:start}.card{background:#112136ed;border:1px solid var(--line);border-radius:13px;overflow:hidden;box-shadow:0 15px 40px #0003}.stage{padding:12px}canvas{display:block;width:100%;height:auto;background:#081321;border-radius:8px}.legend{display:flex;flex-wrap:wrap;gap:12px;padding:0 15px 14px;color:var(--muted);font-size:.8rem}.legend span{display:flex;align-items:center;gap:6px}.key{width:9px;height:9px;border-radius:50%;background:var(--cyan)}.key.orange{background:var(--orange)}.key.green{background:var(--green)}.controls{padding:17px}h2{font-size:1rem;margin:0 0 14px}.control{margin:0 0 14px}.head{display:flex;justify-content:space-between;font-size:.85rem;margin-bottom:4px}output{color:var(--cyan);font-variant-numeric:tabular-nums}input{width:100%;accent-color:var(--cyan)}.buttons{display:flex;gap:8px;margin:18px 0 14px}button{flex:1;padding:9px;border:1px solid #3b5874;border-radius:8px;background:#1a3048;color:var(--text);font:inherit;font-weight:650;cursor:pointer}button:hover{background:#25435f}.readout{padding:11px;border:1px solid var(--line);border-radius:8px;background:#0a1726}.row{display:flex;justify-content:space-between;gap:8px;padding:3px 0;color:var(--muted);font-size:.83rem}.row strong{color:var(--text);font-variant-numeric:tabular-nums}.status{margin-top:8px;color:var(--green);font-size:.82rem}.status.off{color:var(--orange)}.note{color:var(--muted);font-size:.78rem;margin:12px 1px 0}@media(max-width:740px){body{padding:16px 11px}.layout{grid-template-columns:1fr}.controls{display:grid;grid-template-columns:1fr 1fr;gap:0 16px}.controls h2,.buttons,.readout,.note{grid-column:1/-1}}@media(max-width:430px){.controls{display:block}}
+</style>
+</head>
+<body>
+<main class="app">
+<header><div class="tag">Interactive physics simulation</div><h1>Wien Filter</h1><p>See how crossed electric and magnetic fields select charged particles by velocity.</p></header>
+<section class="layout" aria-label="Wien filter simulation">
+<div class="card"><div class="stage"><canvas id="scene" width="800" height="470" role="img" aria-label="Animated particles pass through crossed electric and magnetic fields"></canvas></div><div class="legend"><span><i class="key"></i> Selected velocity</span><span><i class="key orange"></i> Deflected</span><span><i class="key green"></i> Electric field E</span><span><i class="key"></i> Magnetic field B into screen</span></div></div>
+<aside class="card controls"><h2>Simulation settings</h2>
+<div class="control"><div class="head"><label for="e">Electric field E</label><output id="eout"></output></div><input id="e" type="range" min="1" max="10" step="0.1" value="5"></div>
+<div class="control"><div class="head"><label for="b">Magnetic field B</label><output id="bout"></output></div><input id="b" type="range" min="0.5" max="5" step="0.1" value="2.5"></div>
+<div class="control"><div class="head"><label for="v">Particle speed v</label><output id="vout"></output></div><input id="v" type="range" min="0.5" max="8" step="0.1" value="5"></div>
+<div class="control"><div class="head"><label for="q">Particle charge</label><output id="qout"></output></div><input id="q" type="range" min="-1" max="1" step="2" value="1"></div>
+<div class="buttons"><button id="toggle" type="button">Pause</button><button id="reset" type="button">Reset</button></div>
+<div class="readout" aria-live="polite"><div class="row"><span>Selected speed E/B</span><strong id="selected">—</strong></div><div class="row"><span>Net force direction</span><strong id="direction">—</strong></div><div class="status" id="status"></div></div>
+<p class="note">Ideal selection condition: qE = qvB, therefore v = E/B. Paths visualize the relative electric and magnetic forces.</p>
+</aside></section></main>
+<script>
+(()=>{
+const canvas=document.querySelector('#scene'),ctx=canvas.getContext('2d'),W=canvas.width,H=canvas.height;
+const el={e:document.querySelector('#e'),b:document.querySelector('#b'),v:document.querySelector('#v'),q:document.querySelector('#q')};
+const out={e:document.querySelector('#eout'),b:document.querySelector('#bout'),v:document.querySelector('#vout'),q:document.querySelector('#qout')};
+const L=178,R=626,T=91,D=379,particles=[];let active=true,last=0,spawn=0;
+function read(){return{e:+el.e.value,b:+el.b.value,v:+el.v.value,q:+el.q.value}}
+function update(){const x=read();out.e.value=x.e.toFixed(1)+' N/C';out.b.value=x.b.toFixed(1)+' T';out.v.value=x.v.toFixed(1)+' m/s';out.q.value=x.q>0?'+q':'−q';document.querySelector('#selected').textContent=(x.e/x.b).toFixed(2)+' m/s';const net=x.e-x.v*x.b,balanced=Math.abs(net)<Math.max(.25,x.e*.06);document.querySelector('#direction').textContent=balanced?'Balanced':net>0?'Up ↑':'Down ↓';const s=document.querySelector('#status');s.textContent=balanced?'✓ Beam is near the selected velocity':'↗ Beam is deflected by the net force';s.classList.toggle('off',!balanced)}
+function arrow(x,y1,y2,color){ctx.strokeStyle=color;ctx.fillStyle=color;ctx.lineWidth=1.5;ctx.beginPath();ctx.moveTo(x,y1);ctx.lineTo(x,y2);ctx.stroke();ctx.beginPath();ctx.moveTo(x,y2);ctx.lineTo(x-4,y2-8);ctx.lineTo(x+4,y2-8);ctx.closePath();ctx.fill()}
+function scene(dt){const x=read();ctx.clearRect(0,0,W,H);ctx.strokeStyle='#15263a';ctx.lineWidth=1;for(let a=20;a<W;a+=40){ctx.beginPath();ctx.moveTo(a,0);ctx.lineTo(a,H);ctx.stroke()}for(let a=20;a<H;a+=40){ctx.beginPath();ctx.moveTo(0,a);ctx.lineTo(W,a);ctx.stroke()}
+// Source and detector
+ctx.fillStyle='#192e45';ctx.strokeStyle='#405a73';ctx.lineWidth=2;ctx.beginPath();ctx.roundRect(28,184,83,102,9);ctx.fill();ctx.stroke();ctx.beginPath();ctx.roundRect(690,184,82,102,9);ctx.fill();ctx.stroke();ctx.fillStyle='#d5e4f4';ctx.font='12px system-ui';ctx.textAlign='center';ctx.fillText('PARTICLE',69,215);ctx.fillText('SOURCE',69,232);ctx.fillText('DETECTOR',731,235);ctx.fillStyle='#54dff2';ctx.beginPath();ctx.arc(69,253,6,0,Math.PI*2);ctx.fill();
+// Crossed-field plates and region
+ctx.fillStyle='rgba(65,145,176,.075)';ctx.fillRect(L,T,R-L,D-T);ctx.strokeStyle='#91a5ba';ctx.lineWidth=7;ctx.beginPath();ctx.moveTo(L,T);ctx.lineTo(R,T);ctx.moveTo(L,D);ctx.lineTo(R,D);ctx.stroke();ctx.fillStyle='#ff8d97';ctx.font='bold 18px system-ui';ctx.textAlign='left';ctx.fillText('+',L+12,T+24);ctx.fillStyle='#81bdff';ctx.fillText('−',L+12,D-9);ctx.fillStyle='#d9e6f4';ctx.font='12px system-ui';ctx.fillText('CROSSED-FIELD REGION',L+15,70);
+for(let a=L+48;a<R-15;a+=82)arrow(a,T+40,D-40,'rgba(115,229,165,.66)');ctx.strokeStyle='rgba(84,223,242,.62)';ctx.lineWidth=1.6;for(let a=L+27;a<R-12;a+=52)for(let b=T+30;b<D-15;b+=48){ctx.beginPath();ctx.moveTo(a-4,b-4);ctx.lineTo(a+4,b+4);ctx.moveTo(a+4,b-4);ctx.lineTo(a-4,b+4);ctx.stroke()}ctx.textAlign='right';ctx.fillStyle='#54dff2';ctx.fillText('B into screen (⊗)',R-10,T+20);ctx.textAlign='left';ctx.fillStyle='#73e5a5';ctx.fillText('E ↓',R-48,D-12);
+ctx.setLineDash([5,6]);ctx.strokeStyle='rgba(190,210,230,.22)';ctx.beginPath();ctx.moveTo(111,H/2);ctx.lineTo(690,H/2);ctx.stroke();ctx.setLineDash([]);
+if(active){spawn+=dt;while(spawn>.32){spawn-=.32;particles.push({x:112,y:H/2+(Math.random()-.5)*8,vy:0,trail:[],age:0})}for(const p of particles){p.age+=dt;p.x+=x.v*31*dt;if(p.x>L&&p.x<R){p.vy+=x.q*(x.e-x.v*x.b)*.75*dt;p.y+=p.vy*dt}p.trail.push({x:p.x,y:p.y});if(p.trail.length>22)p.trail.shift()}}
+const balanced=Math.abs(x.e-x.v*x.b)<Math.max(.25,x.e*.06);for(const p of particles){if(p.trail.length>1){ctx.beginPath();ctx.moveTo(p.trail[0].x,p.trail[0].y);for(let i=1;i<p.trail.length;i++)ctx.lineTo(p.trail[i].x,p.trail[i].y);ctx.strokeStyle=balanced?'rgba(84,223,242,.4)':'rgba(255,179,107,.45)';ctx.lineWidth=1.5;ctx.stroke()}ctx.fillStyle=balanced?'#54dff2':'#ffb36b';ctx.shadowColor=ctx.fillStyle;ctx.shadowBlur=12;ctx.beginPath();ctx.arc(p.x,p.y,3.8,0,Math.PI*2);ctx.fill();ctx.shadowBlur=0}for(let i=particles.length-1;i>=0;i--){const p=particles[i];if(p.x>W+12||p.y<T-65||p.y>D+65||p.age>7)particles.splice(i,1)}}
+function frame(t){const dt=Math.min((t-(last||t))/1000,.04);last=t;scene(dt);requestAnimationFrame(frame)}Object.values(el).forEach(i=>i.addEventListener('input',update));document.querySelector('#toggle').addEventListener('click',e=>{active=!active;e.currentTarget.textContent=active?'Pause':'Play'});document.querySelector('#reset').addEventListener('click',()=>{particles.length=0;spawn=0});update();requestAnimationFrame(frame)
+})();
+</script>
+</body>
+</html>

@@ -1,0 +1,168 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+	<meta charset="UTF-8">
+	<meta name="viewport" content="width=device-width, initial-scale=1.0">
+	<title>Wine Displacement Simulator</title>
+	<style>
+		:root {
+			color-scheme: dark;
+			--bg: #170f19;
+			--text: #f7edf2;
+			--muted: #c4b2bf;
+			--accent: #ffb1cb;
+		}
+		* { box-sizing: border-box; }
+		body {
+			margin: 0;
+			min-height: 100vh;
+			padding: 28px 16px;
+			display: grid;
+			place-items: center;
+			background: radial-gradient(ellipse at 50% 0, #482138 0, var(--bg) 62%);
+			color: var(--text);
+			font: 16px/1.5 system-ui, sans-serif;
+		}
+		main { width: min(920px, 100%); }
+		header { text-align: center; margin-bottom: 20px; }
+		h1 { margin: 0; font-size: clamp(1.7rem, 4vw, 2.5rem); letter-spacing: -.03em; }
+		header p { color: var(--muted); margin: 6px 0 0; }
+		.simulator {
+			overflow: hidden;
+			border: 1px solid #55394f;
+			border-radius: 20px;
+			background: linear-gradient(145deg, #2b202e, #1d1722);
+			box-shadow: 0 24px 70px #08050b99;
+		}
+		.scene { padding: 12px 20px 0; background: linear-gradient(#291b2a, #211923); }
+		svg { display: block; width: min(100%, 620px); height: auto; margin: auto; }
+		.controls { padding: 20px clamp(18px, 5vw, 42px) 28px; }
+		.control-heading { display: flex; justify-content: space-between; gap: 12px; align-items: baseline; }
+		label { font-weight: 650; }
+		#depthLabel { color: var(--accent); font-variant-numeric: tabular-nums; }
+		input[type="range"] { width: 100%; margin: 16px 0 5px; accent-color: #ef5c91; cursor: pointer; }
+		.range-labels { display: flex; justify-content: space-between; color: var(--muted); font-size: .82rem; }
+		.readouts { display: grid; grid-template-columns: repeat(3, 1fr); gap: 10px; margin-top: 22px; }
+		.metric { padding: 12px 14px; border-radius: 12px; background: #ffffff09; border: 1px solid #ffffff12; }
+		.metric span { display: block; color: var(--muted); font-size: .78rem; }
+		.metric strong { display: block; margin-top: 3px; font-size: 1.15rem; font-variant-numeric: tabular-nums; }
+		.formula { margin: 18px 0 0; color: var(--muted); font-size: .9rem; text-align: center; }
+		@media (max-width: 520px) {
+			body { padding: 18px 10px; }
+			.scene { padding: 8px 8px 0; }
+			.readouts { gap: 6px; }
+			.metric { padding: 10px 8px; }
+			.metric strong { font-size: 1rem; }
+		}
+	</style>
+</head>
+<body>
+	<main>
+		<header>
+			<h1>Wine Displacement</h1>
+			<p>Lower the solid into the wine and watch the level rise.</p>
+		</header>
+		<section class="simulator" aria-label="Interactive wine displacement simulation">
+			<div class="scene">
+				<svg viewBox="0 0 600 390" role="img" aria-labelledby="sceneTitle sceneDesc">
+					<title id="sceneTitle">A solid block being lowered into a wine-filled beaker</title>
+					<desc id="sceneDesc">The wine level rises as more of the block is submerged.</desc>
+					<defs>
+						<clipPath id="beakerClip"><path d="M174 82 H426 V330 Q426 347 409 347 H191 Q174 347 174 330 Z"/></clipPath>
+						<linearGradient id="wineFill" x2="0" y2="1">
+							<stop stop-color="#e33c76" stop-opacity=".88"/>
+							<stop offset="1" stop-color="#741135" stop-opacity=".97"/>
+						</linearGradient>
+						<linearGradient id="blockFill" x2="1" y2="1">
+							<stop stop-color="#e9c897"/><stop offset="1" stop-color="#a98155"/>
+						</linearGradient>
+					</defs>
+					<text x="300" y="35" text-anchor="middle" fill="#d6c1d0" font-size="14">DISPLACEMENT OF LIQUID</text>
+					<g clip-path="url(#beakerClip)">
+						<rect x="174" y="82" width="252" height="265" fill="#ffffff08"/>
+						<rect id="wine" x="175" y="265" width="250" height="82" fill="url(#wineFill)"/>
+						<path id="surface" d="M175 265 Q300 260 425 265" fill="none" stroke="#ff9bbc" stroke-width="3"/>
+						<g id="solid" transform="translate(0 10)">
+							<rect x="265" y="155" width="70" height="100" rx="5" fill="url(#blockFill)" stroke="#f7dfb5" stroke-width="2"/>
+							<path d="M277 167 V242" stroke="#fff4df" stroke-opacity=".45" stroke-width="4" stroke-linecap="round"/>
+						</g>
+					</g>
+					<path d="M174 82 V330 Q174 347 191 347 H409 Q426 347 426 330 V82" fill="none" stroke="#d7d2dc" stroke-opacity=".85" stroke-width="7" stroke-linecap="round"/>
+					<path d="M164 82 H436" stroke="#f0e9f1" stroke-width="8" stroke-linecap="round"/>
+					<path d="M445 265 V235 M439 265 H451 M439 235 H451" stroke="#ffc3d5" stroke-width="2"/>
+					<text id="riseMark" x="458" y="253" fill="#ffc3d5" font-size="12">0.0 cm rise</text>
+					<path d="M300 75 V115" stroke="#e9c897" stroke-width="2" stroke-dasharray="4 5"/>
+					<text x="300" y="68" text-anchor="middle" fill="#e9c897" font-size="12">SOLID</text>
+					<text x="300" y="371" text-anchor="middle" fill="#d6c1d0" font-size="12">BEAKER · 10 cm² CROSS-SECTION</text>
+				</svg>
+			</div>
+			<div class="controls">
+				<div class="control-heading">
+					<label for="depth">Lower the solid</label>
+					<span id="depthLabel">0.0 cm submerged</span>
+				</div>
+				<input id="depth" type="range" min="0" max="10" step="0.1" value="0" aria-label="Submerged depth of solid">
+				<div class="range-labels"><span>Above wine</span><span>Fully submerged</span></div>
+				<div class="readouts" aria-live="polite">
+					<div class="metric"><span>Wine level rise</span><strong id="riseValue">0.0 cm</strong></div>
+					<div class="metric"><span>Wine displaced</span><strong id="volumeValue">0 mL</strong></div>
+					<div class="metric"><span>Submerged volume</span><strong id="solidValue">0 mL</strong></div>
+				</div>
+				<p class="formula">Archimedes’ principle: displaced wine volume equals the submerged solid volume.</p>
+			</div>
+		</section>
+	</main>
+	<script>
+		const slider = document.getElementById('depth');
+		const solid = document.getElementById('solid');
+		const wine = document.getElementById('wine');
+		const surface = document.getElementById('surface');
+		const depthLabel = document.getElementById('depthLabel');
+		const riseValue = document.getElementById('riseValue');
+		const volumeValue = document.getElementById('volumeValue');
+		const solidValue = document.getElementById('solidValue');
+		const riseMark = document.getElementById('riseMark');
+		const baseSurfaceY = 265;
+		const pixelsPerCm = 10;
+		const beakerArea = 10; // cm²
+		const solidArea = 3;   // cm²
+		let animationFrame;
+
+		function updateSimulation() {
+			cancelAnimationFrame(animationFrame);
+			const submergedCm = Number(slider.value);
+			const submergedPx = submergedCm * pixelsPerCm;
+			const displacedMl = submergedCm * solidArea; // 1 cm³ = 1 mL
+			const riseCm = displacedMl / beakerArea;
+			const surfaceY = baseSurfaceY - riseCm * pixelsPerCm;
+			const targetTop = surfaceY + submergedPx - 100;
+			const startTop = Number(solid.dataset.top || 165);
+			const startY = Number(wine.getAttribute('y'));
+			const startTime = performance.now();
+			const duration = 220;
+
+			function animate(now) {
+				const t = Math.min(1, (now - startTime) / duration);
+				const eased = 1 - Math.pow(1 - t, 3);
+				const top = startTop + (targetTop - startTop) * eased;
+				const level = startY + (surfaceY - startY) * eased;
+				solid.setAttribute('transform', `translate(0 ${top - 155})`);
+				wine.setAttribute('y', level);
+				wine.setAttribute('height', 347 - level);
+				surface.setAttribute('d', `M175 ${level} Q300 ${level - 5} 425 ${level}`);
+				if (t < 1) animationFrame = requestAnimationFrame(animate);
+				else solid.dataset.top = targetTop;
+			}
+			animationFrame = requestAnimationFrame(animate);
+
+			depthLabel.textContent = `${submergedCm.toFixed(1)} cm submerged`;
+			riseValue.textContent = `${riseCm.toFixed(1)} cm`;
+			volumeValue.textContent = `${displacedMl.toFixed(0)} mL`;
+			solidValue.textContent = `${displacedMl.toFixed(0)} mL`;
+			riseMark.textContent = `${riseCm.toFixed(1)} cm rise`;
+		}
+
+		slider.addEventListener('input', updateSimulation);
+	</script>
+</body>
+</html>

@@ -1,0 +1,293 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+	<meta charset="UTF-8">
+	<meta name="viewport" content="width=device-width, initial-scale=1.0">
+	<meta name="theme-color" content="#07111f">
+	<title>Zeeman Transition — Interactive Simulation</title>
+	<style>
+		:root {
+			color-scheme: dark;
+			--bg: #07111f;
+			--panel: rgba(15, 29, 49, .88);
+			--line: rgba(161, 188, 224, .15);
+			--muted: #9aacc4;
+			--text: #edf5ff;
+			--cyan: #51e0db;
+			--violet: #ad91ff;
+			--pink: #ff78b7;
+			--gold: #ffd166;
+		}
+		* { box-sizing: border-box; }
+		body {
+			margin: 0;
+			min-height: 100vh;
+			padding: 36px 20px;
+			color: var(--text);
+			font: 15px/1.5 Inter, ui-sans-serif, system-ui, -apple-system, "Segoe UI", sans-serif;
+			background: radial-gradient(ellipse at 15% 0%, #14294a 0, transparent 38%),
+				radial-gradient(ellipse at 100% 80%, #17123a 0, transparent 35%), var(--bg);
+		}
+		.app { width: min(1050px, 100%); margin: auto; }
+		header { margin: 0 0 25px; }
+		.eyebrow { color: var(--cyan); font-size: .73rem; font-weight: 750; letter-spacing: .18em; text-transform: uppercase; }
+		h1 { margin: 7px 0 5px; font-size: clamp(1.8rem, 4vw, 2.7rem); letter-spacing: -.045em; }
+		header p { margin: 0; max-width: 650px; color: var(--muted); }
+		.layout { display: grid; grid-template-columns: minmax(0, 1.65fr) minmax(260px, .85fr); gap: 16px; }
+		.card { border: 1px solid var(--line); border-radius: 18px; background: var(--panel); box-shadow: 0 18px 55px #0003; backdrop-filter: blur(12px); }
+		.diagram-card { padding: 20px 20px 15px; }
+		.card-heading { display: flex; align-items: center; justify-content: space-between; gap: 12px; }
+		h2 { margin: 0; font-size: 1rem; letter-spacing: -.01em; }
+		.badge { padding: 5px 9px; border: 1px solid var(--line); border-radius: 999px; color: var(--muted); font-size: .72rem; white-space: nowrap; }
+		.diagram-wrap { width: 100%; margin-top: 10px; overflow: hidden; }
+		svg { display: block; width: 100%; height: auto; min-height: 300px; }
+		.axis { stroke: #7185a3; stroke-width: 1.2; }
+		.level { stroke-width: 3; stroke-linecap: round; transition: y1 .2s, y2 .2s; }
+		.guide { stroke: #91a4c0; stroke-width: 1; stroke-dasharray: 4 6; opacity: .25; }
+		.arrow { stroke-width: 2; stroke-dasharray: 5 5; fill: none; opacity: .68; }
+		.svg-label { fill: #a9bad1; font-size: 12px; }
+		.svg-title { fill: #edf5ff; font-size: 13px; font-weight: 650; }
+		.electron { filter: drop-shadow(0 0 7px currentColor); }
+		.photon { fill: none; stroke-width: 2.5; stroke-linecap: round; opacity: .9; }
+		.caption { margin: 3px 4px 0; color: var(--muted); font-size: .78rem; }
+		.controls { padding: 21px; }
+		.control-block { margin-top: 22px; }
+		.control-label { display: flex; justify-content: space-between; gap: 10px; margin-bottom: 10px; color: #d7e4f6; font-size: .86rem; font-weight: 620; }
+		output { color: var(--cyan); font-variant-numeric: tabular-nums; }
+		input[type="range"] { width: 100%; accent-color: var(--cyan); cursor: pointer; }
+		.range-ends { display: flex; justify-content: space-between; margin-top: 2px; color: var(--muted); font-size: .71rem; }
+		.choices { display: grid; grid-template-columns: repeat(3, 1fr); gap: 7px; }
+		.choice, .play, .reset {
+			border: 1px solid var(--line); border-radius: 10px; color: var(--muted);
+			background: #0a1626; cursor: pointer; font: inherit; transition: .18s ease;
+		}
+		.choice { padding: 9px 5px; font-size: .79rem; }
+		.choice:hover, .reset:hover { border-color: #7084a1; color: var(--text); }
+		.choice[aria-pressed="true"] { border-color: var(--active); color: var(--active); background: color-mix(in srgb, var(--active) 10%, #0a1626); }
+		.choice[data-kind="pi"] { --active: var(--cyan); }
+		.choice[data-kind="plus"] { --active: var(--pink); }
+		.choice[data-kind="minus"] { --active: var(--violet); }
+		.button-row { display: flex; gap: 9px; margin-top: 21px; }
+		.play { flex: 1; padding: 10px 12px; border-color: #338f96; color: #071b25; background: var(--cyan); font-weight: 750; }
+		.play:hover { filter: brightness(1.08); }
+		.reset { padding: 10px 13px; }
+		.readout { display: grid; grid-template-columns: 1fr 1fr; gap: 9px; margin-top: 18px; }
+		.metric { padding: 12px; border: 1px solid var(--line); border-radius: 12px; background: #091525; }
+		.metric span { display: block; color: var(--muted); font-size: .7rem; }
+		.metric strong { display: block; margin-top: 4px; font-size: 1.02rem; font-variant-numeric: tabular-nums; }
+		.note { margin: 16px 2px 0; color: var(--muted); font-size: .75rem; }
+		.equation { color: #d8d2ff; font-family: ui-monospace, SFMono-Regular, Consolas, monospace; }
+		.legend { display: flex; flex-wrap: wrap; gap: 15px; margin: 8px 4px 0; color: var(--muted); font-size: .73rem; }
+		.legend span { display: inline-flex; align-items: center; gap: 6px; }
+		.dot { width: 8px; height: 8px; border-radius: 50%; background: currentColor; }
+		@media (max-width: 760px) {
+			body { padding: 25px 14px; }
+			.layout { grid-template-columns: 1fr; }
+			.controls { order: -1; }
+			.control-block { margin-top: 17px; }
+			.button-row { margin-top: 16px; }
+			svg { min-height: 260px; }
+		}
+		@media (prefers-reduced-motion: reduce) { *, *::before, *::after { scroll-behavior: auto !important; transition-duration: .01ms !important; } }
+	</style>
+</head>
+<body>
+	<main class="app">
+		<header>
+			<div class="eyebrow">Atomic physics · interactive model</div>
+			<h1>The Zeeman Effect</h1>
+			<p>Apply a magnetic field and watch an atomic transition split into distinct spectral components.</p>
+		</header>
+
+		<div class="layout">
+			<section class="card diagram-card" aria-labelledby="diagram-title">
+				<div class="card-heading">
+					<h2 id="diagram-title">Energy-level diagram</h2>
+					<span class="badge">Simplified normal Zeeman effect</span>
+				</div>
+				<div class="diagram-wrap">
+					<svg id="diagram" viewBox="0 0 620 370" role="img" aria-label="Energy levels and selected Zeeman transition">
+						<defs>
+							<marker id="arrowhead" markerWidth="8" markerHeight="8" refX="6" refY="4" orient="auto"><path d="M0,0 L8,4 L0,8 Z" fill="context-stroke" /></marker>
+						</defs>
+						<line class="axis" x1="72" y1="315" x2="72" y2="48" />
+						<path d="M68 55 L72 47 L76 55" fill="none" class="axis" />
+						<text class="svg-label" x="22" y="46">Energy</text>
+						<text class="svg-label" x="30" y="62">↑</text>
+
+						<line class="guide" x1="95" y1="265" x2="570" y2="265" />
+						<line class="guide" x1="95" y1="112" x2="570" y2="112" />
+						<text class="svg-title" x="98" y="296">Lower state · J = 0, m = 0</text>
+						<text class="svg-title" x="98" y="79">Upper state · J = 1</text>
+
+						<line x1="178" y1="265" x2="270" y2="265" stroke="#51e0db" class="level" />
+						<text class="svg-label" x="208" y="285">m = 0</text>
+						<line id="levelMinus" x1="350" y1="112" x2="430" y2="112" stroke="#ad91ff" class="level" />
+						<line id="levelPi" x1="350" y1="112" x2="430" y2="112" stroke="#51e0db" class="level" />
+						<line id="levelPlus" x1="350" y1="112" x2="430" y2="112" stroke="#ff78b7" class="level" />
+						<text id="labelMinus" class="svg-label" x="448" y="116">m = −1</text>
+						<text id="labelPi" class="svg-label" x="448" y="116">m = 0</text>
+						<text id="labelPlus" class="svg-label" x="448" y="116">m = +1</text>
+
+						<line id="transition" class="arrow" x1="224" y1="257" x2="375" y2="120" stroke="#51e0db" marker-end="url(#arrowhead)" />
+						<circle id="electron" class="electron" cx="224" cy="257" r="6" fill="#51e0db" />
+						<path id="photon" class="photon" stroke="#51e0db" d="" />
+						<text id="transitionLabel" class="svg-label" x="276" y="169">π · Δm = 0</text>
+						<text class="svg-label" x="98" y="344">Magnetic field B</text>
+						<text id="fieldIndicator" class="svg-label" x="480" y="344">B = 0 mT</text>
+					</svg>
+				</div>
+				<div class="legend" aria-hidden="true">
+					<span style="color:var(--cyan)"><i class="dot"></i>π · Δm = 0</span>
+					<span style="color:var(--pink)"><i class="dot"></i>σ⁺ · Δm = +1</span>
+					<span style="color:var(--violet)"><i class="dot"></i>σ⁻ · Δm = −1</span>
+				</div>
+				<p class="caption">The field lifts the degeneracy of the excited magnetic sublevels; the lower J = 0 state remains unsplit.</p>
+			</section>
+
+			<aside class="card controls" aria-label="Simulation controls">
+				<div class="card-heading"><h2>Simulation controls</h2></div>
+				<div class="control-block">
+					<label class="control-label" for="field"><span>Magnetic field strength</span><output id="fieldOutput" for="field">0 mT</output></label>
+					<input id="field" type="range" min="0" max="1000" step="10" value="0" aria-label="Magnetic field strength in millitesla">
+					<div class="range-ends"><span>0 mT</span><span>1000 mT</span></div>
+				</div>
+				<div class="control-block">
+					<div class="control-label"><span>Choose transition</span><span id="selectionName">π line</span></div>
+					<div class="choices" role="group" aria-label="Choose spectral transition">
+						<button class="choice" type="button" data-kind="pi" aria-pressed="true">π</button>
+						<button class="choice" type="button" data-kind="plus" aria-pressed="false">σ⁺</button>
+						<button class="choice" type="button" data-kind="minus" aria-pressed="false">σ⁻</button>
+					</div>
+				</div>
+				<div class="button-row">
+					<button id="play" class="play" type="button">▶ Play transition</button>
+					<button id="reset" class="reset" type="button">Reset</button>
+				</div>
+				<div class="readout" aria-live="polite">
+					<div class="metric"><span>Frequency shift</span><strong id="shift">0 MHz</strong></div>
+					<div class="metric"><span>Selected component</span><strong id="component">π · Δm = 0</strong></div>
+				</div>
+				<p class="note">For this illustrative J = 0 → J = 1 model:<br><span class="equation">Δν = Δm · (μ<sub>B</sub>/h) · B</span><br>with μ<sub>B</sub>/h ≈ 13.996 GHz/T. The animation is schematic, not to scale.</p>
+			</aside>
+		</div>
+	</main>
+	<script>
+		(() => {
+			const field = document.getElementById('field');
+			const fieldOutput = document.getElementById('fieldOutput');
+			const shiftOutput = document.getElementById('shift');
+			const componentOutput = document.getElementById('component');
+			const selectionName = document.getElementById('selectionName');
+			const transition = document.getElementById('transition');
+			const electron = document.getElementById('electron');
+			const photon = document.getElementById('photon');
+			const fieldIndicator = document.getElementById('fieldIndicator');
+			const playButton = document.getElementById('play');
+			const colors = { pi: '#51e0db', plus: '#ff78b7', minus: '#ad91ff' };
+			const choices = {
+				pi: { name: 'π line', label: 'π · Δm = 0', delta: 0, level: 'levelPi', labelId: 'labelPi', x: 390 },
+				plus: { name: 'σ⁺ line', label: 'σ⁺ · Δm = +1', delta: 1, level: 'levelPlus', labelId: 'labelPlus', x: 390 },
+				minus: { name: 'σ⁻ line', label: 'σ⁻ · Δm = −1', delta: -1, level: 'levelMinus', labelId: 'labelMinus', x: 390 }
+			};
+			let selected = 'pi';
+			let playing = false;
+			let animationFrame = 0;
+			let startTime = 0;
+			const duration = 1500;
+
+			function updateDiagram() {
+				const b = Number(field.value);
+				const split = (b / 1000) * 55;
+				const y = { minus: 112 + split, pi: 112, plus: 112 - split };
+				for (const key of ['minus', 'pi', 'plus']) {
+					const level = document.getElementById(choices[key].level);
+					const label = document.getElementById(choices[key].labelId);
+					level.setAttribute('y1', y[key]);
+					level.setAttribute('y2', y[key]);
+					label.setAttribute('y', y[key] + 4);
+					level.setAttribute('opacity', key === selected ? '1' : '.55');
+				}
+				const item = choices[selected];
+				const color = colors[selected];
+				const endY = y[selected] + 7;
+				transition.setAttribute('x2', item.x);
+				transition.setAttribute('y2', endY);
+				transition.setAttribute('stroke', color);
+				transition.setAttribute('marker-end', 'url(#arrowhead)');
+				electron.setAttribute('fill', color);
+				photon.setAttribute('stroke', color);
+				document.getElementById('transitionLabel').textContent = item.label;
+				document.getElementById('transitionLabel').setAttribute('fill', color);
+				document.getElementById('transitionLabel').setAttribute('x', selected === 'pi' ? '276' : '285');
+				fieldOutput.value = `${b} mT`;
+				fieldOutput.textContent = `${b} mT`;
+				fieldIndicator.textContent = `B = ${b} mT`;
+				const shiftMHz = item.delta * b * 13.996;
+				shiftOutput.textContent = `${shiftMHz > 0 ? '+' : ''}${shiftMHz.toLocaleString('en-US', { maximumFractionDigits: 1 })} MHz`;
+				componentOutput.textContent = item.label;
+				selectionName.textContent = item.name;
+			}
+
+			function stopAnimation() {
+				playing = false;
+				cancelAnimationFrame(animationFrame);
+				electron.setAttribute('cx', '224');
+				electron.setAttribute('cy', '257');
+				photon.setAttribute('d', '');
+				playButton.textContent = '▶ Play transition';
+			}
+
+			function animate(timestamp) {
+				if (!playing) return;
+				if (!startTime) startTime = timestamp;
+				const progress = (timestamp - startTime) / duration;
+				const t = Math.min(progress, 1);
+				const item = choices[selected];
+				const split = (Number(field.value) / 1000) * 55;
+				const yEnd = ({ minus: 112 + split, pi: 112, plus: 112 - split })[selected] + 7;
+				const x1 = 224, y1 = 257, x2 = item.x, y2 = yEnd;
+				const x = x1 + (x2 - x1) * t;
+				const y = y1 + (y2 - y1) * t;
+				electron.setAttribute('cx', x);
+				electron.setAttribute('cy', y);
+				if (t > .68) {
+					const photonT = (t - .68) / .32;
+					const px = x2 + 28 + photonT * 90;
+					const py = y2 - 13 + Math.sin(photonT * Math.PI * 6) * 7;
+					photon.setAttribute('d', `M ${px - 22} ${py - Math.sin((photonT - .12) * Math.PI * 6) * 7} Q ${px - 11} ${py + 7} ${px} ${py} Q ${px + 11} ${py - 7} ${px + 22} ${py}`);
+				}
+				if (t < 1) animationFrame = requestAnimationFrame(animate);
+				else {
+					playing = false;
+					playButton.textContent = '↻ Play again';
+				}
+			}
+
+			field.addEventListener('input', updateDiagram);
+			document.querySelectorAll('.choice').forEach(button => button.addEventListener('click', () => {
+				stopAnimation();
+				selected = button.dataset.kind;
+				document.querySelectorAll('.choice').forEach(choice => choice.setAttribute('aria-pressed', String(choice === button)));
+				updateDiagram();
+			}));
+			playButton.addEventListener('click', () => {
+				if (playing) return;
+				stopAnimation();
+				playing = true;
+				startTime = 0;
+				playButton.textContent = 'Animating…';
+				animationFrame = requestAnimationFrame(animate);
+			});
+			document.getElementById('reset').addEventListener('click', () => {
+				stopAnimation();
+				field.value = '0';
+				selected = 'pi';
+				document.querySelectorAll('.choice').forEach(button => button.setAttribute('aria-pressed', String(button.dataset.kind === 'pi')));
+				updateDiagram();
+			});
+			updateDiagram();
+		})();
+	</script>
+</body>
+</html>
