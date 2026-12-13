@@ -1,0 +1,194 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+	<meta charset="UTF-8">
+	<meta name="viewport" content="width=device-width, initial-scale=1.0">
+	<title>Thermopile — Interactive Simulation</title>
+	<style>
+		:root {
+			color-scheme: dark;
+			--bg: #0b1220;
+			--panel: #121d30;
+			--line: #283852;
+			--text: #e8f0fb;
+			--muted: #9aacc4;
+			--cyan: #62ddf4;
+			--orange: #ff9a54;
+		}
+		* { box-sizing: border-box; }
+		body {
+			margin: 0;
+			min-height: 100vh;
+			padding: 28px 18px;
+			background: radial-gradient(ellipse at 50% 0%, #172844 0, var(--bg) 62%);
+			color: var(--text);
+			font: 16px/1.5 system-ui, -apple-system, Segoe UI, sans-serif;
+		}
+		main { width: min(100%, 1050px); margin: auto; }
+		header { text-align: center; margin-bottom: 22px; }
+		h1 { margin: 0 0 5px; font-size: clamp(1.7rem, 4vw, 2.45rem); letter-spacing: -.04em; }
+		header p { color: var(--muted); margin: 0; }
+		.layout { display: grid; grid-template-columns: minmax(0, 1.7fr) minmax(270px, .8fr); gap: 16px; }
+		.card { background: color-mix(in srgb, var(--panel) 94%, transparent); border: 1px solid var(--line); border-radius: 16px; overflow: hidden; box-shadow: 0 16px 45px #0003; }
+		.stage { padding: 12px; }
+		canvas { display: block; width: 100%; height: auto; border-radius: 10px; background: #0b1423; }
+		.legend { display: flex; justify-content: center; gap: 22px; flex-wrap: wrap; padding: 12px 4px 2px; color: var(--muted); font-size: .85rem; }
+		.key { display: inline-flex; gap: 7px; align-items: center; }
+		.dot { width: 10px; height: 10px; border-radius: 50%; display: inline-block; }
+		.controls { padding: 18px; }
+		h2 { font-size: 1rem; margin: 0 0 15px; }
+		.control { margin: 18px 0; }
+		.label-row { display: flex; justify-content: space-between; gap: 10px; margin-bottom: 7px; font-size: .9rem; }
+		output { color: var(--text); font-variant-numeric: tabular-nums; font-weight: 650; }
+		input[type="range"] { width: 100%; accent-color: var(--cyan); cursor: pointer; }
+		.control.hot input { accent-color: var(--orange); }
+		.meter { border-top: 1px solid var(--line); margin-top: 20px; padding-top: 16px; }
+		.meter-title { color: var(--muted); font-size: .84rem; }
+		.voltage { color: var(--cyan); font-size: 2rem; font-weight: 750; letter-spacing: -.04em; font-variant-numeric: tabular-nums; }
+		.polarity { font-size: .83rem; color: var(--muted); }
+		.formula { color: var(--muted); font-size: .82rem; margin: 14px 0 0; }
+		.note { color: var(--muted); font-size: .84rem; padding: 14px 18px; border-top: 1px solid var(--line); }
+		button { border: 1px solid #3b5273; color: var(--text); background: #1b2b43; border-radius: 9px; padding: 8px 13px; font: inherit; cursor: pointer; }
+		button:hover { background: #263c59; }
+		.actions { display: flex; justify-content: flex-end; margin-top: 12px; }
+		@media (max-width: 760px) { .layout { grid-template-columns: 1fr; } body { padding: 20px 12px; } }
+	</style>
+</head>
+<body>
+	<main>
+		<header>
+			<h1>Thermopile Simulation</h1>
+			<p>See how many thermocouples combine heat into a measurable voltage.</p>
+		</header>
+		<section class="layout" aria-label="Interactive thermopile simulation">
+			<div class="card stage">
+				<canvas id="scene" width="800" height="470" role="img" aria-label="Animated thermopile with hot and cold junctions, connected to a voltmeter"></canvas>
+				<div class="legend">
+					<span class="key"><i class="dot" style="background:#ff8951"></i>Hot junction</span>
+					<span class="key"><i class="dot" style="background:#55d9f0"></i>Cold junction</span>
+					<span class="key"><i class="dot" style="background:#f4c95d"></i>Electron flow (illustrative)</span>
+				</div>
+			</div>
+			<aside class="card controls">
+				<h2>Adjust the temperature difference</h2>
+				<div class="control hot">
+					<div class="label-row"><label for="hot">Hot side</label><output id="hotOut">180 °C</output></div>
+					<input id="hot" type="range" min="30" max="300" value="180" aria-label="Hot side temperature">
+				</div>
+				<div class="control">
+					<div class="label-row"><label for="cold">Cold side</label><output id="coldOut">25 °C</output></div>
+					<input id="cold" type="range" min="-20" max="120" value="25" aria-label="Cold side temperature">
+				</div>
+				<div class="meter" aria-live="polite">
+					<div class="meter-title">Estimated open-circuit output</div>
+					<div class="voltage" id="voltage">0.00 mV</div>
+					<div class="polarity" id="polarity">Positive temperature difference</div>
+					<p class="formula">V ≈ N × S × (T<sub>hot</sub> − T<sub>cold</sub>)<br>32 pairs · 200 μV/°C per pair (illustrative)</p>
+				</div>
+				<div class="actions"><button id="toggle" type="button">Pause animation</button></div>
+			</aside>
+		</section>
+		<div class="card note">A thermopile connects many thermocouples in series. The Seebeck voltage from each pair adds together when one set of junctions is warmer than the other. The displayed value is an idealized estimate, not a sensor specification.</div>
+	</main>
+	<script>
+		(() => {
+			const canvas = document.getElementById('scene');
+			const ctx = canvas.getContext('2d');
+			const hot = document.getElementById('hot');
+			const cold = document.getElementById('cold');
+			const hotOut = document.getElementById('hotOut');
+			const coldOut = document.getElementById('coldOut');
+			const voltage = document.getElementById('voltage');
+			const polarity = document.getElementById('polarity');
+			const toggle = document.getElementById('toggle');
+			const W = canvas.width, H = canvas.height;
+			let running = true, time = 0, last = 0;
+			const pairs = 8;
+
+			function updateReadout() {
+				const difference = Number(hot.value) - Number(cold.value);
+				hotOut.value = `${hot.value} °C`;
+				coldOut.value = `${cold.value} °C`;
+				voltage.textContent = `${(difference * 0.0064).toFixed(2)} mV`;
+				polarity.textContent = difference >= 0 ? 'Hot side is warmer' : 'Cold side is warmer — polarity reverses';
+			}
+			hot.addEventListener('input', updateReadout);
+			cold.addEventListener('input', updateReadout);
+			toggle.addEventListener('click', () => {
+				running = !running;
+				toggle.textContent = running ? 'Pause animation' : 'Resume animation';
+			});
+
+			function roundedRect(x, y, w, h, r, color) {
+				ctx.fillStyle = color; ctx.beginPath(); ctx.roundRect(x, y, w, h, r); ctx.fill();
+			}
+			function label(text, x, y, color = '#dce8f7', size = 14, align = 'center') {
+				ctx.fillStyle = color; ctx.font = `600 ${size}px system-ui, sans-serif`; ctx.textAlign = align; ctx.fillText(text, x, y);
+			}
+			function draw(now) {
+				const dt = Math.min((now - last) / 1000 || 0, .05); last = now;
+				if (running) time += dt;
+				const ht = Number(hot.value), ct = Number(cold.value);
+				const hotColor = `hsl(${Math.max(4, 25 - (ht - 30) * .055)} 88% 57%)`;
+				const coldColor = `hsl(${Math.min(205, 190 + (ct + 20) * .08)} 78% 57%)`;
+				ctx.clearRect(0, 0, W, H);
+				// Temperature plates
+				roundedRect(28, 54, 744, 64, 13, '#18253a');
+				roundedRect(28, 354, 744, 64, 13, '#18253a');
+				roundedRect(38, 63, 724, 46, 9, hotColor);
+				roundedRect(38, 363, 724, 46, 9, coldColor);
+				label(`HOT PLATE   ${ht} °C`, W / 2, 92, '#fff4ed', 16);
+				label(`COLD PLATE   ${ct} °C`, W / 2, 392, '#e8fbff', 16);
+
+				// Series-connected alternating thermocouple legs and junctions.
+				const x0 = 103, dx = 84, topY = 128, bottomY = 344, legW = 11;
+				ctx.lineWidth = legW; ctx.lineCap = 'round';
+				for (let i = 0; i < pairs; i++) {
+					const x = x0 + i * dx;
+					ctx.strokeStyle = i % 2 ? '#7f9bb7' : '#b59672';
+					ctx.beginPath(); ctx.moveTo(x, topY + 9); ctx.lineTo(x, bottomY - 9); ctx.stroke();
+					ctx.beginPath(); ctx.moveTo(x + 34, bottomY - 9); ctx.lineTo(x + 34, topY + 9); ctx.stroke();
+					// Connect legs in series, alternating between the plates.
+					ctx.strokeStyle = '#d1dce9'; ctx.lineWidth = 4;
+					if (i < pairs - 1) {
+						ctx.beginPath(); ctx.moveTo(x, topY); ctx.bezierCurveTo(x, 137, x + 34, 137, x + 34, topY); ctx.stroke();
+						ctx.beginPath(); ctx.moveTo(x + 34, bottomY); ctx.bezierCurveTo(x + 34, 335, x + 84, 335, x + 84, bottomY); ctx.stroke();
+					}
+					ctx.fillStyle = hotColor; ctx.beginPath(); ctx.arc(x, topY, 8, 0, Math.PI * 2); ctx.fill();
+					ctx.fillStyle = coldColor; ctx.beginPath(); ctx.arc(x + 34, bottomY, 8, 0, Math.PI * 2); ctx.fill();
+				}
+				// End leads and meter
+				const left = x0, right = x0 + (pairs - 1) * dx + 34;
+				ctx.strokeStyle = '#d1dce9'; ctx.lineWidth = 4;
+				ctx.beginPath(); ctx.moveTo(left, topY); ctx.lineTo(left, 186); ctx.lineTo(310, 186); ctx.stroke();
+				ctx.beginPath(); ctx.moveTo(right, topY); ctx.lineTo(right, 186); ctx.lineTo(490, 186); ctx.stroke();
+				roundedRect(310, 157, 180, 77, 12, '#20334d');
+				ctx.strokeStyle = '#55708e'; ctx.lineWidth = 2; ctx.beginPath(); ctx.roundRect(310, 157, 180, 77, 12); ctx.stroke();
+				label('mV', 400, 180, '#a9bfd8', 12);
+				const v = (ht - ct) * .0064;
+				label(`${v >= 0 ? '+' : ''}${v.toFixed(2)}`, 400, 211, '#72e4f6', 24);
+
+				// Moving charge markers make the series path visible; speed follows |ΔT|.
+				const delta = ht - ct, speed = Math.min(1.1, Math.abs(delta) / 120);
+				const route = [
+					{x:left, y:topY}, {x:left, y:186}, {x:310, y:186}, {x:310, y:196},
+					{x:490, y:196}, {x:490, y:186}, {x:right, y:186}, {x:right, y:topY}
+				];
+				if (Math.abs(delta) > 2) {
+					for (let i = 0; i < 5; i++) {
+						const phase = ((time * speed * (delta > 0 ? 1 : -1) + i / 5) % 1 + 1) % 1;
+						const seg = Math.floor(phase * (route.length - 1)), frac = phase * (route.length - 1) - seg;
+						const a = route[seg], b = route[seg + 1];
+						ctx.fillStyle = '#f4c95d'; ctx.beginPath();
+						ctx.arc(a.x + (b.x - a.x) * frac, a.y + (b.y - a.y) * frac, 3.2, 0, Math.PI * 2); ctx.fill();
+					}
+				}
+				label('Thermoelectric legs', W / 2, 280, '#9aacc4', 13);
+				requestAnimationFrame(draw);
+			}
+			updateReadout();
+			requestAnimationFrame(draw);
+		})();
+	</script>
+</body>
+</html>

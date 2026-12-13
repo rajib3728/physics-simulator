@@ -1,0 +1,83 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+	<meta charset="UTF-8">
+	<meta name="viewport" content="width=device-width, initial-scale=1">
+	<title>Thermistor Simulation</title>
+	<style>
+		:root{color-scheme:dark;--bg:#101827;--panel:#19263a;--muted:#a9b7cb;--cyan:#62d9e8;--heat:#ff956b}
+		*{box-sizing:border-box}body{margin:0;min-height:100vh;background:radial-gradient(ellipse at 70% 0,#263952,var(--bg) 58%);color:#eff5ff;font:15px/1.5 system-ui,sans-serif}
+		main{width:min(980px,calc(100% - 32px));margin:auto;padding:32px 0}header{margin-bottom:20px}.tag{color:var(--cyan);font-size:.75rem;font-weight:800;letter-spacing:.15em;text-transform:uppercase}h1{font-size:clamp(1.8rem,5vw,2.6rem);letter-spacing:-.04em;margin:4px 0}header p,.muted{color:var(--muted);margin:0}
+		.grid{display:grid;grid-template-columns:1.35fr .8fr;gap:16px}.card{background:rgba(25,38,58,.94);border:1px solid #ffffff1b;border-radius:16px;overflow:hidden;box-shadow:0 15px 45px #0003}.heading{padding:16px 19px;border-bottom:1px solid #ffffff18;display:flex;justify-content:space-between;align-items:center}.heading h2,h2{font-size:1rem;margin:0}.status{font-size:.78rem;color:#91e7b5}.status:before{content:"";display:inline-block;width:7px;height:7px;border-radius:50%;background:#63dfa0;margin-right:7px}
+		.scene{min-height:265px;display:grid;place-items:center;position:relative;overflow:hidden;background:radial-gradient(ellipse, #ff956b18,transparent 65%)}.scene:before,.scene:after{content:"";position:absolute;border:1px solid #62d9e814;border-radius:50%;width:210px;height:210px}.scene:after{width:300px;height:300px}svg{width:min(90%,490px);z-index:1}.particle{transform-box:fill-box;transform-origin:center;animation:vibrate .6s ease-in-out infinite alternate}.particle:nth-child(2n){animation-delay:-.3s;animation-duration:1s}@keyframes vibrate{to{transform:translate(2px,-2px)}}.wave{fill:none;stroke:var(--heat);stroke-width:2;animation:pulse 2.4s ease-out infinite;transform-box:fill-box;transform-origin:center}.wave.delay{animation-delay:1.2s}@keyframes pulse{0%{transform:scale(.7);opacity:.6}100%{transform:scale(1.5);opacity:0}}
+		.readouts{display:grid;grid-template-columns:repeat(3,1fr);border-top:1px solid #ffffff18}.readout{padding:13px;border-right:1px solid #ffffff18}.readout:last-child{border:0}.readout span{display:block;color:var(--muted);font-size:.72rem}.readout strong{font-size:1.08rem;font-variant-numeric:tabular-nums}
+		.controls{padding:19px}.temp{display:flex;align-items:center;justify-content:space-between}.temp strong{font-size:1.8rem;color:var(--heat);font-variant-numeric:tabular-nums}input[type=range]{width:100%;margin:20px 0 8px;accent-color:var(--heat);cursor:pointer}.ends{display:flex;justify-content:space-between;color:var(--muted);font-size:.74rem}.buttons{display:flex;gap:8px;margin:17px 0}button{background:#263750;color:#eef5ff;border:1px solid #ffffff20;border-radius:9px;padding:8px 11px;font:inherit;font-size:.8rem;cursor:pointer}button:hover,button.active{border-color:var(--heat);color:#ffc19e}.formula{background:#10182777;border:1px solid #ffffff18;border-radius:11px;padding:13px;margin-top:18px}.formula small{color:var(--muted)}.equation{font: .85rem/1.8 ui-monospace,monospace}.equation em{color:var(--cyan);font-style:normal}.note{font-size:.75rem;color:var(--muted);margin:9px 0 0}.chart{margin-top:16px;padding:16px 19px 10px}.chart-head{display:flex;justify-content:space-between;align-items:center;margin-bottom:6px}.chart-head span{font-size:.75rem;color:var(--muted)}canvas{display:block;width:100%;height:180px}
+		@media(max-width:700px){main{padding-top:22px}.grid{grid-template-columns:1fr}.scene{min-height:230px}.readout{padding:11px 8px}.readout strong{font-size:.95rem}}
+		@media(prefers-reduced-motion:reduce){*,*:before,*:after{animation-duration:.01ms!important;animation-iteration-count:1!important}}
+	</style>
+</head>
+<body>
+<main>
+	<header><div class="tag">Physics · Interactive lab</div><h1>Thermistor simulation</h1><p>Adjust temperature and watch an NTC thermistor's resistance respond.</p></header>
+	<div class="grid">
+		<section class="card" aria-label="Animated thermistor and measurements">
+			<div class="heading"><h2>Inside the sensor</h2><span class="status">Simulation active</span></div>
+			<div class="scene">
+				<svg viewBox="0 0 500 250" role="img" aria-label="Animated thermistor bead with vibrating particles and metal leads">
+					<defs><linearGradient id="bead" x2="1" y2="1"><stop stop-color="#ffc28f"/><stop offset=".5" stop-color="#ed795b"/><stop offset="1" stop-color="#883c4a"/></linearGradient><linearGradient id="wire" x2="0" y2="1"><stop stop-color="#e4edf5"/><stop offset=".5" stop-color="#8094aa"/><stop offset="1" stop-color="#e4edf5"/></linearGradient><clipPath id="clip"><circle cx="250" cy="112" r="53"/></clipPath></defs>
+					<ellipse class="wave" cx="250" cy="112" rx="77" ry="77"/><ellipse class="wave delay" cx="250" cy="112" rx="77" ry="77"/>
+					<path d="M230 158 199 232M270 158l31 74" stroke="url(#wire)" stroke-width="8" stroke-linecap="round"/><path d="M199 232h-45m147 0h45" stroke="#62d9e8" stroke-width="3"/>
+					<circle cx="250" cy="112" r="54" fill="url(#bead)" stroke="#ffd0a7" stroke-width="2"/>
+					<g clip-path="url(#clip)" fill="#fff0d4"><circle class="particle" cx="225" cy="88" r="4"/><circle class="particle" cx="251" cy="82" r="3"/><circle class="particle" cx="276" cy="93" r="4"/><circle class="particle" cx="215" cy="112" r="3"/><circle class="particle" cx="239" cy="110" r="4"/><circle class="particle" cx="264" cy="116" r="3"/><circle class="particle" cx="285" cy="112" r="4"/><circle class="particle" cx="228" cy="137" r="4"/><circle class="particle" cx="252" cy="142" r="3"/><circle class="particle" cx="276" cy="136" r="4"/></g>
+					<text x="250" y="27" fill="#b9c9dd" text-anchor="middle" font-size="12" font-family="system-ui">metal-oxide sensing element</text><path d="M250 34v22" stroke="#71839a" stroke-dasharray="3 4"/>
+				</svg>
+			</div>
+			<div class="readouts"><div class="readout"><span>Resistance</span><strong id="resistance">10.00 kΩ</strong></div><div class="readout"><span>Current at 5 V</span><strong id="current">0.50 mA</strong></div><div class="readout"><span>Conductance</span><strong id="conductance">100 µS</strong></div></div>
+		</section>
+		<aside class="card controls">
+			<div class="temp"><h2>Temperature</h2><strong><span id="tempOutput">25</span> °C</strong></div>
+			<input id="temperature" type="range" min="-20" max="120" value="25" step="1" aria-label="Temperature in degrees Celsius">
+			<div class="ends"><span>−20 °C</span><span>120 °C</span></div>
+			<div class="buttons"><button type="button" data-temp="0">Ice · 0°</button><button type="button" data-temp="25" class="active">Room · 25°</button><button type="button" data-temp="80">Warm · 80°</button></div>
+			<div class="formula"><small>NTC beta model · R₀ = 10 kΩ</small><div class="equation">R(T) = R₀ · e<sup><em>β (1/T − 1/T₀)</em></sup><br><small>β = 3950 K · T₀ = 298.15 K</small></div><p class="note">For an NTC thermistor, resistance falls as temperature rises. Calculation uses the Beta equation.</p></div>
+		</aside>
+	</div>
+	<section class="card chart"><div class="chart-head"><h2>Resistance vs. temperature</h2><span>Logarithmic resistance scale</span></div><canvas id="chart" aria-label="Graph of resistance versus temperature"></canvas></section>
+</main>
+<script>
+(() => {
+	const slider = document.getElementById('temperature');
+	const canvas = document.getElementById('chart');
+	const ctx = canvas.getContext('2d');
+	const R0 = 10000, BETA = 3950, T0 = 298.15;
+	const resistanceAt = c => R0 * Math.exp(BETA * (1 / (c + 273.15) - 1 / T0));
+	const formatResistance = r => r >= 1e6 ? `${(r / 1e6).toFixed(2)} MΩ` : r >= 1e3 ? `${(r / 1e3).toFixed(2)} kΩ` : `${r.toFixed(0)} Ω`;
+	function drawChart(temp) {
+		const box = canvas.getBoundingClientRect(), dpr = window.devicePixelRatio || 1;
+		canvas.width = Math.round(box.width * dpr); canvas.height = Math.round(box.height * dpr);
+		ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
+		const w = box.width, h = box.height, p = {l:53,r:12,t:12,b:28}, pw=w-p.l-p.r, ph=h-p.t-p.b;
+		const x = t => p.l + (t + 20) / 140 * pw;
+		const y = r => p.t + (5.3 - Math.log10(r)) / 6.3 * ph;
+		ctx.clearRect(0,0,w,h); ctx.font='11px system-ui'; ctx.textAlign='left';
+		[0,1,2,3,4,5].forEach(n => {const yy=y(10**n);ctx.strokeStyle='#b4cbe622';ctx.beginPath();ctx.moveTo(p.l,yy);ctx.lineTo(w-p.r,yy);ctx.stroke();ctx.fillStyle='#a9b7cb';ctx.fillText(n===0?'1 Ω':`10${String(n).sup()} Ω`,4,yy+4)});
+		[-20,0,25,50,75,100,120].forEach(t=>{const xx=x(t);ctx.strokeStyle='#b4cbe612';ctx.beginPath();ctx.moveTo(xx,p.t);ctx.lineTo(xx,h-p.b);ctx.stroke();ctx.fillStyle='#a9b7cb';ctx.textAlign='center';ctx.fillText(`${t}°`,xx,h-7)});
+		ctx.beginPath();for(let t=-20;t<=120;t++){const xx=x(t),yy=y(resistanceAt(t));t===-20?ctx.moveTo(xx,yy):ctx.lineTo(xx,yy)}ctx.strokeStyle='#62d9e8';ctx.lineWidth=2.5;ctx.stroke();
+		ctx.beginPath();ctx.arc(x(temp),y(resistanceAt(temp)),6,0,Math.PI*2);ctx.fillStyle='#ff956b';ctx.fill();ctx.strokeStyle='#fff';ctx.lineWidth=2;ctx.stroke();
+	}
+	function update() {
+		const c=Number(slider.value), r=resistanceAt(c);
+		document.getElementById('tempOutput').textContent=c;
+		document.getElementById('resistance').textContent=formatResistance(r);
+		document.getElementById('current').textContent=`${(5000/r).toFixed(2)} mA`;
+		document.getElementById('conductance').textContent=`${(1e6/r).toFixed(2)} µS`;
+		const heat=Math.max(0,Math.min(1,(c+20)/140));document.documentElement.style.setProperty('--heat',`hsl(${20-heat*8} ${80+heat*10}% ${68-heat*8}%)`);
+		document.querySelectorAll('[data-temp]').forEach(b=>b.classList.toggle('active',Number(b.dataset.temp)===c));drawChart(c);
+	}
+	slider.addEventListener('input',update);
+	document.querySelectorAll('[data-temp]').forEach(b=>b.addEventListener('click',()=>{slider.value=b.dataset.temp;update()}));
+	window.addEventListener('resize',()=>drawChart(Number(slider.value))); update();
+})();
+</script>
+</body>
+</html>

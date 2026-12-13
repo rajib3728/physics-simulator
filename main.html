@@ -288,7 +288,7 @@
   <!--<a href="https://www.upilinks.in/payment-link/upi8b7678e7b779a1e5453193a9ebed2d35"><i class="fa fa-fw fa-rupee"></i>Donate</a>-->
   <a href="upi.html"><i class="fa fa-fw fa-rupee"></i>Donate</a>
   <a href="https://youtube.com/@scienceandtechnology9961?si=dk1jYewfvXc929Mm"><i class="fa fa-fw fa-youtube"></i>YouTube</a>
-    <a href="https://rajib3728.github.io/physics-help/index.html"><i class="fa fa-fw fa-book"></i>Physics Help</a>
+   
     <a href="https://rajib3728.github.io/physics-help/index.html" onclick="return confirm('Visit the Physics Help website?');"><i class="fa fa-fw fa-book"></i>Physics Help</a>
 </div>
 
@@ -425,6 +425,18 @@
     <a href="wirelesscommunication.html">Wireless Communication</a>
     <a href="warmhole.html">Worm Hole</a>
     <a href="xray.html">X-Ray</a>
+    <a href="opticinstrument.html">Optical Instrument</a>
+    <a href="seebackeffect.html">Seeback Effect</a>
+    <a href="thermocouple.html">Thermocouple</a>
+    <a href="thermoelectric.html">Thermoelectric Effect</a>
+    <a href="thermionicemission.html">Thermionic Emission</a>
+    <a href="thermistor.html">Thermistor</a>
+    <a href="thermopile.html">Thermopile</a>
+    <a href="peltiereffect.html">Peltier Effect</a>
+    <a href="thermoelectricgenerator.html">Thermoelectric Generator</a>
+    
+
+   
 
 
     
@@ -454,12 +466,15 @@ window.addEventListener("keydown", event => {
 
 const search = document.getElementById("search");
 const container = document.querySelector(".container");
-const cards = Array.from(container.querySelectorAll("a:not(.coming-soon)"));
-const comingSoon = container.querySelector(".coming-soon");
+const allCards = Array.from(container.querySelectorAll("a"));
+const cards = allCards.filter(card => !card.classList.contains("coming-soon"));
 
 cards
-  .sort((a, b) => a.textContent.trim().localeCompare(b.textContent.trim(), undefined, { sensitivity: "base" }))
-  .forEach(card => container.insertBefore(card, comingSoon));
+    .sort((a, b) => a.textContent.trim().localeCompare(b.textContent.trim(), undefined, { sensitivity: "base" }))
+    .forEach(card => container.appendChild(card));
+allCards
+    .filter(card => card.classList.contains("coming-soon"))
+    .forEach(card => container.appendChild(card));
 
 const noResults = document.getElementById("noResults");
 const simulationCount = document.getElementById("simulationCount");
@@ -488,6 +503,8 @@ search.addEventListener("input", () => {
 </script>
 
 </html>
+
+
 
 
 

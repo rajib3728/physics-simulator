@@ -1,0 +1,126 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+	<meta charset="UTF-8">
+	<meta name="viewport" content="width=device-width, initial-scale=1.0">
+	<title>Thermionic Emission Simulation</title>
+	<style>
+		:root { color-scheme: dark; font-family: system-ui, sans-serif; }
+		* { box-sizing: border-box; }
+		body { margin: 0; min-height: 100vh; display: grid; place-items: center; padding: 20px; background: #101725; color: #e8eef8; }
+		main { width: min(940px, 100%); }
+		h1 { margin: 0 0 5px; font-size: clamp(1.5rem, 4vw, 2.2rem); }
+		.subtitle { margin: 0 0 18px; color: #aab8ca; }
+		.panel { overflow: hidden; border: 1px solid #2d3b50; border-radius: 14px; background: #172235; box-shadow: 0 18px 50px #0005; }
+		canvas { display: block; width: 100%; height: auto; background: #111b2b; }
+		.controls { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 18px 28px; padding: 20px; }
+		label { display: flex; justify-content: space-between; gap: 12px; margin-bottom: 8px; font-weight: 600; }
+		output { color: #79d8ff; font-variant-numeric: tabular-nums; }
+		input[type="range"] { width: 100%; accent-color: #53c7ff; }
+		.readout { grid-column: 1 / -1; display: flex; flex-wrap: wrap; gap: 10px 24px; padding-top: 13px; border-top: 1px solid #304057; color: #c4d2e3; }
+		.readout strong { color: #fff; }
+		.note { margin: 12px 2px 0; color: #8fa0b6; font-size: .85rem; }
+		@media (max-width: 580px) { .controls { grid-template-columns: 1fr; gap: 12px; } .readout { grid-column: auto; } }
+	</style>
+</head>
+<body>
+	<main>
+		<h1>Thermionic Emission</h1>
+		<p class="subtitle">Heat a cathode to release electrons, then accelerate them toward the anode.</p>
+		<section class="panel" aria-label="Interactive thermionic emission simulation">
+			<canvas id="scene" width="900" height="420" aria-label="Animated electrons traveling from a hot cathode to an anode"></canvas>
+			<div class="controls">
+				<div>
+					<label for="temperature">Cathode temperature <output id="tempOut">1800 K</output></label>
+					<input id="temperature" type="range" min="900" max="2600" step="50" value="1800">
+				</div>
+				<div>
+					<label for="voltage">Anode voltage <output id="voltOut">120 V</output></label>
+					<input id="voltage" type="range" min="0" max="300" step="5" value="120">
+				</div>
+				<div class="readout">
+					<span>Emission rate: <strong id="rateOut">—</strong></span>
+					<span>Electron speed: <strong id="speedOut">—</strong></span>
+					<span>Direction: <strong id="directionOut">Cathode → anode</strong></span>
+				</div>
+			</div>
+		</section>
+		<p class="note">Illustrative animation only. Emission increases rapidly with temperature; the displayed rate is normalized, not a measured current.</p>
+	</main>
+	<script>
+		const canvas = document.getElementById('scene');
+		const ctx = canvas.getContext('2d');
+		const temp = document.getElementById('temperature');
+		const voltage = document.getElementById('voltage');
+		const tempOut = document.getElementById('tempOut');
+		const voltOut = document.getElementById('voltOut');
+		const rateOut = document.getElementById('rateOut');
+		const speedOut = document.getElementById('speedOut');
+		const directionOut = document.getElementById('directionOut');
+		const electrons = [];
+		let lastEmission = 0;
+		const cathodeX = 155, anodeX = 745;
+
+		function updateReadouts() {
+			const t = Number(temp.value), v = Number(voltage.value);
+			tempOut.value = `${t} K`; voltOut.value = `${v} V`;
+			// Richardson-Dushman dependence, normalized to keep the visual rate manageable.
+			const relativeRate = Math.exp(Math.max(-30, 2.2e-4 * (t - 1800))) * (t / 1800) ** 2;
+			rateOut.textContent = `${relativeRate.toFixed(2)}× relative`;
+			speedOut.textContent = `${Math.sqrt(v / 120).toFixed(2)}×`;
+			directionOut.textContent = v === 0 ? 'No accelerating field' : 'Cathode → anode';
+		}
+		temp.addEventListener('input', updateReadouts);
+		voltage.addEventListener('input', updateReadouts);
+
+		function draw(time) {
+			const t = Number(temp.value), v = Number(voltage.value);
+			const w = canvas.width, h = canvas.height;
+			ctx.clearRect(0, 0, w, h);
+			ctx.fillStyle = '#111b2b'; ctx.fillRect(0, 0, w, h);
+
+			// Faint field lines between the electrodes.
+			ctx.strokeStyle = v ? 'rgba(86,174,255,.12)' : 'rgba(130,150,175,.07)';
+			ctx.lineWidth = 1;
+			for (let y = 55; y < h - 25; y += 42) {
+				ctx.beginPath(); ctx.moveTo(cathodeX + 30, y); ctx.lineTo(anodeX - 30, y); ctx.stroke();
+				if (v) {
+					ctx.fillStyle = 'rgba(140,205,255,.35)';
+					ctx.beginPath(); ctx.moveTo(anodeX - 35, y - 4); ctx.lineTo(anodeX - 27, y); ctx.lineTo(anodeX - 35, y + 4); ctx.fill();
+				}
+			}
+
+			// Cathode glow and filament.
+			const glow = Math.min(1, (t - 800) / 1700);
+			const halo = ctx.createRadialGradient(cathodeX, h / 2, 8, cathodeX, h / 2, 130);
+			halo.addColorStop(0, `rgba(255,${Math.round(115 + 100 * glow)},${Math.round(35 + 130 * glow)},${.12 + glow * .25})`);
+			halo.addColorStop(1, 'rgba(255,100,30,0)');
+			ctx.fillStyle = halo; ctx.fillRect(0, 0, w, h);
+			ctx.fillStyle = '#75859a'; ctx.fillRect(cathodeX - 17, 74, 34, h - 148);
+			ctx.fillStyle = `rgb(255,${Math.round(93 + glow * 130)},${Math.round(24 + glow * 80)})`;
+			ctx.shadowColor = '#ff8b38'; ctx.shadowBlur = 12 + glow * 25;
+			ctx.fillRect(cathodeX - 6, 90, 12, h - 180); ctx.shadowBlur = 0;
+			ctx.fillStyle = '#a8bacd'; ctx.fillRect(anodeX - 12, 74, 24, h - 148);
+			ctx.fillStyle = '#d9e8f7'; ctx.font = 'bold 18px system-ui';
+			ctx.textAlign = 'center'; ctx.fillText('CATHODE (−)', cathodeX, 40); ctx.fillText('ANODE (+)', anodeX, 40);
+			ctx.font = '14px system-ui'; ctx.fillStyle = '#9db0c7';
+			ctx.fillText(`T = ${t} K`, cathodeX, h - 28); ctx.fillText(`V = ${v} V`, anodeX, h - 28);
+
+			const interval = 520 / (0.25 + Math.min(3.2, Math.exp(Math.max(-3, (t - 1500) / 520))));
+			if (v > 0 && time - lastEmission > interval && electrons.length < 85) {
+				electrons.push({ x: cathodeX + 9, y: 108 + Math.random() * (h - 216), speed: 1.2 + Math.sqrt(v) * .17, r: 2 + Math.random() * 2 });
+				lastEmission = time;
+			}
+			for (let i = electrons.length - 1; i >= 0; i--) {
+				const e = electrons[i]; e.x += e.speed;
+				ctx.beginPath(); ctx.arc(e.x, e.y, e.r + 4, 0, Math.PI * 2); ctx.fillStyle = 'rgba(73,190,255,.16)'; ctx.fill();
+				ctx.beginPath(); ctx.arc(e.x, e.y, e.r, 0, Math.PI * 2); ctx.fillStyle = '#82ddff'; ctx.shadowColor = '#55caff'; ctx.shadowBlur = 10; ctx.fill(); ctx.shadowBlur = 0;
+				if (e.x > anodeX - 18) electrons.splice(i, 1);
+			}
+			requestAnimationFrame(draw);
+		}
+		updateReadouts();
+		requestAnimationFrame(draw);
+	</script>
+</body>
+</html>

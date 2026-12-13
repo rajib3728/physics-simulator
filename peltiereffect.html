@@ -1,0 +1,103 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+	<meta charset="UTF-8">
+	<meta name="viewport" content="width=device-width, initial-scale=1">
+	<title>Peltier Effect Simulation</title>
+	<style>
+		:root{color-scheme:dark;--bg:#101827;--panel:#19263a;--text:#edf4fc;--muted:#a9b8cb;--cold:#53d9f3;--hot:#ff9b64;--line:#ffffff1a}
+		*{box-sizing:border-box}body{margin:0;min-height:100vh;padding:28px 16px;background:radial-gradient(ellipse at 50% 0,#263c59,var(--bg) 65%);color:var(--text);font:15px/1.5 system-ui,Segoe UI,sans-serif}
+		main{width:min(980px,100%);margin:auto}header{margin-bottom:20px}.tag{color:var(--cold);font-size:.75rem;font-weight:800;letter-spacing:.15em;text-transform:uppercase}h1{margin:5px 0;font-size:clamp(1.8rem,5vw,2.6rem);letter-spacing:-.04em}header p{margin:0;color:var(--muted)}
+		.grid{display:grid;grid-template-columns:minmax(0,1.6fr) minmax(260px,.8fr);gap:16px}.card{border:1px solid var(--line);border-radius:16px;background:#19263aeb;box-shadow:0 16px 45px #0003}.visual{padding:18px}.head{display:flex;justify-content:space-between;align-items:center;margin-bottom:12px}.head h2,.controls h2{margin:0;font-size:1rem}.status{color:var(--muted);font-size:.78rem}.status:before{content:"";display:inline-block;width:7px;height:7px;margin-right:7px;border-radius:50%;background:#65dfa3}
+		.scene{height:350px;position:relative;overflow:hidden;border:1px solid var(--line);border-radius:12px;background:linear-gradient(#121e2e,#1b2b40)}.label{position:absolute;top:15px;font-size:.74rem;font-weight:800;letter-spacing:.08em;text-transform:uppercase}.label.left{left:7%;color:var(--cold)}.label.right{right:7%;color:var(--hot)}.temp{position:absolute;top:39px;font-size:1.12rem;font-weight:800;font-variant-numeric:tabular-nums}.temp.left{left:7%;color:#a7effa}.temp.right{right:7%;color:#ffc19d}.supply{position:absolute;top:6%;left:50%;transform:translateX(-50%);color:#f2d794;font-size:.75rem;white-space:nowrap}.wire{position:absolute;top:16%;width:24%;height:24%;border:3px solid #d6ad56;border-bottom:0;border-radius:55% 55% 0 0}.wire.left{left:25%;border-right:0}.wire.right{right:25%;border-left:0}.plate{position:absolute;left:16%;right:16%;height:17px;border-radius:5px;background:linear-gradient(#d0dbe6,#758aa1);box-shadow:0 4px 15px #0007;z-index:2}.plate.top{top:35%}.plate.bottom{top:66%}.module{position:absolute;top:calc(35% + 17px);left:23%;right:23%;height:calc(31% - 17px);padding:10px 8%;display:grid;grid-template-columns:repeat(4,1fr);gap:12px;background:#26374d;border:1px solid #8da1b333;z-index:1}.leg{position:relative;border-radius:4px;background:linear-gradient(90deg,#263d67,#557dbc,#263d67)}.leg:nth-child(even){background:linear-gradient(90deg,#713b2d,#cd8052,#713b2d)}.leg:after{content:attr(data-type);position:absolute;inset:50% 0 auto;transform:translateY(-50%);text-align:center;color:#fff;font-size:.7rem;font-weight:800}.arrows{position:absolute;inset:0;z-index:3;pointer-events:none}.arrow{position:absolute;top:25%;font-size:1.6rem;font-weight:900;animation:bob .8s ease-in-out infinite alternate}.arrow.left{left:calc(50% - 52px);color:var(--cold)}.arrow.right{right:calc(50% - 52px);top:68%;color:var(--hot)}@keyframes bob{to{transform:translateY(-5px);opacity:.55}}.particle{position:absolute;top:23%;left:28%;width:5px;height:5px;border-radius:50%;background:#ffe17f;box-shadow:0 0 9px #ffe17f;animation:travel 1.8s linear infinite;z-index:4}@keyframes travel{from{transform:translateX(0);opacity:0}15%{opacity:1}to{transform:translateX(240px);opacity:0}}
+		.legend{display:flex;gap:14px;flex-wrap:wrap;margin:12px 2px 0;color:var(--muted);font-size:.75rem}.dot{display:inline-block;width:9px;height:9px;margin-right:5px;border-radius:3px;background:var(--cold)}.dot.hot{background:var(--hot)}.dot.n{background:#557dbc}.dot.p{background:#cd8052}
+		.controls{padding:20px}.control{margin-top:22px}.row{display:flex;justify-content:space-between;margin-bottom:8px;font-size:.85rem}output{color:var(--cold);font-weight:750}input[type=range]{width:100%;accent-color:var(--cold);cursor:pointer}.hint{margin:5px 0 0;color:var(--muted);font-size:.74rem}.buttons{display:grid;grid-template-columns:1fr 1fr;gap:9px;margin-top:22px}button{min-height:41px;border:1px solid var(--line);border-radius:9px;background:#263951;color:var(--text);font:inherit;font-size:.82rem;font-weight:700;cursor:pointer}button:hover{background:#344d69}button.primary{background:#164153;color:#c5f6ff;border-color:#53d9f355}.readings{display:grid;grid-template-columns:1fr 1fr;gap:9px;margin-top:18px}.reading{padding:10px;border:1px solid var(--line);border-radius:9px;background:#111c2c}.reading small{display:block;color:var(--muted);font-size:.7rem}.reading strong{font-variant-numeric:tabular-nums}.note{margin-top:15px;padding:14px 16px;color:#bfccdc;font-size:.82rem}.note strong{color:var(--text)}.formula{display:block;margin-top:6px;color:#b8eefa;font-family:ui-monospace,monospace;font-size:.78rem}
+		@media(max-width:720px){.grid{grid-template-columns:1fr}.scene{height:320px}}@media(max-width:420px){.visual{padding:12px}.scene{height:285px}.module{gap:6px;padding-inline:5%}.plate{left:12%;right:12%}.wire{width:28%}.wire.left{left:20%}.wire.right{right:20%}}
+		@media(prefers-reduced-motion:reduce){*,*:before,*:after{animation-duration:.01ms!important;animation-iteration-count:1!important}}
+	</style>
+</head>
+<body>
+<main>
+	<header><div class="tag">Interactive physics lab</div><h1>The Peltier Effect</h1><p>See how electric current transfers heat through a thermoelectric module.</p></header>
+	<div class="grid">
+		<section class="card visual" aria-label="Animated thermoelectric module">
+			<div class="head"><h2>Thermoelectric module</h2><span class="status" id="status">Running</span></div>
+			<div class="scene">
+				<div class="label left" id="leftLabel">Cold side</div><div class="label right" id="rightLabel">Hot side</div>
+				<div class="temp left" id="leftTemp">20.0 °C</div><div class="temp right" id="rightTemp">20.0 °C</div>
+				<div class="supply" id="supply">DC supply · + / −</div><div class="wire left"></div><div class="wire right"></div>
+				<div class="plate top"></div><div class="module"><div class="leg" data-type="− N"></div><div class="leg" data-type="+ P"></div><div class="leg" data-type="− N"></div><div class="leg" data-type="+ P"></div></div><div class="plate bottom"></div>
+				<div class="arrows"><div class="arrow left" id="leftArrow">↑</div><div class="arrow right" id="rightArrow">↓</div></div>
+				<i class="particle" style="animation-delay:-.1s"></i><i class="particle" style="top:29%;animation-delay:-.7s"></i><i class="particle" style="top:35%;animation-delay:-1.3s"></i>
+			</div>
+			<div class="legend"><span><i class="dot"></i>Heat absorbed</span><span><i class="dot hot"></i>Heat released</span><span><i class="dot n"></i>N-type</span><span><i class="dot p"></i>P-type</span></div>
+		</section>
+		<aside class="card controls">
+			<h2>Power &amp; conditions</h2>
+			<div class="control"><div class="row"><label for="current">Current</label><output id="currentOut">3.0 A</output></div><input id="current" type="range" min="0" max="5" step="0.1" value="3"><p class="hint">Higher current increases heat pumping and resistive heating.</p></div>
+			<div class="control"><div class="row"><label for="ambient">Ambient temperature</label><output id="ambientOut">20 °C</output></div><input id="ambient" type="range" min="0" max="40" step="1" value="20"></div>
+			<div class="buttons"><button class="primary" id="reverse" type="button">Reverse polarity</button><button id="pause" type="button">Pause</button><button id="reset" type="button" style="grid-column:1/-1">Reset</button></div>
+			<div class="readings"><div class="reading"><small>Face temperature difference</small><strong id="delta">0.0 °C</strong></div><div class="reading"><small>Polarity</small><strong id="polarity">Forward</strong></div></div>
+		</aside>
+	</div>
+	<section class="card note"><strong>What to notice:</strong> Current through paired semiconductor legs pumps heat from one ceramic face to the other. Reversing the current swaps the cold and hot faces. Joule heating also increases with current, limiting the cooling effect. This is a qualitative model, not a calibrated device prediction.<span class="formula">Qₚ ≈ αIT − ½I²R − KΔT</span></section>
+</main>
+<script>
+(() => {
+	const $ = id => document.getElementById(id);
+	const current = $('current'), ambient = $('ambient');
+	const s = { left: 20, right: 20, reverse: false, paused: false, last: performance.now() };
+	const alpha = 0.045, resistance = 1.6, conductance = 0.8, capacity = 35, ambientLoss = 0.35;
+
+	function draw() {
+		const coldSide = s.reverse ? 'right' : 'left';
+		const hotSide = s.reverse ? 'left' : 'right';
+		$(coldSide + 'Label').textContent = 'Cold side';
+		$(hotSide + 'Label').textContent = 'Hot side';
+		$('leftTemp').textContent = s.left.toFixed(1) + ' °C';
+		$('rightTemp').textContent = s.right.toFixed(1) + ' °C';
+		$('delta').textContent = Math.abs(s.right - s.left).toFixed(1) + ' °C';
+		$('currentOut').textContent = Number(current.value).toFixed(1) + ' A';
+		$('ambientOut').textContent = ambient.value + ' °C';
+		$('polarity').textContent = s.reverse ? 'Reversed' : 'Forward';
+		$('supply').textContent = s.reverse ? 'DC supply · − / +' : 'DC supply · + / −';
+		$('leftArrow').textContent = coldSide === 'left' ? '↑' : '↓';
+		$('rightArrow').textContent = coldSide === 'right' ? '↑' : '↓';
+		$('leftArrow').style.top = coldSide === 'left' ? '25%' : '68%';
+		$('rightArrow').style.top = coldSide === 'right' ? '25%' : '68%';
+	}
+
+	function tick(now) {
+		const dt = Math.min((now - s.last) / 1000, 0.05);
+		s.last = now;
+		if (!s.paused) {
+			const i = Number(current.value), ta = Number(ambient.value);
+			const coldKey = s.reverse ? 'right' : 'left', hotKey = s.reverse ? 'left' : 'right';
+			const tc = s[coldKey], th = s[hotKey], dT = th - tc;
+			const qPump = alpha * i * (tc + 273.15);
+			const qCold = qPump - 0.5 * i * i * resistance - conductance * dT;
+			const qHot = qPump + 0.5 * i * i * resistance - conductance * dT;
+			s[coldKey] += (ambientLoss * (ta - tc) - qCold) / capacity * dt;
+			s[hotKey] += (ambientLoss * (ta - th) + qHot) / capacity * dt;
+		}
+		draw();
+		requestAnimationFrame(tick);
+	}
+
+	current.addEventListener('input', draw);
+	ambient.addEventListener('input', draw);
+	$('reverse').addEventListener('click', () => { s.reverse = !s.reverse; draw(); });
+	$('pause').addEventListener('click', event => {
+		s.paused = !s.paused;
+		event.currentTarget.textContent = s.paused ? 'Resume' : 'Pause';
+		$('status').textContent = s.paused ? 'Paused' : 'Running';
+	});
+	$('reset').addEventListener('click', () => {
+		s.left = s.right = Number(ambient.value); s.reverse = false; s.paused = false;
+		$('pause').textContent = 'Pause'; $('status').textContent = 'Running'; draw();
+	});
+	draw(); requestAnimationFrame(tick);
+})();
+</script>
+</body>
+</html>
