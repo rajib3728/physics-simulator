@@ -1,0 +1,270 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+	<meta charset="UTF-8">
+	<meta name="viewport" content="width=device-width, initial-scale=1.0">
+	<meta name="theme-color" content="#101827">
+	<title>Wheatstone Bridge Simulator</title>
+	<style>
+		:root {
+			color-scheme: dark;
+			--bg: #101827;
+			--panel: #182437;
+			--panel-soft: #1d2b40;
+			--line: #6f839f;
+			--text: #edf4ff;
+			--muted: #9eafc6;
+			--cyan: #54d9ed;
+			--amber: #ffcb70;
+			--green: #64e0ad;
+		}
+		* { box-sizing: border-box; }
+		body {
+			margin: 0;
+			min-height: 100vh;
+			padding: 28px 18px 40px;
+			color: var(--text);
+			font: 15px/1.5 system-ui, -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif;
+			background: radial-gradient(ellipse at 50% -20%, #263c59 0, var(--bg) 58%);
+		}
+		.app { width: min(1120px, 100%); margin: 0 auto; }
+		header { margin: 0 0 22px; }
+		.eyebrow { color: var(--cyan); font-size: .75rem; font-weight: 800; letter-spacing: .16em; text-transform: uppercase; }
+		h1 { margin: 5px 0 4px; font-size: clamp(1.7rem, 4vw, 2.45rem); line-height: 1.15; }
+		header p { margin: 8px 0 0; color: var(--muted); }
+		.layout { display: grid; grid-template-columns: minmax(0, 1.55fr) minmax(290px, .85fr); gap: 18px; align-items: stretch; }
+		.card { border: 1px solid #293a52; border-radius: 16px; background: rgba(24,36,55,.94); box-shadow: 0 18px 48px #050a1260; }
+		.diagram-card { padding: 18px; display: flex; flex-direction: column; }
+		.card-title { display: flex; align-items: center; justify-content: space-between; gap: 12px; margin-bottom: 10px; }
+		h2 { margin: 0; font-size: 1rem; }
+		.badge { padding: 5px 10px; border: 1px solid #39536d; border-radius: 999px; color: var(--cyan); font-size: .76rem; white-space: nowrap; }
+		.diagram-wrap { flex: 1; min-height: 310px; display: grid; place-items: center; overflow: hidden; }
+		svg { width: 100%; max-height: 410px; overflow: visible; }
+		.wire { fill: none; stroke: var(--line); stroke-width: 4; stroke-linecap: round; stroke-linejoin: round; }
+		.wire.live { stroke: #466c85; }
+		.flow { fill: none; stroke: var(--cyan); stroke-width: 3; stroke-linecap: round; stroke-dasharray: 2 15; animation: flow 1s linear infinite; opacity: .95; }
+		.resistor-flow { stroke-dasharray: 3 8; }
+		.flow:not(.resistor-flow) { display: none; }
+		.flow.reverse { animation-direction: reverse; }
+		.flow.off { opacity: 0; }
+		@keyframes flow { to { stroke-dashoffset: -34; } }
+		.node { fill: #d7e5f7; stroke: #182437; stroke-width: 3; }
+		.resistor { fill: #21334b; stroke: #8ea5c1; stroke-width: 2.5; rx: 5; }
+		.svg-label { fill: var(--text); font: 700 16px system-ui, sans-serif; text-anchor: middle; }
+		.svg-small { fill: var(--muted); font: 12px system-ui, sans-serif; text-anchor: middle; }
+		.source { fill: #1e3448; stroke: var(--amber); stroke-width: 2.5; }
+		.meter { fill: #1e3448; stroke: var(--cyan); stroke-width: 2.5; }
+		.meter-arc { fill: none; stroke: #849ab5; stroke-width: 1.5; }
+		.needle { stroke: var(--amber); stroke-width: 3; stroke-linecap: round; transform-origin: 450px 190px; transition: transform .35s ease; }
+		.readout { display: flex; flex-wrap: wrap; gap: 10px; padding-top: 12px; border-top: 1px solid #293a52; }
+		.readout-item { flex: 1; min-width: 130px; padding: 9px 11px; border-radius: 10px; background: var(--panel-soft); }
+		.readout-item span { display: block; color: var(--muted); font-size: .75rem; }
+		.readout-item strong { font-size: 1rem; font-variant-numeric: tabular-nums; }
+		.controls { padding: 18px; }
+		.controls h2 { margin-bottom: 14px; }
+		.control { padding: 11px 0 13px; border-top: 1px solid #293a52; }
+		.control-head { display: flex; justify-content: space-between; gap: 12px; align-items: center; margin-bottom: 8px; }
+		label { color: #d7e3f2; font-weight: 650; }
+		output { color: var(--cyan); font-variant-numeric: tabular-nums; font-weight: 750; }
+		input[type="range"] { display: block; width: 100%; accent-color: var(--cyan); cursor: pointer; }
+		.control small { color: var(--muted); }
+		.actions { display: flex; gap: 9px; margin-top: 12px; }
+		button { flex: 1; border: 1px solid #3b566e; border-radius: 9px; padding: 10px 12px; color: var(--text); background: #22354c; font: inherit; font-weight: 700; cursor: pointer; transition: background .2s, transform .2s; }
+		button:hover { background: #2b4560; }
+		button:active { transform: translateY(1px); }
+		button.primary { color: #08151c; border-color: var(--cyan); background: var(--cyan); }
+		button.primary:hover { background: #8ae8f3; }
+		.explanation { margin-top: 18px; padding: 16px 18px; }
+		.explanation h2 { margin-bottom: 5px; }
+		.explanation p { margin: 5px 0; color: var(--muted); }
+		.formula { color: #dceaff !important; font-family: ui-monospace, SFMono-Regular, Consolas, monospace; }
+		.status { color: var(--green) !important; }
+		@media (max-width: 760px) {
+			body { padding: 20px 12px 30px; }
+			.layout { grid-template-columns: 1fr; }
+			.diagram-wrap { min-height: 270px; }
+		}
+		@media (prefers-reduced-motion: reduce) { *, *::before, *::after { animation-duration: .01ms !important; transition-duration: .01ms !important; } }
+	</style>
+</head>
+<body>
+	<main class="app">
+		<header>
+			<div class="eyebrow">Interactive physics lab</div>
+			<h1>Wheatstone Bridge</h1>
+			<p>Adjust the four resistors and observe how the bridge current changes.</p>
+		</header>
+
+		<section class="layout" aria-label="Wheatstone bridge simulation">
+			<article class="card diagram-card">
+				<div class="card-title">
+					<h2>Live circuit</h2>
+					<span class="badge" id="balanceBadge">Bridge unbalanced</span>
+				</div>
+				<div class="diagram-wrap">
+					<svg viewBox="0 0 600 390" role="img" aria-labelledby="svgTitle svgDesc">
+						<title id="svgTitle">Wheatstone bridge circuit diagram</title>
+						<desc id="svgDesc">The battery connects across the top and bottom rails. Two series resistor branches connect the rails, and a galvanometer joins their midpoints.</desc>
+						<!-- Outer circuit and bridge branches -->
+						<path class="wire" d="M100 75 H500 M100 315 H500 M100 75 V168 M100 222 V315 M200 75 V105 M200 160 V195 M200 195 V230 M200 285 V315 M400 75 V105 M400 160 V195 M400 195 V230 M400 285 V315 M200 195 H273 M327 195 H400 M500 75 V315" />
+						<path id="flowLeftTop" class="flow" d="M100 75 H250 V195" />
+						<path id="flowLeftBottom" class="flow" d="M250 195 V315 H100" />
+						<path id="flowRightTop" class="flow" d="M500 75 H350 V195" />
+						<path id="flowRightBottom" class="flow" d="M350 195 V315 H500" />
+						<path id="flowMeter" class="flow" d="M250 195 H350" />
+						<!-- Components -->
+						<rect class="resistor" x="189" y="105" width="22" height="55" />
+						<rect class="resistor" x="189" y="230" width="22" height="55" />
+						<rect class="resistor" x="389" y="105" width="22" height="55" />
+						<rect class="resistor" x="389" y="230" width="22" height="55" />
+						<path id="resistorFlow1" class="flow resistor-flow" d="M200 108 V157" />
+						<path id="resistorFlow2" class="flow resistor-flow" d="M200 233 V282" />
+						<path id="resistorFlow3" class="flow resistor-flow" d="M400 108 V157" />
+						<path id="resistorFlow4" class="flow resistor-flow" d="M400 233 V282" />
+						<text id="svgR1" class="svg-label" x="200" y="99">R₁ · 100 Ω</text>
+						<text id="svgR2" class="svg-label" x="200" y="309">R₂ · 100 Ω</text>
+						<text id="svgR3" class="svg-label" x="400" y="99">R₃ · 100 Ω</text>
+						<text id="svgR4" class="svg-label" x="400" y="309">R₄ · 100 Ω</text>
+						<!-- Battery -->
+						<circle class="source" cx="100" cy="195" r="24" />
+						<path d="M89 188 H111 M94 202 H106" stroke="#ffcb70" stroke-width="2.5" stroke-linecap="round" />
+						<text class="svg-small" x="100" y="245">DC source</text>
+						<text id="svgVoltage" class="svg-label" x="100" y="267">5.0 V</text>
+						<!-- Galvanometer -->
+						<circle class="meter" cx="300" cy="195" r="27" />
+						<path class="meter-arc" d="M282 198 A19 19 0 0 1 318 198" />
+						<path id="needle" class="needle" d="M300 197 L300 181" />
+						<circle cx="300" cy="197" r="3" fill="#ffcb70" />
+						<text class="svg-small" x="300" y="241">Galvanometer</text>
+						<circle class="node" cx="200" cy="195" r="5" /><circle class="node" cx="400" cy="195" r="5" />
+						<circle class="node" cx="100" cy="75" r="4" /><circle class="node" cx="500" cy="75" r="4" />
+						<circle class="node" cx="100" cy="315" r="4" /><circle class="node" cx="500" cy="315" r="4" />
+					</svg>
+				</div>
+				<div class="readout" aria-live="polite">
+					<div class="readout-item"><span>Galvanometer current</span><strong id="currentValue">0.00 mA</strong></div>
+					<div class="readout-item"><span>Midpoint voltage difference</span><strong id="voltageValue">0.00 V</strong></div>
+					<div class="readout-item"><span>Bridge state</span><strong id="stateValue">Balanced</strong></div>
+				</div>
+			</article>
+
+			<aside class="card controls">
+				<h2>Adjust circuit</h2>
+				<div class="control">
+					<div class="control-head"><label for="r1">R₁ · upper left</label><output id="r1Out" for="r1">100 Ω</output></div>
+					<input id="r1" type="range" min="10" max="1000" step="10" value="100" aria-label="Upper left resistance">
+					<small>Resistance: 10–1000 Ω</small>
+				</div>
+				<div class="control">
+					<div class="control-head"><label for="r2">R₂ · lower left</label><output id="r2Out" for="r2">100 Ω</output></div>
+					<input id="r2" type="range" min="10" max="1000" step="10" value="100" aria-label="Lower left resistance">
+					<small>Resistance: 10–1000 Ω</small>
+				</div>
+				<div class="control">
+					<div class="control-head"><label for="r3">R₃ · upper right</label><output id="r3Out" for="r3">100 Ω</output></div>
+					<input id="r3" type="range" min="10" max="1000" step="10" value="100" aria-label="Upper right resistance">
+					<small>Resistance: 10–1000 Ω</small>
+				</div>
+				<div class="control">
+					<div class="control-head"><label for="r4">R₄ · lower right</label><output id="r4Out" for="r4">100 Ω</output></div>
+					<input id="r4" type="range" min="10" max="1000" step="10" value="100" aria-label="Lower right resistance">
+					<small>Resistance: 10–1000 Ω</small>
+				</div>
+				<div class="control">
+					<div class="control-head"><label for="supply">Supply voltage</label><output id="supplyOut" for="supply">5.0 V</output></div>
+					<input id="supply" type="range" min="1" max="12" step="0.5" value="5" aria-label="Supply voltage">
+				</div>
+				<div class="actions">
+					<button class="primary" id="balanceButton" type="button">Balance bridge</button>
+					<button id="resetButton" type="button">Reset</button>
+				</div>
+			</aside>
+		</section>
+
+		<section class="card explanation">
+			<h2>What to look for</h2>
+			<p>A balanced bridge has equal voltage at both midpoint nodes, so no current flows through the galvanometer.</p>
+			<p class="formula">Balanced when R₁ / R₂ = R₃ / R₄</p>
+			<p class="status" id="statusText">The bridge is balanced: the galvanometer reads zero.</p>
+		</section>
+	</main>
+
+	<script>
+		(() => {
+			const ids = ['r1', 'r2', 'r3', 'r4'];
+			const inputs = Object.fromEntries(ids.map(id => [id, document.getElementById(id)]));
+			const supply = document.getElementById('supply');
+			const meterResistance = 100;
+			const fmt = (n, digits = 0) => Number(n).toFixed(digits);
+
+			function update() {
+				const [r1, r2, r3, r4] = ids.map(id => Number(inputs[id].value));
+				const v = Number(supply.value);
+				ids.forEach((id, i) => {
+					document.getElementById(id + 'Out').textContent = `${fmt([r1, r2, r3, r4][i])} Ω`;
+					document.getElementById('svg' + id.toUpperCase()).textContent = `${['R₁', 'R₂', 'R₃', 'R₄'][i]} · ${fmt([r1, r2, r3, r4][i])} Ω`;
+				});
+				document.getElementById('supplyOut').textContent = `${fmt(v, 1)} V`;
+				document.getElementById('svgVoltage').textContent = `${fmt(v, 1)} V`;
+
+				// Solve the two midpoint node voltages with the galvanometer connected.
+				const g1 = 1 / r1, g2 = 1 / r2, g3 = 1 / r3, g4 = 1 / r4;
+				const gm = 1 / meterResistance;
+				const a = g1 + g2 + gm, b = g3 + g4 + gm;
+				const determinant = a * b - gm * gm;
+				const leftMid = (v * g1 * b + gm * v * g3) / determinant;
+				const rightMid = (v * g3 * a + gm * v * g1) / determinant;
+				const deltaV = leftMid - rightMid;
+				const branchCurrents = [
+					(v - leftMid) / r1,
+					leftMid / r2,
+					(v - rightMid) / r3,
+					rightMid / r4
+				];
+				const current = deltaV / meterResistance;
+				const balanced = Math.abs(deltaV) < 0.0005;
+
+				document.getElementById('currentValue').textContent = `${fmt(Math.abs(current) * 1000, 3)} mA`;
+				document.getElementById('voltageValue').textContent = `${fmt(Math.abs(deltaV), 3)} V`;
+				document.getElementById('stateValue').textContent = balanced ? 'Balanced' : 'Unbalanced';
+				document.getElementById('balanceBadge').textContent = balanced ? 'Bridge balanced' : 'Bridge unbalanced';
+				document.getElementById('balanceBadge').style.color = balanced ? 'var(--green)' : 'var(--amber)';
+				document.getElementById('balanceBadge').style.borderColor = balanced ? '#39765f' : '#705a38';
+				document.getElementById('statusText').textContent = balanced
+					? 'The bridge is balanced: the galvanometer reads zero.'
+					: `The bridge is unbalanced. Current flows ${current > 0 ? 'left to right' : 'right to left'} through the galvanometer.`;
+
+				// Deflection is proportional to current and indicates its direction.
+				const angle = Math.max(-65, Math.min(65, current * 10000));
+				document.getElementById('needle').style.transform = `rotate(${angle}deg)`;
+				['flowLeftTop', 'flowLeftBottom', 'flowRightTop', 'flowRightBottom'].forEach((id, i) => {
+					const flow = document.getElementById(id);
+					flow.classList.toggle('off', Math.abs(branchCurrents[i]) < 0.000001);
+					flow.classList.toggle('reverse', branchCurrents[i] < 0);
+					const resistorFlow = document.getElementById(`resistorFlow${i + 1}`);
+					resistorFlow.classList.toggle('off', Math.abs(branchCurrents[i]) < 0.000001);
+					resistorFlow.classList.toggle('reverse', branchCurrents[i] < 0);
+				});
+				const meterFlow = document.getElementById('flowMeter');
+				meterFlow.classList.toggle('off', Math.abs(current) < 0.000001);
+				meterFlow.classList.toggle('reverse', current < 0);
+			}
+
+			[...Object.values(inputs), supply].forEach(input => input.addEventListener('input', update));
+			document.getElementById('balanceButton').addEventListener('click', () => {
+				const r1 = Number(inputs.r1.value), r2 = Number(inputs.r2.value), r3 = Number(inputs.r3.value);
+				const target = Math.round((r2 * r3 / r1) / 10) * 10;
+				inputs.r4.value = Math.max(10, Math.min(1000, target));
+				update();
+			});
+			document.getElementById('resetButton').addEventListener('click', () => {
+				[100, 100, 100, 100].forEach((value, i) => { inputs[ids[i]].value = value; });
+				supply.value = 5;
+				update();
+			});
+			update();
+		})();
+	</script>
+</body>
+</html>
+

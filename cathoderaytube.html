@@ -1,0 +1,328 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+	<meta charset="UTF-8">
+	<meta name="viewport" content="width=device-width, initial-scale=1.0">
+	<title>Cathode-Ray Tube Simulation</title>
+	<style>
+		:root {
+			color-scheme: dark;
+			--bg: #07111e;
+			--panel: #101e30;
+			--line: #243a52;
+			--text: #e7f2ff;
+			--muted: #9ab0c7;
+			--cyan: #62e8ff;
+			--green: #9dffb0;
+		}
+		* { box-sizing: border-box; }
+		body {
+			margin: 0;
+			min-height: 100vh;
+			padding: 26px 18px 34px;
+			background: radial-gradient(ellipse at 50% 0%, #142b43 0%, var(--bg) 62%);
+			color: var(--text);
+			font: 15px/1.5 system-ui, -apple-system, Segoe UI, sans-serif;
+		}
+		main { width: min(1120px, 100%); margin: 0 auto; }
+		header { margin: 0 0 18px; }
+		h1 { margin: 0 0 5px; font-size: clamp(1.45rem, 3vw, 2rem); letter-spacing: .02em; }
+		header p { margin: 0; color: var(--muted); }
+		.simulation {
+			overflow: hidden;
+			border: 1px solid var(--line);
+			border-radius: 18px;
+			background: #0a1624;
+			box-shadow: 0 20px 60px #0006;
+		}
+		canvas { display: block; width: 100%; height: auto; aspect-ratio: 1000 / 510; }
+		.controls {
+			display: grid;
+			grid-template-columns: repeat(3, minmax(150px, 1fr)) auto;
+			gap: 18px;
+			align-items: end;
+			padding: 20px;
+			border-top: 1px solid var(--line);
+			background: #0d1a2a;
+		}
+		.control label, .control .label-line { display: flex; justify-content: space-between; gap: 10px; margin-bottom: 8px; color: #dceaff; font-size: .9rem; }
+		output { color: var(--cyan); font-variant-numeric: tabular-nums; }
+		input[type="range"] { width: 100%; accent-color: var(--cyan); cursor: pointer; }
+		select, button {
+			min-height: 40px;
+			border: 1px solid #35516c;
+			border-radius: 8px;
+			padding: 8px 11px;
+			color: var(--text);
+			background: #13263a;
+			font: inherit;
+		}
+		select { width: 100%; cursor: pointer; }
+		button { cursor: pointer; white-space: nowrap; }
+		button:hover, select:hover { border-color: var(--cyan); }
+		button:focus-visible, select:focus-visible, input:focus-visible { outline: 2px solid var(--cyan); outline-offset: 3px; }
+		.button-group { display: flex; gap: 8px; }
+		.note { padding: 12px 20px 16px; color: var(--muted); font-size: .83rem; }
+		@media (max-width: 760px) {
+			body { padding: 18px 12px 24px; }
+			.controls { grid-template-columns: repeat(2, minmax(130px, 1fr)); gap: 15px; padding: 16px; }
+			.button-group { align-self: end; }
+		}
+		@media (max-width: 440px) {
+			.controls { grid-template-columns: 1fr; }
+			.button-group { width: 100%; }
+			.button-group button { flex: 1; }
+		}
+	</style>
+</head>
+<body>
+	<main>
+		<header>
+			<h1>Cathode-Ray Tube Simulation</h1>
+			<p>Explore how an electron beam is accelerated, deflected, and displayed on a phosphor screen.</p>
+		</header>
+		<section class="simulation" aria-label="Interactive cathode-ray tube simulation">
+			<canvas id="tube" aria-label="Animated diagram of electrons travelling through a cathode-ray tube"></canvas>
+			<div class="controls">
+				<div class="control">
+					<label for="voltage">Accelerating voltage <output id="voltageOut">5.0 kV</output></label>
+					<input id="voltage" type="range" min="1" max="10" step="0.1" value="5" aria-label="Accelerating voltage in kilovolts">
+				</div>
+				<div class="control">
+					<label for="deflection">Deflection strength <output id="deflectionOut">0%</output></label>
+					<input id="deflection" type="range" min="-100" max="100" step="1" value="0" aria-label="Deflection strength and direction">
+				</div>
+				<div class="control">
+					<label for="field">Deflection field</label>
+					<select id="field" aria-label="Choose deflection field">
+						<option value="electric">Electric field (plates)</option>
+						<option value="magnetic">Magnetic field (coils)</option>
+					</select>
+				</div>
+				<div class="button-group">
+					<button id="pause" type="button">Pause</button>
+					<button id="reset" type="button">Reset</button>
+				</div>
+			</div>
+			<div class="note">Conceptual animation: controls illustrate the direction and relative amount of deflection; values are not a calibrated physical model.</div>
+		</section>
+	</main>
+	<script>
+		(() => {
+			const canvas = document.getElementById('tube');
+			const ctx = canvas.getContext('2d');
+			const voltage = document.getElementById('voltage');
+			const deflection = document.getElementById('deflection');
+			const field = document.getElementById('field');
+			const voltageOut = document.getElementById('voltageOut');
+			const deflectionOut = document.getElementById('deflectionOut');
+			const pauseButton = document.getElementById('pause');
+			const resetButton = document.getElementById('reset');
+			let width = 0, height = 0, ratio = 1, elapsed = 0, paused = false, lastTime = 0;
+
+			function resize() {
+				const bounds = canvas.getBoundingClientRect();
+				ratio = Math.min(window.devicePixelRatio || 1, 2);
+				width = bounds.width;
+				height = width * 0.51;
+				canvas.width = Math.round(width * ratio);
+				canvas.height = Math.round(height * ratio);
+				ctx.setTransform(ratio, 0, 0, ratio, 0, 0);
+				draw();
+			}
+
+			function roundedRect(x, y, w, h, r) {
+				ctx.beginPath();
+				ctx.roundRect(x, y, w, h, r);
+			}
+
+			function draw() {
+				if (!width || !height) return;
+				ctx.clearRect(0, 0, width, height);
+				const cx = width * 0.5;
+				const cy = height * 0.51;
+				const tubeLeft = width * 0.075;
+				const tubeRight = width * 0.94;
+				const tubeTop = height * 0.19;
+				const tubeBottom = height * 0.81;
+				const beamStart = width * 0.17;
+				const beamEnd = width * 0.86;
+				const screenX = width * 0.865;
+				const maxShift = height * 0.235;
+				const strength = Number(deflection.value) / 100;
+				const hitY = cy - strength * maxShift;
+				const speed = 0.48 + Number(voltage.value) * 0.035;
+
+				// Dark, rounded evacuated glass envelope
+				const glass = ctx.createLinearGradient(0, tubeTop, 0, tubeBottom);
+				glass.addColorStop(0, '#14283a');
+				glass.addColorStop(.5, '#07131f');
+				glass.addColorStop(1, '#102337');
+				roundedRect(tubeLeft, tubeTop, tubeRight - tubeLeft, tubeBottom - tubeTop, height * .12);
+				ctx.fillStyle = glass;
+				ctx.fill();
+				ctx.strokeStyle = '#52728a';
+				ctx.lineWidth = 2;
+				ctx.stroke();
+				ctx.save();
+				roundedRect(tubeLeft + 2, tubeTop + 2, tubeRight - tubeLeft - 4, tubeBottom - tubeTop - 4, height * .115);
+				ctx.clip();
+				ctx.fillStyle = '#ffffff08';
+				ctx.fillRect(tubeLeft + 12, tubeTop + 8, tubeRight - tubeLeft - 24, 4);
+
+				// Phosphor display screen and faint grid
+				const screenW = width * .022;
+				const screenY = tubeTop + height * .085;
+				const screenH = tubeBottom - tubeTop - height * .17;
+				ctx.fillStyle = '#18342e';
+				ctx.fillRect(screenX, screenY, screenW, screenH);
+				ctx.strokeStyle = '#75dca744';
+				ctx.lineWidth = 1;
+				for (let i = 1; i < 5; i++) {
+					const gy = screenY + screenH * i / 5;
+					ctx.beginPath(); ctx.moveTo(screenX, gy); ctx.lineTo(screenX + screenW, gy); ctx.stroke();
+				}
+				ctx.beginPath(); ctx.moveTo(screenX + screenW / 2, screenY); ctx.lineTo(screenX + screenW / 2, screenY + screenH); ctx.stroke();
+
+				// Electron gun: heated cathode, control grid and anode rings
+				ctx.fillStyle = '#a6b8c5';
+				ctx.fillRect(beamStart - width * .035, cy - height * .055, width * .012, height * .11);
+				ctx.strokeStyle = '#f6a66f';
+				ctx.lineWidth = 3;
+				ctx.beginPath();
+				ctx.moveTo(beamStart - width * .043, cy - height * .022);
+				ctx.lineTo(beamStart - width * .032, cy);
+				ctx.lineTo(beamStart - width * .043, cy + height * .022);
+				ctx.stroke();
+				ctx.strokeStyle = '#879daf';
+				ctx.lineWidth = 2;
+				ctx.beginPath(); ctx.moveTo(beamStart, cy - height * .075); ctx.lineTo(beamStart, cy + height * .075); ctx.stroke();
+				ctx.beginPath(); ctx.ellipse(beamStart + width * .045, cy, width * .018, height * .075, 0, -Math.PI / 2, Math.PI / 2); ctx.stroke();
+
+				// Deflection assembly
+				if (field.value === 'electric') {
+					const px = width * .49;
+					const pw = width * .14;
+					const gap = height * .105;
+					ctx.fillStyle = '#b7c8d8';
+					ctx.fillRect(px, cy - gap - height * .012, pw, height * .012);
+					ctx.fillRect(px, cy + gap, pw, height * .012);
+					ctx.fillStyle = '#d7e5ef';
+					ctx.font = `600 ${Math.max(11, height * .035)}px system-ui`;
+					ctx.textAlign = 'center';
+					ctx.fillText(strength >= 0 ? '+' : '−', px + pw + width * .016, cy - gap - height * .006);
+					ctx.fillText(strength >= 0 ? '−' : '+', px + pw + width * .016, cy + gap + height * .01);
+					ctx.fillStyle = '#93a9bd';
+					ctx.font = `${Math.max(10, height * .029)}px system-ui`;
+					ctx.fillText('DEFLECTION PLATES', px + pw / 2, cy + gap + height * .065);
+				} else {
+					const coilX = width * .59;
+					ctx.strokeStyle = '#9b83ff';
+					ctx.lineWidth = 3;
+					for (let side of [-1, 1]) {
+						ctx.beginPath();
+						for (let i = 0; i <= 30; i++) {
+							const t = i / 30;
+							const x = coilX + (t - .5) * width * .1;
+							const y = cy + side * height * .105 + Math.sin(t * Math.PI * 8) * height * .012;
+							i ? ctx.lineTo(x, y) : ctx.moveTo(x, y);
+						}
+						ctx.stroke();
+					}
+					ctx.fillStyle = '#b6a8ff';
+					ctx.font = `${Math.max(10, height * .029)}px system-ui`;
+					ctx.textAlign = 'center';
+					ctx.fillText('DEFLECTION COILS', coilX, cy + height * .19);
+					ctx.fillText(strength >= 0 ? 'B ⊙' : 'B ⊗', coilX, cy - height * .15);
+				}
+
+				// Beam glow bends toward its screen impact point
+				const beamGradient = ctx.createLinearGradient(beamStart, cy, beamEnd, hitY);
+				beamGradient.addColorStop(0, '#58dfff00');
+				beamGradient.addColorStop(.18, '#58dfff99');
+				beamGradient.addColorStop(1, '#9dffb0');
+				ctx.beginPath();
+				ctx.moveTo(beamStart, cy);
+				ctx.quadraticCurveTo(width * .59, cy + (hitY - cy) * .17, beamEnd, hitY);
+				ctx.strokeStyle = beamGradient;
+				ctx.lineWidth = Math.max(2, height * .008);
+				ctx.shadowColor = '#69efff';
+				ctx.shadowBlur = height * .04;
+				ctx.stroke();
+				ctx.shadowBlur = 0;
+
+				// Travelling electrons, phased along the beam
+				const particleCount = Math.max(12, Math.floor(width / 24));
+				for (let i = 0; i < particleCount; i++) {
+					const t = ((elapsed * speed + i / particleCount) % 1);
+					const x = beamStart + t * (beamEnd - beamStart);
+					const y = cy + (hitY - cy) * Math.pow(t, 2.15);
+					ctx.beginPath();
+					ctx.arc(x, y, Math.max(1.5, height * .006), 0, Math.PI * 2);
+					ctx.fillStyle = i % 3 === 0 ? '#eaffff' : '#72eaff';
+					ctx.shadowColor = '#72eaff';
+					ctx.shadowBlur = height * .025;
+					ctx.fill();
+				}
+				ctx.shadowColor = '#aaffae';
+				ctx.shadowBlur = height * .11;
+				ctx.beginPath(); ctx.arc(screenX + screenW / 2, hitY, height * .012, 0, Math.PI * 2);
+				ctx.fillStyle = '#c9ffd0'; ctx.fill();
+				ctx.shadowBlur = 0;
+				ctx.restore();
+
+				// Component labels and direction guide
+				ctx.fillStyle = '#d5e5f2';
+				ctx.font = `600 ${Math.max(11, height * .032)}px system-ui`;
+				ctx.textAlign = 'center';
+				ctx.fillText('CATHODE', beamStart - width * .02, tubeBottom + height * .065);
+				ctx.fillText('ELECTRON GUN', beamStart + width * .03, tubeTop - height * .045);
+				ctx.fillText('PHOSPHOR SCREEN', screenX + screenW / 2, tubeBottom + height * .065);
+				ctx.textAlign = 'left';
+				ctx.fillStyle = '#9ab0c7';
+				ctx.font = `${Math.max(10, height * .028)}px system-ui`;
+				ctx.fillText('electron beam  e⁻  →', beamStart + width * .09, tubeTop + height * .055);
+			}
+
+			function animate(now) {
+				if (!paused) {
+					if (lastTime) elapsed += Math.min((now - lastTime) / 1000, .05);
+					draw();
+				}
+				lastTime = now;
+				requestAnimationFrame(animate);
+			}
+
+			voltage.addEventListener('input', () => {
+				voltageOut.value = `${Number(voltage.value).toFixed(1)} kV`;
+			});
+			deflection.addEventListener('input', () => {
+				const value = Number(deflection.value);
+				deflectionOut.value = `${value > 0 ? '+' : ''}${value}%`;
+				draw();
+			});
+			field.addEventListener('change', draw);
+			voltage.addEventListener('input', draw);
+			pauseButton.addEventListener('click', () => {
+				paused = !paused;
+				pauseButton.textContent = paused ? 'Resume' : 'Pause';
+				if (paused) draw();
+			});
+			resetButton.addEventListener('click', () => {
+				voltage.value = 5;
+				deflection.value = 0;
+				field.value = 'electric';
+				voltageOut.value = '5.0 kV';
+				deflectionOut.value = '0%';
+				elapsed = 0;
+				paused = false;
+				pauseButton.textContent = 'Pause';
+				draw();
+			});
+			window.addEventListener('resize', resize);
+			resize();
+			requestAnimationFrame(animate);
+		})();
+	</script>
+</body>
+</html>

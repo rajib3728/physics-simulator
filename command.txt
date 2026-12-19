@@ -1,1 +1,1 @@
-generate code of simulation animation of aC TO dc and dc to ac converter using html css javascript
+generate code of simulation animation of cathoderaytube using html css javascript
