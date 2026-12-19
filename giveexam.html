@@ -1,0 +1,124 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+	<meta charset="UTF-8">
+	<meta name="viewport" content="width=device-width, initial-scale=1.0">
+	<title>Physics Quick Quiz</title>
+	<style>
+		:root { color-scheme: light; font-family: system-ui, -apple-system, Segoe UI, sans-serif; }
+		* { box-sizing: border-box; }
+		body { margin: 0; min-height: 100vh; display: grid; place-items: center; padding: 24px; background: linear-gradient(135deg, #10243d, #245b78); color: #172436; }
+		.card { width: min(100%, 620px); background: #fff; padding: clamp(24px, 5vw, 42px); border-radius: 20px; box-shadow: 0 18px 55px #07162866; }
+		.eyebrow { color: #087c91; font-weight: 700; text-transform: uppercase; letter-spacing: .12em; font-size: .78rem; }
+		h1 { margin: 8px 0; font-size: clamp(1.8rem, 5vw, 2.5rem); }
+		.intro, #progress { color: #607080; }
+		#progress { margin: 26px 0 10px; font-size: .92rem; }
+		#question { font-size: 1.2rem; line-height: 1.55; margin: 0 0 20px; }
+		#answers { display: grid; gap: 11px; }
+		.option { display: flex; align-items: flex-start; gap: 12px; padding: 14px; border: 1px solid #d5dee6; border-radius: 12px; cursor: pointer; transition: .15s ease; }
+		.option:hover { border-color: #07849a; background: #f2fbfc; }
+		.option:has(input:checked) { border-color: #07849a; background: #eaf8fa; }
+		.option input { margin-top: 5px; accent-color: #087c91; }
+		button { border: 0; border-radius: 10px; padding: 12px 19px; font: inherit; font-weight: 700; cursor: pointer; }
+		#submit { margin-top: 20px; background: #087c91; color: #fff; }
+		#submit:hover { background: #066879; }
+		#next { display: none; margin: 20px 0 0 8px; background: #e7eef3; color: #172436; }
+		button:focus-visible, .option:focus-within { outline: 3px solid #f1b84b; outline-offset: 3px; }
+		#feedback { min-height: 28px; margin: 18px 0 0; font-weight: 700; }
+		#feedback.correct { color: #16834a; }
+		#feedback.incorrect { color: #bd3b36; }
+		#explanation { color: #526273; line-height: 1.5; margin: 6px 0 0; }
+	</style>
+</head>
+<body>
+	<main class="card">
+		<div class="eyebrow">Physics practice</div>
+		<h1>Quick Quiz</h1>
+		<p class="intro">Try a question, submit your answer, and see how you did.</p>
+		<div id="progress" aria-live="polite"></div>
+		<section aria-labelledby="question">
+			<h2 id="question"></h2>
+			<form id="quiz-form">
+				<div id="answers"></div>
+				<button id="submit" type="submit">Submit answer</button>
+				<button id="next" type="button">Another question</button>
+			</form>
+			<p id="feedback" role="status" aria-live="polite"></p>
+			<p id="explanation"></p>
+		</section>
+	</main>
+	<script>
+		const questions = [
+			{ question: 'A runner travels 150 m in 30 s. What is the runner’s average speed?', choices: ['5 m/s', '0.2 m/s', '45 m/s', '180 m/s'], answer: '5 m/s', explanation: 'Average speed = distance ÷ time = 150 ÷ 30 = 5 m/s.' },
+			{ question: 'What force is needed to accelerate a 4 kg object at 3 m/s²?', choices: ['1.3 N', '7 N', '12 N', '24 N'], answer: '12 N', explanation: 'Newton’s second law gives F = ma = 4 × 3 = 12 N.' },
+			{ question: 'A 2 kg object moves at 6 m/s. What is its kinetic energy?', choices: ['12 J', '18 J', '36 J', '72 J'], answer: '36 J', explanation: 'Kinetic energy = ½mv² = ½ × 2 × 6² = 36 J.' },
+			{ question: 'What is the weight of a 5 kg object on Earth? Use g = 9.8 m/s².', choices: ['0.51 N', '14.8 N', '49 N', '98 N'], answer: '49 N', explanation: 'Weight = mg = 5 × 9.8 = 49 N.' },
+			{ question: 'A 12 V battery is connected to a 4 Ω resistor. What current flows?', choices: ['0.33 A', '3 A', '8 A', '48 A'], answer: '3 A', explanation: 'Ohm’s law gives I = V ÷ R = 12 ÷ 4 = 3 A.' },
+			{ question: 'A wave has frequency 5 Hz and wavelength 2 m. What is its speed?', choices: ['2.5 m/s', '7 m/s', '10 m/s', '20 m/s'], answer: '10 m/s', explanation: 'Wave speed = frequency × wavelength = 5 × 2 = 10 m/s.' },
+			{ question: 'How much work is done when a 10 N force moves an object 3 m in the force direction?', choices: ['3 J', '13 J', '30 J', '300 J'], answer: '30 J', explanation: 'Work = force × distance = 10 × 3 = 30 J.' },
+			{ question: 'Light travels from air into glass. What happens to its speed?', choices: ['It increases', 'It decreases', 'It stays the same', 'It becomes zero'], answer: 'It decreases', explanation: 'Light travels more slowly in glass, which has a higher refractive index than air.' }
+		];
+
+		const questionEl = document.getElementById('question');
+		const answersEl = document.getElementById('answers');
+		const form = document.getElementById('quiz-form');
+		const feedbackEl = document.getElementById('feedback');
+		const explanationEl = document.getElementById('explanation');
+		const submitButton = document.getElementById('submit');
+		const nextButton = document.getElementById('next');
+		let currentQuestion;
+		let previousIndex = -1;
+		let questionNumber = 0;
+
+		function showQuestion() {
+			let index;
+			do { index = Math.floor(Math.random() * questions.length); } while (questions.length > 1 && index === previousIndex);
+			previousIndex = index;
+			currentQuestion = questions[index];
+			questionNumber++;
+			document.getElementById('progress').textContent = `Question ${questionNumber}`;
+			questionEl.textContent = currentQuestion.question;
+			answersEl.replaceChildren();
+			[...currentQuestion.choices].sort(() => Math.random() - 0.5).forEach((choice, i) => {
+				const label = document.createElement('label');
+				label.className = 'option';
+				const input = document.createElement('input');
+				input.type = 'radio';
+				input.name = 'answer';
+				input.value = choice;
+				input.required = true;
+				input.id = `answer-${i}`;
+				const text = document.createElement('span');
+				text.textContent = choice;
+				label.append(input, text);
+				answersEl.append(label);
+			});
+			feedbackEl.textContent = '';
+			feedbackEl.className = '';
+			explanationEl.textContent = '';
+			submitButton.disabled = false;
+			submitButton.style.display = 'inline-block';
+			nextButton.style.display = 'none';
+		}
+
+		form.addEventListener('submit', (event) => {
+			event.preventDefault();
+			const selected = form.querySelector('input[name="answer"]:checked');
+			if (!selected) {
+				feedbackEl.textContent = 'Choose an answer before submitting.';
+				feedbackEl.className = 'incorrect';
+				return;
+			}
+			const isCorrect = selected.value === currentQuestion.answer;
+			feedbackEl.textContent = isCorrect ? 'Correct!' : `Not quite. The correct answer is ${currentQuestion.answer}.`;
+			feedbackEl.className = isCorrect ? 'correct' : 'incorrect';
+			explanationEl.textContent = currentQuestion.explanation;
+			submitButton.style.display = 'none';
+			nextButton.style.display = 'inline-block';
+		});
+
+		nextButton.addEventListener('click', showQuestion);
+		showQuestion();
+	</script>
+</body>
+</html>
