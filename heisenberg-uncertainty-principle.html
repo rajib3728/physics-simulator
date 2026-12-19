@@ -1,0 +1,82 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+	<meta charset="UTF-8">
+	<meta name="viewport" content="width=device-width, initial-scale=1">
+	<meta name="theme-color" content="#07111f">
+	<title>Heisenberg Uncertainty Principle — Wave Packet Lab</title>
+	<style>
+		:root{color-scheme:dark;--bg:#07111f;--panel:#0f1d30;--line:#9db8d626;--text:#e8f1ff;--muted:#9aacc4;--cyan:#66e4ff;--violet:#ba9aff;--green:#83f0bd}
+		*{box-sizing:border-box}body{margin:0;min-height:100vh;color:var(--text);background:radial-gradient(ellipse at 50% -20%,#193657 0,transparent 55%),var(--bg);font:15px/1.55 Inter,system-ui,-apple-system,"Segoe UI",sans-serif}
+		main{width:min(1120px,calc(100% - 36px));margin:auto;padding:46px 0 32px}.eyebrow{color:var(--cyan);text-transform:uppercase;letter-spacing:.18em;font-size:.73rem;font-weight:750}h1{margin:8px 0 10px;font-size:clamp(2rem,5vw,3.35rem);line-height:1.08;letter-spacing:-.045em}.intro{max-width:720px;margin:0;color:var(--muted);font-size:1.03rem}
+		.layout{display:grid;grid-template-columns:minmax(0,1fr) 300px;gap:18px;margin-top:30px;align-items:start}.panel{border:1px solid var(--line);border-radius:17px;background:var(--panel);box-shadow:0 16px 50px #0003;overflow:hidden}.visual{padding:16px}.canvas-wrap{width:100%}canvas{display:block;width:100%;border-radius:11px}.legend{display:flex;flex-wrap:wrap;gap:18px;padding:13px 5px 1px;color:var(--muted);font-size:.79rem}.legend span{display:inline-flex;gap:7px;align-items:center}.dot{width:9px;height:9px;border-radius:50%;display:inline-block}
+		.controls{padding:20px}h2{margin:0 0 18px;font-size:1rem}.control{margin:0 0 20px}.control label{display:flex;justify-content:space-between;gap:10px;margin-bottom:8px;font-size:.84rem}.control output{color:var(--cyan);font-variant-numeric:tabular-nums}input[type=range]{display:block;width:100%;accent-color:var(--cyan);cursor:pointer}.buttons{display:flex;gap:8px;margin-top:22px}button{flex:1;border:1px solid var(--line);border-radius:9px;padding:10px 12px;color:var(--text);background:#182b43;font:inherit;font-size:.85rem;cursor:pointer}button:hover{background:#243d5b}button.primary{color:#06121d;background:var(--cyan);border-color:transparent;font-weight:700}.readout{display:grid;grid-template-columns:1fr 1fr;gap:9px;margin-top:18px}.metric{padding:12px;border:1px solid var(--line);border-radius:10px;background:#081522}.metric small{display:block;color:var(--muted);font-size:.73rem}.metric strong{display:block;margin-top:3px;font-size:1rem;font-variant-numeric:tabular-nums}.equation{margin-top:13px;padding:13px;border-radius:10px;background:#071421;text-align:center;font-family:Georgia,serif}.equation b{color:var(--green);font-weight:600}.note{margin:14px 0 0;color:var(--muted);font-size:.78rem}footer{padding-top:17px;color:#7488a2;font-size:.76rem}
+		@media(max-width:820px){.layout{grid-template-columns:1fr}.controls{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:0 20px}.controls h2,.buttons,.readout,.equation,.note{grid-column:1/-1}}@media(max-width:520px){main{width:calc(100% - 22px);padding-top:30px}.visual{padding:9px}.controls{display:block;padding:16px}}
+	</style>
+</head>
+<body>
+	<main>
+		<header>
+			<div class="eyebrow">Interactive physics · Wave packet</div>
+			<h1>The uncertainty principle</h1>
+			<p class="intro">Watch a quantum wave packet spread as it evolves. A narrower position distribution corresponds to a broader momentum distribution—both cannot be made arbitrarily precise at once.</p>
+		</header>
+		<section class="layout" aria-label="Wave packet simulation and controls">
+			<div class="panel visual">
+				<canvas id="simulation" aria-label="Animated position and momentum probability distributions"></canvas>
+				<div class="legend" aria-hidden="true"><span><i class="dot" style="background:#66e4ff"></i>Position probability |ψ(x,t)|²</span><span><i class="dot" style="background:#ba9aff"></i>Momentum probability |φ(p)|²</span><span><i class="dot" style="background:#83f0bd"></i>Wave oscillation (illustrative)</span></div>
+			</div>
+			<aside class="panel controls">
+				<h2>Simulation controls</h2>
+				<div class="control"><label for="width">Initial position spread <output id="widthValue">0.70</output></label><input id="width" type="range" min="0.35" max="1.60" step="0.05" value="0.70"></div>
+				<div class="control"><label for="mass">Particle mass <output id="massValue">1.0</output></label><input id="mass" type="range" min="0.5" max="3" step="0.1" value="1"></div>
+				<div class="control"><label for="momentum">Mean momentum <output id="momentumValue">1.5</output></label><input id="momentum" type="range" min="-3" max="3" step="0.1" value="1.5"></div>
+				<div class="buttons"><button id="playButton" class="primary" type="button">Pause</button><button id="resetButton" type="button">Reset</button></div>
+				<div class="readout" aria-live="polite"><div class="metric"><small>Position uncertainty, Δx</small><strong id="dxValue">—</strong></div><div class="metric"><small>Momentum uncertainty, Δp</small><strong id="dpValue">—</strong></div></div>
+				<div class="equation">Δx · Δp = <b id="productValue">—</b> &nbsp; ≥ ℏ/2</div>
+				<p class="note">Free Gaussian packet; ℏ = 1 in normalized units. The lower plot shows the time-independent momentum distribution. The oscillating carrier is illustrative, not a detector readout.</p>
+			</aside>
+		</section>
+		<footer>Free-particle model · Schrödinger wave-packet evolution · Normalized units</footer>
+	</main>
+	<script>
+		(()=>{
+			const canvas=document.getElementById('simulation'),ctx=canvas.getContext('2d');
+			const widthInput=document.getElementById('width'),massInput=document.getElementById('mass'),momentumInput=document.getElementById('momentum');
+			const playButton=document.getElementById('playButton');let running=!matchMedia('(prefers-reduced-motion: reduce)').matches;
+			let elapsed=0,previousTime=0,cssWidth=800,cssHeight=500;const hbar=1;
+			const params=()=>({sigma:Number(widthInput.value),mass:Number(massInput.value),p0:Number(momentumInput.value)});
+			function roundedRect(x,y,w,h,r){ctx.beginPath();ctx.roundRect(x,y,w,h,r)}
+			function frame(x,y,w,h,title,subtitle){roundedRect(x,y,w,h,11);ctx.fillStyle='#091725';ctx.fill();ctx.strokeStyle='rgba(157,184,216,.14)';ctx.stroke();ctx.fillStyle='#e8f1ff';ctx.font='600 13px system-ui';ctx.fillText(title,x+17,y+23);ctx.fillStyle='#91a5bf';ctx.font='11px system-ui';ctx.fillText(subtitle,x+17,y+41)}
+			function resize(){const ratio=Math.min(devicePixelRatio||1,2);cssWidth=Math.max(300,canvas.clientWidth||800);cssHeight=Math.max(380,Math.round(cssWidth*.61));canvas.style.height=cssHeight+'px';canvas.width=Math.round(cssWidth*ratio);canvas.height=Math.round(cssHeight*ratio);ctx.setTransform(ratio,0,0,ratio,0,0);draw()}
+			function draw(){
+				if(!ctx)return;const {sigma,mass,p0}=params(),pad=12,plotX=pad,plotW=cssWidth-pad*2,plotH=(cssHeight-36)/2,topY=8,bottomY=topY+plotH+10,center=plotX+plotW/2,gl=plotX+42,gr=plotX+plotW-19,gw=gr-gl,baseTop=topY+plotH-31,baseBottom=bottomY+plotH-31,t=elapsed;
+				const spread=Math.sqrt(sigma*sigma+(hbar*t/(2*mass*sigma))**2),sigmaP=hbar/(2*sigma),dx=spread,dp=sigmaP;
+				ctx.clearRect(0,0,cssWidth,cssHeight);frame(plotX,topY,plotW,plotH,'POSITION SPACE','Probability density over position x');frame(plotX,bottomY,plotW,plotH,'MOMENTUM SPACE','Probability density over momentum p');
+				ctx.strokeStyle='rgba(157,184,216,.10)';ctx.lineWidth=1;
+				for(let i=0;i<=4;i++){const x=gl+gw*i/4;ctx.beginPath();ctx.moveTo(x,topY+53);ctx.lineTo(x,baseTop);ctx.stroke();ctx.beginPath();ctx.moveTo(x,bottomY+53);ctx.lineTo(x,baseBottom);ctx.stroke()}
+				ctx.beginPath();ctx.moveTo(gl,baseTop);ctx.lineTo(gr,baseTop);ctx.moveTo(gl,baseBottom);ctx.lineTo(gr,baseBottom);ctx.stroke();
+				const amp=plotH*.53,points=260,centerZ=p0*t/(mass*sigma),spreadZ=spread/sigma;
+				const posDensity=z=>Math.exp(-((z-centerZ)**2)/(2*spreadZ*spreadZ));
+				ctx.beginPath();ctx.moveTo(gl,baseTop);
+				for(let i=0;i<=points;i++){const px=gl+gw*i/points,z=(px-center)/gw*8;ctx.lineTo(px,baseTop-posDensity(z)*amp)}
+				ctx.lineTo(gr,baseTop);ctx.closePath();let grad=ctx.createLinearGradient(0,topY+53,0,baseTop);grad.addColorStop(0,'rgba(102,228,255,.32)');grad.addColorStop(1,'rgba(102,228,255,.015)');ctx.fillStyle=grad;ctx.fill();
+				ctx.beginPath();for(let i=0;i<=points;i++){const px=gl+gw*i/points,z=(px-center)/gw*8,py=baseTop-posDensity(z)*amp;if(i===0)ctx.moveTo(px,py);else ctx.lineTo(px,py)}ctx.strokeStyle='#66e4ff';ctx.lineWidth=2.4;ctx.stroke();
+				// The small green carrier is an illustration; the cyan curve is the probability density.
+				ctx.beginPath();for(let i=0;i<=points;i++){const px=gl+gw*i/points,z=(px-center)/gw*8,env=posDensity(z),carrier=Math.sin((z*sigma*(Math.abs(p0)+4)-(p0*p0/(2*mass))*t)*5),py=baseTop-amp*(.10+env*(.10+.09*carrier));if(i===0)ctx.moveTo(px,py);else ctx.lineTo(px,py)}ctx.strokeStyle='rgba(131,240,189,.8)';ctx.lineWidth=1.15;ctx.stroke();
+				const pRange=Math.max(3.2,Math.abs(p0)+sigmaP*4.2),pDensity=p=>Math.exp(-((p-p0)**2)/(2*sigmaP*sigmaP));
+				ctx.beginPath();ctx.moveTo(gl,baseBottom);for(let i=0;i<=points;i++){const px=gl+gw*i/points,p=(px-center)/gw*2*pRange;ctx.lineTo(px,baseBottom-pDensity(p)*amp)}ctx.lineTo(gr,baseBottom);ctx.closePath();grad=ctx.createLinearGradient(0,bottomY+53,0,baseBottom);grad.addColorStop(0,'rgba(186,154,255,.3)');grad.addColorStop(1,'rgba(186,154,255,.015)');ctx.fillStyle=grad;ctx.fill();
+				ctx.beginPath();for(let i=0;i<=points;i++){const px=gl+gw*i/points,p=(px-center)/gw*2*pRange,py=baseBottom-pDensity(p)*amp;if(i===0)ctx.moveTo(px,py);else ctx.lineTo(px,py)}ctx.strokeStyle='#ba9aff';ctx.lineWidth=2.4;ctx.stroke();
+				ctx.fillStyle='#8296b0';ctx.font='10px system-ui';ctx.textAlign='left';ctx.fillText('−x',gl,baseTop+17);ctx.fillText('−p',gl,baseBottom+17);ctx.textAlign='right';ctx.fillText('+x',gr,baseTop+17);ctx.fillText('+p',gr,baseBottom+17);ctx.textAlign='center';ctx.fillText('0',center,baseTop+17);ctx.fillText('0',center,baseBottom+17);ctx.textAlign='left';
+				document.getElementById('dxValue').textContent=dx.toFixed(2);document.getElementById('dpValue').textContent=dp.toFixed(2);document.getElementById('productValue').textContent=(dx*dp).toFixed(2);
+			}
+			function update(){document.getElementById('widthValue').textContent=Number(widthInput.value).toFixed(2);document.getElementById('massValue').textContent=Number(massInput.value).toFixed(1);document.getElementById('momentumValue').textContent=Number(momentumInput.value).toFixed(1);draw()}
+			function animate(now){if(previousTime)elapsed+=Math.min((now-previousTime)/1000,.05)*.75;previousTime=now;if(running)draw();requestAnimationFrame(animate)}
+			[widthInput,massInput,momentumInput].forEach(input=>input.addEventListener('input',update));
+			playButton.addEventListener('click',()=>{running=!running;playButton.textContent=running?'Pause':'Play';if(running)previousTime=0});
+			document.getElementById('resetButton').addEventListener('click',()=>{elapsed=0;previousTime=0;widthInput.value='.70';massInput.value='1';momentumInput.value='1.5';update()});
+			window.addEventListener('resize',resize);resize();update();playButton.textContent=running?'Pause':'Play';requestAnimationFrame(animate);
+		})();
+	</script>
+</body>
+</html>

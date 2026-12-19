@@ -1,0 +1,94 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+	<meta charset="UTF-8">
+	<meta name="viewport" content="width=device-width, initial-scale=1">
+	<title>Pauli Exclusion Principle Simulation</title>
+	<style>
+		:root{color-scheme:dark;--bg:#101524;--panel:#192238;--text:#eef3ff;--muted:#a9b5ce;--cyan:#68e4ed;--violet:#b398ff;--green:#67dfae}
+		*{box-sizing:border-box}body{margin:0;min-height:100vh;background:radial-gradient(ellipse at 12% 0,#263858,transparent 42%),#101524;color:var(--text);font:15px/1.55 system-ui,-apple-system,"Segoe UI",sans-serif}
+		main{width:min(1050px,calc(100% - 32px));margin:auto;padding:42px 0}header{max-width:740px;margin-bottom:24px}.eyebrow{color:var(--cyan);font-size:.75rem;font-weight:700;letter-spacing:.15em;text-transform:uppercase}h1{font-size:clamp(2rem,5vw,3.3rem);line-height:1.1;letter-spacing:-.04em;margin:8px 0}.intro{color:var(--muted);font-size:1.03rem;margin:10px 0}
+		.layout{display:grid;grid-template-columns:minmax(0,1.65fr) minmax(250px,.8fr);gap:16px;align-items:start}.panel{background:#192238eF;border:1px solid #ffffff1a;border-radius:16px;box-shadow:0 16px 45px #060a1480}.simulation,.info{padding:20px}.heading{display:flex;justify-content:space-between;align-items:center;gap:12px;margin-bottom:16px}h2{font-size:1.1rem;margin:0}.count{color:var(--muted);white-space:nowrap}.count strong{color:var(--text);font-size:1.12rem}
+		#orbitals{display:grid;gap:9px}.row{display:grid;grid-template-columns:52px 1fr;gap:10px;align-items:center;padding:10px;border:1px solid #ffffff15;border-radius:12px;background:#101829}.level{text-align:center;color:var(--muted);font-size:.72rem}.level b{display:block;color:var(--cyan);font-size:.9rem}.slots{display:flex;flex-wrap:wrap;gap:7px}.orbital{width:63px;min-height:68px;border:1px solid #8290ad55;border-radius:9px;background:#222d43;display:flex;flex-direction:column;justify-content:space-between;padding:5px;transition:.18s}.orbital.recent{border-color:var(--green);background:#1b3b3a}.orb-label{text-align:center;color:#c0cbe0;font-size:.68rem}.particles{display:flex;justify-content:center;align-items:center;gap:5px;min-height:33px}.electron{width:23px;height:23px;border-radius:50%;display:grid;place-items:center;color:#101524;font-weight:900;box-shadow:0 0 12px currentColor;animation:pop .25s ease-out}.electron.up{background:var(--cyan)}.electron.down{background:var(--violet)}@keyframes pop{from{transform:scale(.4);opacity:.2}to{transform:scale(1);opacity:1}}
+		.controls{display:flex;flex-wrap:wrap;gap:8px;margin-top:16px}.controls button{padding:9px 13px;border:1px solid #ffffff20;border-radius:9px;background:#25314a;color:var(--text);font:inherit;cursor:pointer}.controls button:hover:not(:disabled){border-color:#9cafd3}.controls button:focus-visible{outline:2px solid var(--cyan);outline-offset:2px}.controls button:disabled{opacity:.42;cursor:not-allowed}.controls .primary{background:var(--cyan);border-color:transparent;color:#101b22;font-weight:750}.controls .active{color:var(--green);border-color:var(--green)}.status{min-height:46px;padding:10px 12px;margin-top:13px;border-radius:9px;background:#101829;color:#c8d3e6;font-size:.9rem}.status strong{color:var(--green)}aside{display:grid;gap:14px}.info p{color:var(--muted);font-size:.9rem;margin:9px 0 0}.legend{display:flex;flex-wrap:wrap;gap:14px;margin-top:13px;color:var(--muted);font-size:.82rem}.legend span{display:inline-flex;align-items:center;gap:7px}.dot{width:14px;height:14px;border-radius:50%;background:var(--cyan);box-shadow:0 0 8px var(--cyan)}.dot.down{background:var(--violet);box-shadow:0 0 8px var(--violet)}.callout{border-left:3px solid var(--cyan)}.note{font-size:.76rem!important;color:#8998b4!important}footer{text-align:center;color:#8998b4;font-size:.78rem;margin-top:20px}
+		@media(max-width:720px){.layout{grid-template-columns:1fr}main{padding-top:28px}}@media(max-width:440px){.simulation,.info{padding:14px}.row{grid-template-columns:42px 1fr;padding:8px 5px;gap:6px}.orbital{width:56px}.heading{align-items:flex-start;flex-direction:column;gap:3px}}@media(prefers-reduced-motion:reduce){*,*::before,*::after{animation-duration:.01ms!important;transition-duration:.01ms!important}}
+	</style>
+</head>
+<body>
+	<main>
+		<header>
+			<div class="eyebrow">Interactive physics simulation</div>
+			<h1>The Pauli Exclusion Principle</h1>
+			<p class="intro">Add electrons to the energy levels and see how quantum states fill. In an atom, no two electrons can share all four quantum numbers, so each orbital holds no more than two electrons—and those two have opposite spins.</p>
+		</header>
+		<div class="layout">
+			<section class="panel simulation" aria-labelledby="sim-title">
+				<div class="heading"><h2 id="sim-title">Electron energy levels</h2><div class="count">Electrons: <strong id="count">0</strong><span id="capacity"> / 28</span></div></div>
+				<div id="orbitals" aria-label="Orbital occupancy diagram"></div>
+				<div class="controls" aria-label="Simulation controls">
+					<button class="primary" id="add" type="button">＋ Add electron</button>
+					<button id="remove" type="button" disabled>− Remove electron</button>
+					<button id="auto" type="button" aria-pressed="false">▶ Auto-fill</button>
+					<button id="reset" type="button" disabled>↺ Reset</button>
+				</div>
+				<div class="status" id="status" role="status" aria-live="polite">Select <strong>Add electron</strong> to begin filling the lowest-energy orbitals.</div>
+			</section>
+			<aside>
+				<section class="panel info">
+					<h2>One orbital, at most two</h2>
+					<p>The Pauli exclusion principle forbids two identical fermions in an atom from having the same set of four quantum numbers. Electrons sharing an orbital therefore have opposite spin.</p>
+					<div class="legend"><span><i class="dot"></i> Spin up (↑)</span><span><i class="dot down"></i> Spin down (↓)</span></div>
+				</section>
+				<section class="panel info callout">
+					<h2>Watch the filling pattern</h2>
+					<p>Orbitals of equal energy fill singly before electrons pair (Hund’s rule). The diagram uses the Aufbau filling order for the first 28 electrons.</p>
+					<p class="note">This is an energy-level diagram, not a depiction of electrons traveling in fixed planetary paths.</p>
+				</section>
+			</aside>
+		</div>
+		<footer>Use Add and Remove to explore individual steps, or Auto-fill to play the sequence.</footer>
+	</main>
+	<script>
+		(()=>{
+			const groups=[
+				{level:'1s',names:['1s']},{level:'2s',names:['2s']},{level:'2p',names:['2pₓ','2pᵧ','2pᶻ']},
+				{level:'3s',names:['3s']},{level:'3p',names:['3pₓ','3pᵧ','3pᶻ']},{level:'4s',names:['4s']},
+				{level:'3d',names:['3d₁','3d₂','3d₃','3d₄','3d₅']}
+			];
+			const orbitals=groups.flatMap(g=>g.names.map(name=>({group:g.level,name,electrons:[]})));
+			const root=document.getElementById('orbitals'),count=document.getElementById('count'),status=document.getElementById('status');
+			const add=document.getElementById('add'),remove=document.getElementById('remove'),auto=document.getElementById('auto'),reset=document.getElementById('reset');
+			const capacity=orbitals.length*2;let total=0,last=-1,timer=null;
+			document.getElementById('capacity').textContent=` / ${capacity}`;
+			groups.forEach(group=>{
+				const row=document.createElement('div');row.className='row';
+				const level=document.createElement('div');level.className='level';level.innerHTML=`<b>${group.level}</b>level`;
+				const slots=document.createElement('div');slots.className='slots';
+				group.names.forEach(name=>{const index=orbitals.findIndex(o=>o.name===name),box=document.createElement('div');box.className='orbital';box.dataset.index=index;box.setAttribute('role','img');box.setAttribute('aria-label',`${name} orbital, empty`);box.innerHTML=`<span class="orb-label">${name}</span><span class="particles"></span>`;slots.appendChild(box)});
+				row.append(level,slots);root.appendChild(row);
+			});
+			function render(){
+				orbitals.forEach((orbital,i)=>{const box=root.querySelector(`[data-index="${i}"]`),particles=box.querySelector('.particles');particles.replaceChildren();
+					orbital.electrons.forEach(spin=>{const dot=document.createElement('span');dot.className=`electron ${spin}`;dot.textContent=spin==='up'?'↑':'↓';dot.setAttribute('aria-hidden','true');particles.appendChild(dot)});
+					box.classList.toggle('recent',i===last&&total>0);box.setAttribute('aria-label',`${orbital.name} orbital, ${orbital.electrons.length} electron${orbital.electrons.length===1?'':'s'}${orbital.electrons.length===2?', opposite spins':''}`)});
+				count.textContent=total;add.disabled=total>=capacity;remove.disabled=total===0;reset.disabled=total===0&&!timer;
+			}
+			function addElectron(){
+				if(total>=capacity){stopAuto();status.textContent='All displayed orbitals are full; each contains exactly two electrons.';return}
+				let target=-1;
+				// Fill equal-energy orbitals singly before pairing (Hund's rule).
+				for(const group of groups){const members=orbitals.map((o,i)=>({o,i})).filter(x=>x.o.group===group.level);const choice=members.find(x=>x.o.electrons.length===0)||members.find(x=>x.o.electrons.length===1);if(choice){target=choice.i;break}}
+				if(target<0)return;const orbital=orbitals[target],paired=orbital.electrons.length===1;orbital.electrons.push(paired?'down':'up');total++;last=target;
+				status.innerHTML=paired?`<strong>Pauli respected:</strong> ${orbital.name} now contains opposite spins (↑↓).`:`Electron ${total} enters <strong>${orbital.name}</strong> with spin up (↑).`;
+				render();if(total>=capacity){stopAuto();status.innerHTML='<strong>All displayed orbitals are full.</strong> Every orbital contains two electrons with opposite spins.'}
+			}
+			function removeElectron(){if(!total)return;let i=orbitals.length-1;while(i>=0&&!orbitals[i].electrons.length)i--;const orbital=orbitals[i];orbital.electrons.pop();total--;last=i;status.textContent=`Removed the last-added electron from ${orbital.name}. ${total} electron${total===1?'':'s'} remain.`;render()}
+			function stopAuto(){if(timer)clearInterval(timer);timer=null;auto.classList.remove('active');auto.setAttribute('aria-pressed','false');auto.textContent='▶ Auto-fill';render()}
+			add.addEventListener('click',addElectron);remove.addEventListener('click',removeElectron);
+			auto.addEventListener('click',()=>{if(timer){stopAuto();return}if(total>=capacity)return;auto.classList.add('active');auto.setAttribute('aria-pressed','true');auto.textContent='❚❚ Pause';timer=setInterval(addElectron,520);render()});
+			reset.addEventListener('click',()=>{stopAuto();orbitals.forEach(o=>o.electrons=[]);total=0;last=-1;status.innerHTML='Select <strong>Add electron</strong> to begin filling the lowest-energy orbitals.';render()});
+			render();
+		})();
+	</script>
+</body>
+</html>

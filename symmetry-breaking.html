@@ -1,0 +1,64 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+	<meta charset="UTF-8">
+	<meta name="viewport" content="width=device-width, initial-scale=1">
+	<title>Symmetry Breaking Simulation</title>
+	<style>
+		:root{color-scheme:dark;--bg:#08101d;--panel:#111d2d;--text:#edf5ff;--muted:#9aabc1;--cyan:#72e6eb;--pink:#ff80a8;--gold:#ffd477}
+		*{box-sizing:border-box}body{margin:0;padding:30px 18px 40px;background:radial-gradient(ellipse at 50% -20%,#213653 0,transparent 55%),var(--bg);color:var(--text);font:15px/1.5 system-ui,-apple-system,"Segoe UI",sans-serif}
+		main{max-width:1080px;margin:auto}header{margin-bottom:22px}.eyebrow{color:var(--cyan);font-size:11px;font-weight:700;letter-spacing:.16em;text-transform:uppercase}h1{margin:6px 0;font-size:clamp(30px,5vw,44px);letter-spacing:-.04em}.intro{max-width:700px;margin:0;color:var(--muted)}
+		.layout{display:grid;grid-template-columns:minmax(0,1.7fr) minmax(270px,.8fr);gap:15px}.card{overflow:hidden;border:1px solid #ffffff19;border-radius:16px;background:linear-gradient(145deg,#142137,#0e1828);box-shadow:0 16px 45px #0003}.card-head{display:flex;align-items:center;justify-content:space-between;padding:15px 18px 10px}.title{font-weight:700;font-size:13px}.status{display:flex;align-items:center;gap:7px;color:var(--muted);font-size:11px}.dot{width:7px;height:7px;border-radius:50%;background:var(--cyan);box-shadow:0 0 10px var(--cyan)}.dot.paused{background:var(--gold);box-shadow:0 0 10px var(--gold)}
+		canvas{display:block;width:100%}#field{height:330px}#potential{height:175px}.legend{display:flex;gap:18px;padding:10px 19px 15px;color:var(--muted);font-size:11px}.legend span{display:flex;align-items:center;gap:7px}.swatch{width:15px;height:3px;border-radius:2px;background:var(--cyan)}.swatch.pink{background:var(--pink)}
+		.side{display:flex;flex-direction:column}.readouts{display:grid;grid-template-columns:1fr 1fr;gap:8px;padding:10px 16px}.metric{padding:10px;border:1px solid #ffffff18;border-radius:10px;background:#ffffff06}.label{color:var(--muted);font-size:10px;text-transform:uppercase;letter-spacing:.1em}.value{font-size:20px;font-weight:700;font-variant-numeric:tabular-nums}.equation{display:flex;justify-content:space-between;align-items:center;padding:9px 18px;color:var(--muted);font-size:12px}.formula{font:16px Georgia,serif;color:var(--text)}
+		.controls{display:grid;grid-template-columns:1fr 1fr;gap:8px;padding:5px 16px 14px}button{min-height:39px;border:1px solid #ffffff20;border-radius:9px;background:#1a2a40;color:var(--text);font:600 12px system-ui;cursor:pointer}button:hover{background:#263c57}.primary{background:var(--cyan);border-color:var(--cyan);color:#07141b}.primary:hover{background:#a0f4f3}.slider{grid-column:1/-1;padding:5px 2px}.slider-label{display:flex;justify-content:space-between;color:var(--muted);font-size:11px}input{width:100%;margin:9px 0 0;accent-color:var(--cyan)}.note{margin:auto 16px 16px;padding:11px 12px;border-left:2px solid var(--gold);border-radius:0 8px 8px 0;background:#ffd4770d;color:#bdc8d7;font-size:11px}.note strong{color:var(--gold)}.explain{margin-top:15px;padding:15px 18px;color:var(--muted);font-size:13px}.explain strong{color:var(--text)}
+		@media(max-width:740px){body{padding:23px 13px}.layout{grid-template-columns:1fr}#field{height:285px}.side{min-height:380px}}
+	</style>
+</head>
+<body>
+	<main>
+		<header><div class="eyebrow">Interactive physics · Field theory</div><h1>Symmetry breaking</h1><p class="intro">A symmetric field begins at an unstable state, then settles into one of two equally favorable ground states. Small fluctuations decide which state appears in each region.</p></header>
+		<section class="layout" aria-label="Symmetry breaking simulation">
+			<article class="card">
+				<div class="card-head"><div class="title">Scalar field across space</div><div class="status"><i class="dot" id="dot"></i><span id="status">Evolving</span></div></div>
+				<canvas id="field" aria-label="Animated scalar field forming positive and negative domains"></canvas>
+				<div class="legend"><span><i class="swatch"></i>positive field (+v)</span><span><i class="swatch pink"></i>negative field (−v)</span></div>
+			</article>
+			<article class="card side">
+				<div class="card-head"><div class="title">Symmetric potential</div></div>
+				<canvas id="potential" aria-label="Double-well potential with two equal-energy minima"></canvas>
+				<div class="equation"><span class="formula">V(φ) = ¼(φ² − v²)²</span><span>v = 1</span></div>
+				<div class="readouts"><div class="metric"><div class="label">Mean field</div><div class="value" id="mean">0.000</div></div><div class="metric"><div class="label">Domains</div><div class="value" id="domains">—</div></div></div>
+				<div class="controls"><button class="primary" id="toggle">❚❚ &nbsp;Pause</button><button id="reset">↺ &nbsp;Reset field</button><div class="slider"><label class="slider-label" for="speed"><span>Evolution speed</span><span id="speedText">1.0×</span></label><input id="speed" type="range" min="0.3" max="2.5" step="0.1" value="1"></div></div>
+				<div class="note"><strong>Why two outcomes?</strong> The potential is invariant under φ → −φ, while its minimum-energy states are φ = ±v. The field chooses a sign locally.</div>
+			</article>
+		</section>
+		<section class="card explain"><strong>What to notice:</strong> The field starts near the unstable peak at φ = 0. Fluctuations grow as it rolls into either well. Neighboring points tend to align, creating domains that gradually smooth out. Both wells have the same energy.</section>
+	</main>
+	<script>
+		(()=>{
+			const N=144,field=new Float32Array(N),next=new Float32Array(N);
+			const fc=document.getElementById('field'),pc=document.getElementById('potential'),fctx=fc.getContext('2d'),pctx=pc.getContext('2d');
+			let running=true,speed=1,elapsed=0,last=0;
+			function size(canvas,ctx){const r=canvas.getBoundingClientRect(),d=Math.min(devicePixelRatio||1,2),w=Math.max(1,Math.round(r.width*d)),h=Math.max(1,Math.round(r.height*d));if(canvas.width!==w||canvas.height!==h){canvas.width=w;canvas.height=h}ctx.setTransform(d,0,0,d,0,0);return [r.width,r.height]}
+			function reset(){for(let i=0;i<N;i++)field[i]=(Math.random()-.5)*.12;elapsed=0;drawField();readouts()}
+			function drawField(){const [w,h]=size(fc,fctx),ctx=fctx,mid=h*.51,scale=Math.min(h*.34,105);ctx.clearRect(0,0,w,h);ctx.fillStyle='#0b1422';ctx.fillRect(0,0,w,h);
+				for(let n=-1;n<=1;n++){ctx.beginPath();ctx.moveTo(0,mid-n*scale);ctx.lineTo(w,mid-n*scale);ctx.strokeStyle='rgba(180,200,230,.09)';ctx.lineWidth=1;ctx.stroke()}
+				ctx.setLineDash([4,6]);ctx.beginPath();ctx.moveTo(0,mid);ctx.lineTo(w,mid);ctx.strokeStyle='rgba(180,200,230,.25)';ctx.stroke();ctx.setLineDash([]);
+				const pts=[];for(let i=0;i<N;i++)pts.push([i*w/(N-1),mid-field[i]*scale]);
+				const grad=ctx.createLinearGradient(0,mid-scale,0,mid+scale);grad.addColorStop(0,'rgba(114,230,235,.18)');grad.addColorStop(.5,'rgba(114,230,235,.01)');grad.addColorStop(1,'rgba(255,128,168,.17)');ctx.beginPath();ctx.moveTo(0,mid);pts.forEach(p=>ctx.lineTo(p[0],p[1]));ctx.lineTo(w,mid);ctx.closePath();ctx.fillStyle=grad;ctx.fill();
+				for(let i=0;i<N-1;i++){ctx.beginPath();ctx.moveTo(pts[i][0],pts[i][1]);ctx.lineTo(pts[i+1][0],pts[i+1][1]);ctx.lineWidth=2.3;ctx.strokeStyle=(field[i]+field[i+1])<0?'#ff8aaa':'#80edf0';ctx.stroke();if(field[i]*field[i+1]<0){ctx.beginPath();ctx.arc((pts[i][0]+pts[i+1][0])/2,mid,2.4,0,Math.PI*2);ctx.fillStyle='#ffd477';ctx.fill()}}
+				ctx.font='11px system-ui';ctx.fillStyle='rgba(220,230,245,.62)';ctx.fillText('+v',12,mid-scale-7);ctx.fillText('0',12,mid-7);ctx.fillText('−v',12,mid+scale-7);ctx.fillText('SPACE',w-52,h-13)
+			}
+			function drawPotential(){const [w,h]=size(pc,pctx),ctx=pctx;ctx.clearRect(0,0,w,h);ctx.fillStyle='#0b1422';ctx.fillRect(0,0,w,h);const l=37,r=w-17,t=17,b=h-33,X=x=>l+(x+1.8)/3.6*(r-l),Y=y=>b-y/2.2*(b-t);ctx.strokeStyle='rgba(180,200,230,.18)';ctx.beginPath();ctx.moveTo(l,b);ctx.lineTo(r,b);ctx.moveTo(X(0),t);ctx.lineTo(X(0),b);ctx.stroke();ctx.setLineDash([3,5]);for(const x of [-1,1]){ctx.beginPath();ctx.moveTo(X(x),Y(0));ctx.lineTo(X(x),b);ctx.stroke()}ctx.setLineDash([]);ctx.beginPath();for(let i=0;i<=150;i++){const x=-1.8+3.6*i/150,y=.25*(x*x-1)**2;i?ctx.lineTo(X(x),Y(y)):ctx.moveTo(X(x),Y(y))}ctx.lineWidth=2.5;ctx.strokeStyle='#ffd477';ctx.stroke();for(const x of [-1,1]){ctx.beginPath();ctx.arc(X(x),Y(0),4,0,Math.PI*2);ctx.fillStyle='#ffd477';ctx.fill()}ctx.beginPath();ctx.arc(X(0),Y(.25),3,0,Math.PI*2);ctx.fillStyle='#a9b8d0';ctx.fill();ctx.font='11px system-ui';ctx.fillStyle='rgba(220,230,245,.65)';ctx.fillText('V(φ)',7,t+5);ctx.fillText('−v',X(-1)-9,b+18);ctx.fillText('+v',X(1)-8,b+18);ctx.fillText('φ',r-5,b+23)}
+			function readouts(){let sum=0,d=0;for(let i=0;i<N;i++){sum+=field[i];if(i&&field[i]*field[i-1]<0)d++}document.getElementById('mean').textContent=(sum/N).toFixed(3);document.getElementById('domains').textContent=String(d+1)}
+			function evolve(dt){const steps=Math.max(1,Math.round(dt*60*speed));for(let s=0;s<steps;s++){for(let i=0;i<N;i++){const p=field[i],lap=field[(i+N-1)%N]+field[(i+1)%N]-2*p,noise=(Math.random()-.5)*.012*Math.max(.18,1-elapsed/22);next[i]=Math.max(-1.4,Math.min(1.4,p+.075*lap+.045*(p-p*p*p)+noise))}field.set(next);elapsed+=1/60}}
+			function frame(t){if(!last)last=t;const dt=Math.min((t-last)/1000,.04);last=t;if(running)evolve(dt);drawField();readouts();requestAnimationFrame(frame)}
+			const toggle=document.getElementById('toggle');toggle.addEventListener('click',()=>{running=!running;toggle.textContent=running?'❚❚  Pause':'▶  Resume';document.getElementById('status').textContent=running?'Evolving':'Paused';document.getElementById('dot').classList.toggle('paused',!running)});
+			document.getElementById('reset').addEventListener('click',reset);document.getElementById('speed').addEventListener('input',e=>{speed=+e.target.value;document.getElementById('speedText').textContent=speed.toFixed(1)+'×'});
+			addEventListener('resize',()=>{drawField();drawPotential()});addEventListener('keydown',e=>{if(e.code==='Space'&&!['BUTTON','INPUT'].includes(document.activeElement.tagName)){e.preventDefault();toggle.click()}});
+			reset();drawPotential();requestAnimationFrame(frame)
+		})();
+	</script>
+</body>
+</html>

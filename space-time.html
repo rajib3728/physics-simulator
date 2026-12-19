@@ -1,0 +1,129 @@
+<!doctype html>
+<html lang="en">
+<head>
+	<meta charset="utf-8">
+	<meta name="viewport" content="width=device-width, initial-scale=1">
+	<title>Space-Time Simulation</title>
+	<style>
+		* { box-sizing: border-box; }
+		body { margin: 0; overflow: hidden; background: #070b18; color: #eef5ff; font: 15px system-ui, sans-serif; }
+		canvas { display: block; width: 100vw; height: 100vh; }
+		.intro { position: fixed; top: 28px; left: 32px; max-width: 360px; pointer-events: none; }
+		h1 { margin: 0 0 8px; font-size: clamp(2rem, 5vw, 3.2rem); line-height: 1; letter-spacing: -.05em; }
+		p { margin: 0; color: #aab8d2; line-height: 1.55; }
+		.controls { position: fixed; right: 24px; bottom: 24px; width: min(290px, calc(100vw - 32px)); padding: 18px; border: 1px solid #7188b544; border-radius: 14px; background: #101a2be8; box-shadow: 0 12px 40px #0007; }
+		.row { display: flex; justify-content: space-between; gap: 12px; margin: 4px 0 7px; color: #cbd6eb; font-size: .85rem; }
+		output { color: #70e5ff; }
+		input { width: 100%; accent-color: #63dff5; cursor: pointer; }
+		button { margin: 14px 6px 0 0; padding: 8px 13px; color: #eef5ff; background: #233451; border: 1px solid #52698c; border-radius: 8px; cursor: pointer; }
+		button:hover { background: #304969; }
+		@media (max-width: 520px) { .intro { top: 20px; left: 20px; right: 20px; } .intro p { max-width: 300px; font-size: .9rem; } .controls { right: 16px; bottom: 16px; } }
+	</style>
+</head>
+<body>
+	<canvas id="scene" aria-label="Animated space-time grid curved by a massive star"></canvas>
+	<header class="intro">
+		<h1>Space-Time</h1>
+		<p>Mass curves the fabric of space-time. Adjust the star's mass and watch a planet orbit through the warped grid.</p>
+	</header>
+	<section class="controls" aria-label="Simulation controls">
+		<div class="row"><label for="mass">Mass / curvature</label><output id="massOut">70%</output></div>
+		<input id="mass" type="range" min="20" max="100" value="70">
+		<div class="row" style="margin-top:14px"><label for="speed">Orbital speed</label><output id="speedOut">1.0×</output></div>
+		<input id="speed" type="range" min="25" max="200" value="100">
+		<button id="toggle" type="button">Ⅱ Pause</button><button id="reset" type="button">↺ Reset</button>
+	</section>
+	<script>
+		(() => {
+			const canvas = document.querySelector('#scene');
+			const ctx = canvas.getContext('2d');
+			const mass = document.querySelector('#mass');
+			const speed = document.querySelector('#speed');
+			const massOut = document.querySelector('#massOut');
+			const speedOut = document.querySelector('#speedOut');
+			const toggle = document.querySelector('#toggle');
+			let w, h, dpr, time = 0, last = 0, paused = false, stars = [];
+
+			function resize() {
+				dpr = Math.min(devicePixelRatio || 1, 2);
+				w = innerWidth; h = innerHeight;
+				canvas.width = w * dpr; canvas.height = h * dpr;
+				ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
+				stars = Array.from({ length: Math.floor(w * h / 5500) }, () => ({
+					x: Math.random() * w, y: Math.random() * h, r: Math.random() * 1.3 + .3, a: Math.random() * .55 + .15
+				}));
+			}
+
+			function point(x, y, bend) {
+				const unit = Math.min(w / 18, h / 12);
+				const well = bend * 2.8 / Math.sqrt(1 + .12 * (x * x + y * y));
+				return { x: w * .51 + x * unit, y: h * .57 + y * unit * .48 + well * unit * .55 };
+			}
+
+			function drawGrid(bend) {
+				const unit = Math.min(w / 18, h / 12);
+				const extentX = Math.min(20, w / unit + 1);
+				const extentY = Math.min(18, h / (unit * .48) + 1);
+				for (let family = 0; family < 2; family++) {
+					for (let line = -10; line <= 10; line++) {
+						ctx.beginPath();
+						for (let i = 0; i <= 100; i++) {
+							const along = -extentX + 2 * extentX * i / 100;
+							const p = family === 0 ? point(along, line, bend) : point(line, along, bend);
+							if (!i) ctx.moveTo(p.x, p.y); else ctx.lineTo(p.x, p.y);
+						}
+						ctx.strokeStyle = family ? `rgba(130,145,255,${.22 - Math.abs(line) * .009})` : `rgba(77,205,238,${.27 - Math.abs(line) * .009})`;
+						ctx.lineWidth = 1;
+						ctx.stroke();
+					}
+				}
+			}
+
+			function frame(now) {
+				const dt = Math.min((now - last) / 1000 || 0, .05); last = now;
+				if (!paused) time += dt * Number(speed.value) / 100;
+				ctx.clearRect(0, 0, w, h);
+				const backdrop = ctx.createRadialGradient(w * .5, h * .45, 0, w * .5, h * .45, Math.max(w, h) * .75);
+				backdrop.addColorStop(0, '#172442'); backdrop.addColorStop(1, '#060914');
+				ctx.fillStyle = backdrop; ctx.fillRect(0, 0, w, h);
+				for (const s of stars) {
+					ctx.globalAlpha = s.a * (.75 + .25 * Math.sin(time + s.x));
+					ctx.fillStyle = '#d7e8ff'; ctx.beginPath(); ctx.arc(s.x, s.y, s.r, 0, Math.PI * 2); ctx.fill();
+				}
+				ctx.globalAlpha = 1;
+				const bend = Number(mass.value) / 100;
+				drawGrid(bend);
+
+				const center = point(0, 0, bend);
+				const unit = Math.min(w / 18, h / 12);
+				const orbitR = 2.55 * unit;
+				ctx.save(); ctx.translate(center.x, center.y - unit * .45); ctx.scale(1, .48);
+				ctx.setLineDash([3, 7]); ctx.strokeStyle = '#ffcb8c55'; ctx.beginPath(); ctx.arc(0, 0, orbitR, 0, Math.PI * 2); ctx.stroke(); ctx.restore();
+
+				const planet = point(Math.cos(time * .72) * 2.55, Math.sin(time * .72) * 2.55, bend);
+				let glow = ctx.createRadialGradient(planet.x, planet.y, 0, planet.x, planet.y, 20);
+				glow.addColorStop(0, '#7ceaffbb'); glow.addColorStop(1, '#7ceaff00');
+				ctx.fillStyle = glow; ctx.beginPath(); ctx.arc(planet.x, planet.y, 20, 0, Math.PI * 2); ctx.fill();
+				ctx.fillStyle = '#c9f8ff'; ctx.beginPath(); ctx.arc(planet.x, planet.y, 4, 0, Math.PI * 2); ctx.fill();
+
+				glow = ctx.createRadialGradient(center.x, center.y, 1, center.x, center.y, unit * 1.2);
+				glow.addColorStop(0, '#fff3c9'); glow.addColorStop(.13, '#ffad68aa'); glow.addColorStop(1, '#ff805000');
+				ctx.fillStyle = glow; ctx.beginPath(); ctx.arc(center.x, center.y, unit * 1.2, 0, Math.PI * 2); ctx.fill();
+				ctx.fillStyle = '#fff0c8'; ctx.beginPath(); ctx.arc(center.x, center.y, 7, 0, Math.PI * 2); ctx.fill();
+				requestAnimationFrame(frame);
+			}
+
+			mass.addEventListener('input', () => massOut.value = `${mass.value}%`);
+			speed.addEventListener('input', () => speedOut.value = `${(speed.value / 100).toFixed(1)}×`);
+			toggle.addEventListener('click', () => { paused = !paused; toggle.textContent = paused ? '▶ Resume' : 'Ⅱ Pause'; });
+			document.querySelector('#reset').addEventListener('click', () => {
+				time = 0; mass.value = 70; speed.value = 100;
+				massOut.value = '70%'; speedOut.value = '1.0×';
+				if (paused) toggle.click();
+			});
+			addEventListener('resize', resize);
+			resize(); requestAnimationFrame(frame);
+		})();
+	</script>
+</body>
+</html>

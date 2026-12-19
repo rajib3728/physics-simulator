@@ -1,0 +1,62 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+	<meta charset="UTF-8">
+	<meta name="viewport" content="width=device-width, initial-scale=1">
+	<title>Surface Tension Simulation</title>
+	<style>
+		:root{color-scheme:dark;--bg:#081827;--panel:#102438;--cyan:#5be0ed;--muted:#a9bdcb;--gold:#ffcc70}
+		*{box-sizing:border-box}body{margin:0;padding:28px 16px;min-height:100vh;background:radial-gradient(ellipse at top,#16364b,var(--bg) 70%);color:#eff8fc;font:15px/1.5 system-ui,-apple-system,"Segoe UI",sans-serif}
+		main{width:min(1000px,100%);margin:auto}header{margin-bottom:20px}.tag{color:var(--cyan);font-size:.75rem;font-weight:700;letter-spacing:.15em;text-transform:uppercase}h1{margin:4px 0;font-size:clamp(1.8rem,5vw,2.7rem);letter-spacing:-.04em}header p,.note{color:var(--muted);margin:0}
+		.layout{display:grid;grid-template-columns:minmax(0,1fr) 260px;gap:16px}.card{border:1px solid #ffffff1c;border-radius:15px;background:#102438eF;overflow:hidden;box-shadow:0 16px 45px #0003}.scene{position:relative}canvas{display:block;width:100%;height:410px}.label{position:absolute;top:14px;left:16px;color:#c2d6e2;font-size:.75rem;letter-spacing:.08em;text-transform:uppercase;pointer-events:none}
+		.legend{display:flex;flex-wrap:wrap;gap:16px;padding:12px 16px;border-top:1px solid #ffffff18;color:var(--muted);font-size:.78rem}.legend span{display:flex;align-items:center;gap:7px}.dot{width:9px;height:9px;border-radius:50%;background:var(--cyan)}.dot.gold{background:var(--gold)}.dot.white{background:#e8f4fa}
+		aside{padding:18px}h2{font-size:1rem;margin:0 0 16px}.control{display:block;margin-bottom:19px}.line{display:flex;justify-content:space-between;margin-bottom:7px;color:#d4e2eb;font-size:.85rem}output{color:var(--cyan);font-variant-numeric:tabular-nums}input{width:100%;accent-color:var(--cyan);cursor:pointer}.buttons{display:flex;gap:8px;margin:4px 0 17px}button{flex:1;padding:9px;border:1px solid #ffffff24;border-radius:9px;background:#18344a;color:#eff8fc;font:inherit;cursor:pointer}button:hover{background:#21445a}.readout{padding:11px 12px;border:1px solid #ffffff1a;border-radius:9px;background:#091b2b}.readout small{display:block;color:var(--muted)}.readout strong{color:var(--gold);font-size:1.12rem}.note{font-size:.8rem;margin-top:14px}.explanation{margin-top:16px;padding:16px 18px;color:#b8cbd7;font-size:.88rem}.explanation strong{color:#eff8fc}
+		@media(max-width:700px){body{padding:20px 12px}.layout{grid-template-columns:1fr}canvas{height:340px}aside{display:grid;grid-template-columns:1fr 1fr;gap:0 16px}aside h2,.buttons,.readout,.note{grid-column:1/-1}.control{margin-bottom:14px}}
+	</style>
+</head>
+<body>
+	<main>
+		<header><div class="tag">Interactive physics lab</div><h1>Surface tension</h1><p>Explore how a liquid surface behaves like a stretched elastic membrane.</p></header>
+		<section class="layout" aria-label="Surface tension simulation">
+			<div class="card">
+				<div class="scene"><span class="label">Molecular view · floating needle</span><canvas id="sim" aria-label="Animated liquid surface, water molecules, and a floating needle"></canvas></div>
+				<div class="legend"><span><i class="dot"></i>Water molecules</span><span><i class="dot gold"></i>Cohesive pull</span><span><i class="dot white"></i>Needle</span></div>
+			</div>
+			<aside class="card">
+				<h2>Simulation controls</h2>
+				<label class="control"><span class="line"><span>Surface tension</span><output id="tensionOut">72 mN/m</output></span><input id="tension" type="range" min="20" max="100" value="72"></label>
+				<label class="control"><span class="line"><span>Needle load</span><output id="loadOut">40%</output></span><input id="load" type="range" min="15" max="85" value="40"></label>
+				<div class="buttons"><button id="toggle" type="button">Ⅱ Pause</button><button id="reset" type="button">↺ Reset</button></div>
+				<div class="readout"><small>Relative supporting force</small><strong id="force">—</strong></div>
+				<p class="note">Increase tension to make the surface harder to deform, or add load to deepen the dip.</p>
+			</aside>
+		</section>
+		<div class="card explanation"><strong>What to notice:</strong> Molecules inside a liquid are pulled in every direction. At the surface, cohesive forces have no neighbors above, creating a net inward pull. The surface resists stretching, forming a curved meniscus around the needle. Surface tension can support a light object.</div>
+	</main>
+	<script>
+		(()=>{
+			const canvas=document.getElementById('sim'),ctx=canvas.getContext('2d');
+			const tension=document.getElementById('tension'),load=document.getElementById('load');
+			const tensionOut=document.getElementById('tensionOut'),loadOut=document.getElementById('loadOut'),force=document.getElementById('force');
+			let w=0,h=0,dpr=1,time=0,running=true,last=0,molecules=[];
+			function resize(){const r=canvas.getBoundingClientRect();w=r.width;h=r.height;dpr=Math.min(devicePixelRatio||1,2);canvas.width=w*dpr;canvas.height=h*dpr;ctx.setTransform(dpr,0,0,dpr,0,0);molecules=[];for(let y=h*.49;y<h;y+=34)for(let x=14;x<w;x+=34)molecules.push({x:x+(Math.random()-.5)*8,y:y+(Math.random()-.5)*8,p:Math.random()*6.28});draw()}
+			function surface(x,c,span,depth,t){const u=Math.max(0,1-Math.abs(x-c)/span);return h*.43+depth*Math.pow(u,1.65)+Math.sin(x*.035+t*1.3)*1.8}
+			function arrow(x,y,dx,dy,color){const a=Math.atan2(dy,dx),head=6;ctx.strokeStyle=color;ctx.fillStyle=color;ctx.lineWidth=2;ctx.beginPath();ctx.moveTo(x,y);ctx.lineTo(x+dx,y+dy);ctx.stroke();ctx.beginPath();ctx.moveTo(x+dx,y+dy);ctx.lineTo(x+dx-head*Math.cos(a-.5),y+dy-head*Math.sin(a-.5));ctx.lineTo(x+dx-head*Math.cos(a+.5),y+dy-head*Math.sin(a+.5));ctx.closePath();ctx.fill()}
+			function draw(){if(!w)return;const t=time/1000,c=w/2,span=Math.min(w*.29,150),strength=+tension.value/100,weight=+load.value/100,depth=11+weight*34*(1.12-strength*.48),base=h*.43;ctx.clearRect(0,0,w,h);
+				ctx.setLineDash([3,7]);ctx.strokeStyle='#c9e6f012';for(let y=base+40;y<h;y+=55){ctx.beginPath();ctx.moveTo(0,y);ctx.lineTo(w,y);ctx.stroke()}ctx.setLineDash([]);
+				ctx.beginPath();ctx.moveTo(0,surface(0,c,span,depth,t));for(let x=0;x<=w;x+=4)ctx.lineTo(x,surface(x,c,span,depth,t));ctx.lineTo(w,h);ctx.lineTo(0,h);ctx.closePath();const fill=ctx.createLinearGradient(0,base,0,h);fill.addColorStop(0,'#187eb5');fill.addColorStop(1,'#0d3d5b');ctx.fillStyle=fill;ctx.fill();
+				ctx.beginPath();for(let x=0;x<=w;x+=4){const y=surface(x,c,span,depth,t);if(!x)ctx.moveTo(x,y);else ctx.lineTo(x,y)}ctx.strokeStyle='#5be0ed';ctx.lineWidth=2;ctx.shadowColor='#5be0ed';ctx.shadowBlur=9;ctx.stroke();ctx.shadowBlur=0;
+				for(const m of molecules){const y=m.y+Math.sin(t*1.3+m.p)*2;if(y<surface(m.x,c,span,depth,t)+9)continue;ctx.beginPath();ctx.arc(m.x,y,1.5+(Math.sin(t*2+m.p)+1)*.5,0,Math.PI*2);ctx.fillStyle=`rgba(106,221,246,${.35+(Math.sin(t+m.p)+1)*.18})`;ctx.fill()}
+				const ay=base+27+depth*.38;for(const side of [-1,1])arrow(c+side*span*.76,ay,side*(21+strength*14),-5,'#ffcc70');
+				const ny=base+depth*.68-4;ctx.save();ctx.translate(c,ny);ctx.rotate(-.045);ctx.shadowColor='#d9f2ff';ctx.shadowBlur=8;const metal=ctx.createLinearGradient(0,-5,0,5);metal.addColorStop(0,'#fff');metal.addColorStop(.5,'#a9bdc9');metal.addColorStop(1,'#526b7a');ctx.fillStyle=metal;ctx.beginPath();ctx.roundRect(-span*.51,-3,span*1.02,6,3);ctx.fill();ctx.shadowBlur=0;ctx.restore();arrow(c,ny-22,0,15,'#ff9c91');arrow(c-18,ny+8,0,17,'#5be0ed');ctx.font='12px system-ui';ctx.fillStyle='#ffc2b9';ctx.fillText('weight',c+9,ny-14);ctx.fillStyle='#a4eaf5';ctx.fillText('support',c-62,ny+29);ctx.fillStyle='#ffdb9a';ctx.fillText('cohesive pull',Math.max(8,c-span*.76-78),ay-10)
+			}
+			function update(){tensionOut.value=`${tension.value} mN/m`;loadOut.value=`${load.value}%`;const ratio=Math.min(100,Math.round((+tension.value/100)/(+load.value/100)*34));force.textContent=`${ratio}% of relative capacity`;force.style.color=ratio>=100?'#82e6b3':'#ffcc70';draw()}
+			function frame(now){if(running){if(last)time+=Math.min(now-last,40);draw()}last=now;requestAnimationFrame(frame)}
+			tension.addEventListener('input',update);load.addEventListener('input',update);
+			document.getElementById('toggle').addEventListener('click',e=>{running=!running;e.currentTarget.textContent=running?'Ⅱ Pause':'▶ Resume'});
+			document.getElementById('reset').addEventListener('click',()=>{tension.value=72;load.value=40;time=0;running=true;last=0;document.getElementById('toggle').textContent='Ⅱ Pause';update()});
+			addEventListener('resize',resize);resize();update();requestAnimationFrame(frame)
+		})();
+	</script>
+</body>
+</html>

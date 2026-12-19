@@ -1,0 +1,140 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+	<meta charset="UTF-8">
+	<meta name="viewport" content="width=device-width, initial-scale=1">
+	<title>Noether's Theorem Simulation</title>
+	<style>
+		:root { color-scheme: dark; --bg:#0b1220; --panel:#121d30; --line:#2a3a55; --text:#edf4ff; --muted:#a3b2ca; --cyan:#63e4ec; --gold:#ffd166; --pink:#ff788c; }
+		* { box-sizing:border-box; }
+		body { margin:0; padding:28px 16px; background:radial-gradient(ellipse at 50% 0,#1b3150,var(--bg) 62%); color:var(--text); font:16px/1.5 system-ui,sans-serif; }
+		main { width:min(1000px,100%); margin:auto; }
+		header { text-align:center; margin-bottom:22px; }
+		.eyebrow { color:var(--cyan); font-size:.75rem; font-weight:700; letter-spacing:.16em; text-transform:uppercase; }
+		h1 { margin:5px 0; font-size:clamp(2rem,5vw,3rem); }
+		header p { margin:0; color:var(--muted); }
+		.layout { display:grid; grid-template-columns:minmax(0,1.5fr) minmax(260px,.8fr); gap:16px; }
+		.card { overflow:hidden; border:1px solid var(--line); border-radius:15px; background:var(--panel); box-shadow:0 12px 40px #0003; }
+		.scene { position:relative; min-height:380px; }
+		canvas { display:block; width:100%; height:380px; }
+		.scene-label { position:absolute; top:13px; left:15px; color:var(--muted); font-size:.8rem; }
+		.legend { position:absolute; right:14px; bottom:12px; display:flex; gap:13px; color:var(--muted); font-size:.75rem; }
+		.legend span { display:flex; align-items:center; gap:6px; }
+		.particle-key { width:8px; height:8px; border-radius:50%; background:var(--gold); }
+		.field-key { width:16px; border-top:2px dashed var(--pink); }
+		aside { padding:19px; }
+		h2 { margin:0 0 12px; font-size:1.05rem; }
+		.metric { padding:11px 0; border-top:1px solid var(--line); }
+		.metric-row { display:flex; justify-content:space-between; gap:8px; }
+		.label { color:var(--muted); font-size:.86rem; }
+		output { color:var(--cyan); font:600 1rem ui-monospace,monospace; }
+		.meter { height:5px; margin-top:8px; overflow:hidden; border-radius:5px; background:#293751; }
+		.meter span { display:block; width:35%; height:100%; background:var(--cyan); transition:width .1s linear; }
+		.equation { margin:13px 0; padding:12px; border:1px solid var(--line); border-radius:9px; color:var(--gold); text-align:center; font:1rem Georgia,serif; }
+		#status { min-height:42px; margin:0; color:var(--muted); font-size:.82rem; }
+		label { display:block; margin:13px 0 5px; color:var(--muted); font-size:.8rem; }
+		select,button { width:100%; min-height:42px; padding:9px 11px; border:1px solid var(--line); border-radius:8px; background:#19263c; color:var(--text); font:inherit; cursor:pointer; }
+		button:hover,select:hover { border-color:var(--cyan); }
+		button:focus-visible,select:focus-visible { outline:2px solid var(--gold); outline-offset:2px; }
+		.buttons { display:grid; grid-template-columns:1fr 1fr; gap:9px; margin-top:10px; }
+		#toggle { background:var(--cyan); color:#07161a; border-color:var(--cyan); font-weight:700; }
+		.explain { margin-top:15px; padding:17px 19px; }
+		.explain p { margin:0; color:var(--muted); font-size:.9rem; }
+		@media(max-width:700px) { body{padding:20px 12px}.layout{grid-template-columns:1fr}.scene{min-height:310px}canvas{height:310px} }
+	</style>
+</head>
+<body>
+	<main>
+		<header>
+			<div class="eyebrow">Interactive physics simulation</div>
+			<h1>Noether’s Theorem</h1>
+			<p>Continuous symmetry gives rise to a conserved quantity.</p>
+		</header>
+		<section class="layout" aria-label="Noether theorem simulation">
+			<div class="card scene">
+				<div class="scene-label" id="sceneLabel">Rotational symmetry · circular potential</div>
+				<canvas id="scene" aria-label="Particle moving around a circular track"></canvas>
+				<div class="legend"><span><i class="particle-key"></i> particle</span><span><i class="field-key"></i> symmetry-breaking field</span></div>
+			</div>
+			<aside class="card">
+				<h2>System observables</h2>
+				<div class="metric"><div class="metric-row"><span class="label">Angular momentum, L</span><output id="momentum">1.00</output></div><div class="meter"><span id="meter"></span></div></div>
+				<div class="metric"><div class="metric-row"><span class="label">Angular velocity, ω</span><output id="velocity">1.00</output></div></div>
+				<div class="metric"><div class="metric-row"><span class="label">Applied torque, τ</span><output id="torque">0.00</output></div></div>
+				<div class="equation">τ = dL/dt &nbsp; · &nbsp; symmetry ⟹ τ = 0</div>
+				<p id="status" aria-live="polite">No preferred direction: rotational symmetry keeps angular momentum constant.</p>
+				<label for="field">Symmetry-breaking field</label>
+				<select id="field"><option value="0">Off — symmetric</option><option value="0.35">Gentle perturbation</option><option value="0.8">Strong perturbation</option></select>
+				<div class="buttons"><button id="toggle">Pause</button><button id="reset">Reset</button></div>
+			</aside>
+		</section>
+		<section class="card explain">
+			<h2>What to notice</h2>
+			<p>With the field off, the system is unchanged by rotation, so <strong>angular momentum is conserved</strong>. Turn on the directional field to create torque. The particle’s angular momentum then changes: rotational symmetry and its conservation law are broken.</p>
+		</section>
+	</main>
+	<script>
+		(() => {
+			const canvas = document.getElementById('scene');
+			const ctx = canvas.getContext('2d');
+			const field = document.getElementById('field');
+			let w=0, h=0, radius=100, angle=-Math.PI/2, L=1, running=true, last=0;
+			const reducedMotion=window.matchMedia('(prefers-reduced-motion: reduce)');
+			running=!reducedMotion.matches;
+
+			function resize() {
+				const box=canvas.getBoundingClientRect(), dpr=Math.min(devicePixelRatio||1,2);
+				w=box.width; h=box.height; canvas.width=Math.round(w*dpr); canvas.height=Math.round(h*dpr);
+				ctx.setTransform(dpr,0,0,dpr,0,0); radius=Math.min(w*.32,h*.35,145); draw();
+			}
+			function draw() {
+				if(!w||!h) return;
+				const cx=w/2, cy=h/2+4, strength=Number(field.value);
+				ctx.clearRect(0,0,w,h);
+				ctx.strokeStyle='#1d2b42'; ctx.lineWidth=1;
+				for(let x=cx%36;x<w;x+=36){ctx.beginPath();ctx.moveTo(x,0);ctx.lineTo(x,h);ctx.stroke();}
+				for(let y=cy%36;y<h;y+=36){ctx.beginPath();ctx.moveTo(0,y);ctx.lineTo(w,y);ctx.stroke();}
+				ctx.beginPath();ctx.arc(cx,cy,radius,0,Math.PI*2);ctx.strokeStyle='#63e4ec';ctx.lineWidth=2;ctx.stroke();
+				if(strength>0){
+					const a=Math.PI/4, fx=cx+Math.cos(a)*radius, fy=cy+Math.sin(a)*radius;
+					ctx.setLineDash([5,6]);ctx.strokeStyle='#ff788c';ctx.beginPath();ctx.moveTo(cx,cy);ctx.lineTo(fx,fy);ctx.stroke();ctx.setLineDash([]);
+					ctx.fillStyle='#ff788c';ctx.beginPath();ctx.arc(fx,fy,7+strength*4,0,Math.PI*2);ctx.fill();
+				}
+				ctx.fillStyle='#60718d';ctx.beginPath();ctx.arc(cx,cy,3,0,Math.PI*2);ctx.fill();
+				const px=cx+Math.cos(angle)*radius, py=cy+Math.sin(angle)*radius;
+				ctx.shadowColor='#ffd166';ctx.shadowBlur=16;ctx.fillStyle='#ffd166';ctx.beginPath();ctx.arc(px,py,8,0,Math.PI*2);ctx.fill();ctx.shadowBlur=0;
+			}
+			function tick(time) {
+				if(!running)return;
+				if(!last)last=time;
+				const dt=Math.min((time-last)/1000,.04);last=time;
+				const strength=Number(field.value), torque=-strength*Math.sin(angle-Math.PI/4);
+				L+=torque*dt; angle+=L*dt;
+				document.getElementById('momentum').textContent=L.toFixed(2);
+				document.getElementById('velocity').textContent=L.toFixed(2);
+				document.getElementById('torque').textContent=torque.toFixed(2);
+				const meter=document.getElementById('meter');meter.style.width=Math.min(100,Math.abs(L)*35)+'%';meter.style.background=strength?'var(--pink)':'var(--cyan)';
+				draw();requestAnimationFrame(tick);
+			}
+			function play(){if(running)return;running=true;last=0;document.getElementById('toggle').textContent='Pause';requestAnimationFrame(tick);}
+			document.getElementById('toggle').addEventListener('click',()=>{
+				running=!running;document.getElementById('toggle').textContent=running?'Pause':'Resume';
+				if(running){last=0;requestAnimationFrame(tick);}
+			});
+			document.getElementById('reset').addEventListener('click',()=>{
+				angle=-Math.PI/2;L=1;last=0;
+				document.getElementById('momentum').textContent='1.00';document.getElementById('velocity').textContent='1.00';document.getElementById('torque').textContent='0.00';
+				draw();play();
+			});
+			field.addEventListener('change',()=>{
+				const active=Number(field.value)>0;
+				document.getElementById('sceneLabel').textContent=active?'Rotational symmetry broken · directional field':'Rotational symmetry · circular potential';
+				document.getElementById('status').textContent=active?'The field creates torque, so angular momentum changes over time.':'No preferred direction: rotational symmetry keeps angular momentum constant.';
+				draw();
+			});
+			window.addEventListener('resize',resize);resize();
+			if(running)requestAnimationFrame(tick);else document.getElementById('toggle').textContent='Resume';
+		})();
+	</script>
+</body>
+</html>

@@ -1,0 +1,78 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+	<meta charset="UTF-8">
+	<meta name="viewport" content="width=device-width, initial-scale=1.0">
+	<title>Dimensions 0–11 | Interactive Simulation</title>
+	<style>
+		:root{color-scheme:dark;--bg:#080b14;--panel:rgba(18,24,42,.9);--line:rgba(143,169,255,.2);--text:#edf2ff;--muted:#9aa8c8;--accent:#73e0d1}
+		*{box-sizing:border-box}body{margin:0;min-height:100vh;color:var(--text);font:15px/1.5 system-ui,-apple-system,Segoe UI,sans-serif;background:radial-gradient(ellipse at 50% 30%,#17213d 0,var(--bg) 67%)}
+		.page{width:min(1080px,100%);margin:auto;padding:28px 20px 36px}header{display:flex;justify-content:space-between;align-items:end;gap:20px;margin-bottom:20px}.eyebrow{color:var(--accent);font-size:.75rem;font-weight:800;letter-spacing:.18em;text-transform:uppercase}h1{margin:4px 0 0;font-size:clamp(1.7rem,4vw,2.6rem);letter-spacing:-.04em}header p{max-width:430px;margin:0;color:var(--muted)}
+		.stage{position:relative;overflow:hidden;height:min(55vh,550px);min-height:340px;border:1px solid var(--line);border-radius:20px;background:radial-gradient(ellipse at center,rgba(42,59,99,.32),rgba(7,10,19,.82) 70%);box-shadow:0 24px 80px #0008}canvas{display:block;width:100%;height:100%}.stage-label{position:absolute;top:18px;left:20px;pointer-events:none}.dimension-number{color:var(--accent);font-size:2rem;font-weight:800;line-height:1}.dimension-name{margin-top:5px;color:var(--muted);font-size:.84rem}.projection-note{position:absolute;right:18px;bottom:14px;color:#aab6d0;font-size:.75rem;pointer-events:none}
+		.panel{margin-top:14px;padding:18px;border:1px solid var(--line);border-radius:16px;background:var(--panel)}.slider-row{display:grid;grid-template-columns:auto 1fr auto;align-items:center;gap:16px}.slider-row label{font-weight:700}input[type=range]{width:100%;accent-color:var(--accent);cursor:pointer}output{min-width:45px;color:var(--accent);font-weight:800;text-align:right}.dimension-buttons{display:grid;grid-template-columns:repeat(12,1fr);gap:7px;margin-top:14px}button{color:var(--text);font:inherit;cursor:pointer}.dim-btn,.control-btn{border:1px solid var(--line);border-radius:9px;background:#11182a;transition:.2s}.dim-btn{padding:8px 4px}.dim-btn:hover,.control-btn:hover{border-color:var(--accent);transform:translateY(-1px)}.dim-btn[aria-pressed=true]{color:#071411;border-color:var(--accent);background:var(--accent);font-weight:800}
+		.details{display:flex;flex-wrap:wrap;align-items:center;gap:10px 24px;margin-top:17px;color:var(--muted);font-size:.88rem}.details strong{color:var(--text)}.controls{display:flex;flex-wrap:wrap;gap:8px;margin-left:auto}.control-btn{padding:7px 12px}.control-btn.active{color:var(--accent);border-color:var(--accent)}.explanation{margin-top:14px;color:var(--muted);font-size:.86rem}.explanation strong{color:var(--text)}
+		@media(max-width:650px){.page{padding:20px 13px}header{align-items:start;flex-direction:column}.stage{min-height:310px;height:48vh}.dimension-buttons{grid-template-columns:repeat(6,1fr)}.details{gap:10px 16px}.controls{width:100%;margin-left:0}}
+	</style>
+</head>
+<body>
+	<main class="page">
+		<header><div><div class="eyebrow">Interactive geometry</div><h1>Dimensions 0–11</h1></div><p>Explore hypercubes through a rotating 2D projection. Select a dimension to see its vertices and edges.</p></header>
+		<section class="stage" aria-label="Animated projection of the selected shape">
+			<canvas id="scene" aria-label="Rotating dimensional shape"></canvas>
+			<div class="stage-label"><div class="dimension-number" id="bigDimension">0D</div><div class="dimension-name" id="shapeName">Point</div></div>
+			<div class="projection-note">2D projection — not a literal view of higher-dimensional space</div>
+		</section>
+		<section class="panel" aria-label="Simulation controls">
+			<div class="slider-row"><label for="dimension">Dimension</label><input id="dimension" type="range" min="0" max="11" step="1" value="0"><output id="dimensionOutput" for="dimension">0D</output></div>
+			<div class="dimension-buttons" id="dimensionButtons" aria-label="Choose a dimension"></div>
+			<div class="details"><span>Vertices: <strong id="vertices">1</strong></span><span>Edges: <strong id="edges">0</strong></span><span>Rotation planes: <strong id="planes">0</strong></span>
+				<div class="controls"><button class="control-btn" id="playButton" type="button">❚❚ Pause</button><button class="control-btn active" id="labelsButton" type="button" aria-pressed="true">Labels on</button><button class="control-btn" id="speedButton" type="button">Speed 1×</button></div>
+			</div>
+			<div class="explanation" id="explanation"></div>
+		</section>
+	</main>
+	<script>
+		(()=>{
+			const canvas=document.getElementById('scene'),ctx=canvas.getContext('2d'),slider=document.getElementById('dimension'),buttons=document.getElementById('dimensionButtons');
+			const names=['Point','Line segment','Square','Cube','Tesseract','5-cube','6-cube','7-cube','8-cube','9-cube','10-cube','11-cube'];
+			const descriptions=[
+				'A <strong>point</strong> has no length, area, or volume.',
+				'A <strong>line segment</strong> extends in one independent direction.',
+				'A <strong>square</strong> extends in two independent directions.',
+				'A <strong>cube</strong> extends in three independent directions.',
+				'A <strong>tesseract</strong> is a 4D hypercube; its edges here are projected into 2D.',
+				'A <strong>5-cube</strong> adds another independent direction to a tesseract.',
+				'A <strong>6-cube</strong> has six independent directions, represented here as a 2D projection.',
+				'A <strong>7-cube</strong> has seven independent directions, represented here as a 2D projection.',
+				'An <strong>8-cube</strong> has eight independent directions, represented here as a 2D projection.',
+				'A <strong>9-cube</strong> has nine independent directions, represented here as a 2D projection.',
+				'A <strong>10-cube</strong> has ten independent directions, represented here as a 2D projection.',
+				'An <strong>11-cube</strong> has eleven independent directions, represented here as a 2D projection.'
+			];
+			const axisColors=['#73e0d1','#a998ff','#ffbd79','#ff7fa8','#79baff','#d2ec83','#f28cff','#66d5ff','#ffa66c','#9dffc2','#e3a9ff'];
+			let dimension=0,angle=0,running=true,showLabels=true,speed=1,lastTime=0;
+			for(let i=0;i<=11;i++){const button=document.createElement('button');button.type='button';button.className='dim-btn';button.textContent=i;button.setAttribute('aria-label',`${i} dimensions`);button.addEventListener('click',()=>setDimension(i));buttons.appendChild(button)}
+			function setDimension(value){dimension=Math.max(0,Math.min(11,Number(value)));slider.value=dimension;document.getElementById('bigDimension').textContent=`${dimension}D`;document.getElementById('shapeName').textContent=names[dimension];document.getElementById('dimensionOutput').textContent=`${dimension}D`;document.getElementById('vertices').textContent=(2**dimension).toLocaleString();document.getElementById('edges').textContent=(dimension*2**Math.max(0,dimension-1)).toLocaleString();document.getElementById('planes').textContent=(dimension*(dimension-1)/2).toLocaleString();document.getElementById('explanation').innerHTML=descriptions[dimension];[...buttons.children].forEach((button,index)=>button.setAttribute('aria-pressed',String(index===dimension)))}
+			slider.addEventListener('input',()=>setDimension(slider.value));
+			function resize(){const rect=canvas.getBoundingClientRect(),dpr=Math.min(window.devicePixelRatio||1,2);canvas.width=Math.round(rect.width*dpr);canvas.height=Math.round(rect.height*dpr);ctx.setTransform(dpr,0,0,dpr,0,0)}
+			if('ResizeObserver'in window)new ResizeObserver(resize).observe(canvas);else window.addEventListener('resize',resize);
+			function rotate(point,a,b,theta){const c=Math.cos(theta),s=Math.sin(theta),x=point[a],y=point[b];point[a]=x*c-y*s;point[b]=x*s+y*c}
+			function draw(time){const width=canvas.clientWidth,height=canvas.clientHeight;ctx.clearRect(0,0,width,height);const cx=width/2,cy=height/2+8,radius=Math.min(width*.29,height*.35,205),count=1<<dimension,points=new Array(count);
+				for(let mask=0;mask<count;mask++){const point=Array.from({length:dimension},(_,axis)=>(mask&(1<<axis))?1:-1);
+					for(let a=0;a<dimension;a++)for(let b=a+1;b<dimension;b++)rotate(point,a,b,angle*(.25+.065*((a+b)%5))*(a%2?-1:1));
+					let p=point;while(p.length>3){const factor=3.6/(3.6-p[p.length-1]*.38);p=p.slice(0,-1).map(v=>v*factor)}
+					let x=p[0]||0,y=p[1]||0,z=p[2]||0;if(p.length===3){const factor=3.2/(3.2-z*.34);x*=factor;y*=factor}
+					points[mask]={x:cx+x*radius*.55,y:cy+y*radius*.55,z};
+				}
+				ctx.beginPath();ctx.ellipse(cx,cy,radius*.57,radius*.48,0,0,Math.PI*2);ctx.strokeStyle='rgba(144,166,224,.08)';ctx.lineWidth=1;ctx.stroke();
+				for(let mask=0;mask<count;mask++)for(let axis=0;axis<dimension;axis++)if(!(mask&(1<<axis))){const p=points[mask],q=points[mask|(1<<axis)],depth=Math.max(0,Math.min(1,(p.z+q.z+2)/4));ctx.beginPath();ctx.moveTo(p.x,p.y);ctx.lineTo(q.x,q.y);ctx.strokeStyle=axisColors[axis]+Math.round(35+depth*100).toString(16).padStart(2,'0');ctx.lineWidth=axis<3?1.6:1.05;ctx.stroke()}
+				points.forEach((p,index)=>{const depth=Math.max(0,Math.min(1,(p.z+1)/2)),size=dimension===0?6:1.7+depth*1.5;ctx.beginPath();ctx.arc(p.x,p.y,size,0,Math.PI*2);ctx.fillStyle=dimension?`rgba(228,240,255,${.48+depth*.5})`:'#73e0d1';ctx.shadowColor=dimension?'#8bbcff':'#73e0d1';ctx.shadowBlur=dimension?8:20;ctx.fill();ctx.shadowBlur=0;if(showLabels&&dimension>0&&dimension<=3){ctx.fillStyle='rgba(220,230,255,.68)';ctx.font='10px system-ui';ctx.fillText(index.toString(2).padStart(dimension,'0'),p.x+7,p.y-6)}});
+				if(running)angle+=Math.min((time-(lastTime||time))/1000,.05)*speed;lastTime=time;requestAnimationFrame(draw)}
+			document.getElementById('playButton').addEventListener('click',event=>{running=!running;event.currentTarget.textContent=running?'❚❚ Pause':'▶ Resume';lastTime=0});
+			document.getElementById('labelsButton').addEventListener('click',event=>{showLabels=!showLabels;event.currentTarget.textContent=showLabels?'Labels on':'Labels off';event.currentTarget.classList.toggle('active',showLabels);event.currentTarget.setAttribute('aria-pressed',String(showLabels))});
+			document.getElementById('speedButton').addEventListener('click',event=>{speed=speed===1?2:speed===2?.5:1;event.currentTarget.textContent=`Speed ${speed}×`});
+			setDimension(0);resize();requestAnimationFrame(draw);
+		})();
+	</script>
+</body>
+</html>

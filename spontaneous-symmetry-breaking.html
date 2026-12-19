@@ -1,0 +1,123 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+	<meta charset="UTF-8">
+	<meta name="viewport" content="width=device-width, initial-scale=1">
+	<title>Spontaneous Symmetry Breaking</title>
+	<style>
+		:root { color-scheme: dark; --bg:#0b1422; --panel:#111f32; --text:#edf5ff; --muted:#9aabc2; --teal:#62e6d3; --gold:#ffd078; }
+		* { box-sizing:border-box; }
+		body { margin:0; min-height:100vh; display:grid; place-items:center; padding:28px 16px; background:radial-gradient(ellipse at 50% 0,#1b2e49,var(--bg) 68%); color:var(--text); font:16px/1.5 system-ui,sans-serif; }
+		main { width:min(960px,100%); }
+		header { margin-bottom:18px; }
+		.eyebrow { color:var(--teal); font-size:.75rem; font-weight:700; letter-spacing:.16em; text-transform:uppercase; }
+		h1 { margin:5px 0; font-size:clamp(1.7rem,4vw,2.4rem); line-height:1.15; }
+		header p,.note { color:var(--muted); }
+		header p { margin:0; }
+		.card { overflow:hidden; border:1px solid #2a3c55; border-radius:17px; background:var(--panel); box-shadow:0 22px 65px #0005; }
+		canvas { display:block; width:100%; height:auto; aspect-ratio:920/520; }
+		.controls { display:flex; align-items:center; flex-wrap:wrap; gap:14px; padding:15px 19px; border-top:1px solid #2a3c55; }
+		.slider { display:flex; align-items:center; gap:11px; flex:1 1 300px; }
+		label { white-space:nowrap; font-size:.9rem; }
+		input[type=range] { width:min(260px,100%); accent-color:var(--teal); }
+		output { min-width:2.5em; color:var(--teal); font-variant-numeric:tabular-nums; }
+		button { padding:8px 13px; border:1px solid #405672; border-radius:9px; background:#1b2c43; color:var(--text); font:inherit; cursor:pointer; }
+		button:hover { background:#29425e; }
+		button:focus-visible,input:focus-visible { outline:2px solid var(--teal); outline-offset:3px; }
+		.note { margin:12px 2px 0; font-size:.86rem; }
+		@media(max-width:560px) { body{padding:20px 11px}.controls{padding:13px}.slider{flex-wrap:wrap;gap:6px 10px}.slider input{flex:1} }
+	</style>
+</head>
+<body>
+	<main>
+		<header>
+			<div class="eyebrow">Interactive physics</div>
+			<h1>Spontaneous symmetry breaking</h1>
+			<p>Follow a symmetric system as it settles into one of many equivalent ground states.</p>
+		</header>
+		<section class="card" aria-label="Symmetry breaking simulation">
+			<canvas id="scene" role="img" aria-label="A particle rolls away from the center of a symmetric Mexican-hat potential, choosing a direction on the circular minimum."></canvas>
+			<div class="controls">
+				<div class="slider"><label for="strength">Breaking strength</label><input id="strength" type="range" min="0.2" max="2" step="0.1" value="1.2"><output id="strengthValue" for="strength">1.2</output></div>
+				<button id="restart" type="button">Restart</button>
+				<button id="toggle" type="button" aria-pressed="false">Pause</button>
+			</div>
+		</section>
+		<p class="note">Potential: <i>V</i>(r) = −μr²/2 + r⁴/4. The equations remain rotationally symmetric; a tiny fluctuation selects the direction.</p>
+	</main>
+	<script>
+		(() => {
+			const canvas = document.querySelector('#scene'), ctx = canvas.getContext('2d');
+			const slider = document.querySelector('#strength'), output = document.querySelector('#strengthValue');
+			const toggle = document.querySelector('#toggle');
+			const W = 920, H = 520;
+			let particle, mu = 0, elapsed = 0, paused = false, previous = 0, trail = [];
+
+			function restart() {
+				const angle = Math.random() * Math.PI * 2;
+				particle = { x:Math.cos(angle)*.012, y:Math.sin(angle)*.012, vx:0, vy:0 };
+				mu = 0; elapsed = 0; trail = [];
+			}
+			function potential(x,y,m) { const r2=x*x+y*y; return -.5*m*r2+.25*r2*r2; }
+			function project(x,y,z) { return {x:300+(x-y)*83,y:262+(x+y)*38-z*38}; }
+
+			function drawSurface() {
+				const extent=2.35, step=.2;
+				for(let fixed=-extent; fixed<=extent+.001; fixed+=step) for(let axis=0; axis<2; axis++) {
+					ctx.beginPath(); let first=true;
+					for(let moving=-extent; moving<=extent+.001; moving+=.045) {
+						const x=axis===0?fixed:moving, y=axis===0?moving:fixed, p=project(x,y,potential(x,y,mu));
+						if(first){ctx.moveTo(p.x,p.y);first=false}else ctx.lineTo(p.x,p.y);
+					}
+					ctx.strokeStyle=Math.abs(fixed)<.01?'#49617b':'#293e59'; ctx.lineWidth=1; ctx.stroke();
+				}
+			}
+			function drawParticle() {
+				if(trail.length>1){ctx.beginPath();trail.forEach((p,i)=>i?ctx.lineTo(p.x,p.y):ctx.moveTo(p.x,p.y));ctx.strokeStyle='#ffd07899';ctx.lineWidth=2;ctx.stroke()}
+				const p=project(particle.x,particle.y,potential(particle.x,particle.y,mu));
+				ctx.beginPath();ctx.arc(p.x,p.y,8,0,Math.PI*2);ctx.fillStyle='#ffd078';ctx.shadowColor='#ffd078';ctx.shadowBlur=18;ctx.fill();ctx.shadowBlur=0;
+				ctx.beginPath();ctx.arc(p.x,p.y,3,0,Math.PI*2);ctx.fillStyle='#fff5dc';ctx.fill();
+			}
+			function drawOrder() {
+				const cx=772,cy=266,r=111,scale=r/2.15;
+				ctx.fillStyle='#0c1728';ctx.beginPath();ctx.arc(cx,cy,144,0,Math.PI*2);ctx.fill();
+				ctx.strokeStyle='#31465f';ctx.lineWidth=1;ctx.beginPath();ctx.arc(cx,cy,r,0,Math.PI*2);ctx.stroke();
+				ctx.setLineDash([4,6]);ctx.beginPath();ctx.moveTo(cx-130,cy);ctx.lineTo(cx+130,cy);ctx.moveTo(cx,cy-130);ctx.lineTo(cx,cy+130);ctx.stroke();ctx.setLineDash([]);
+				const x=cx+particle.x*scale,y=cy-particle.y*scale;
+				ctx.strokeStyle='#62e6d3';ctx.lineWidth=2;ctx.beginPath();ctx.moveTo(cx,cy);ctx.lineTo(x,y);ctx.stroke();
+				ctx.beginPath();ctx.arc(x,y,7,0,Math.PI*2);ctx.fillStyle='#62e6d3';ctx.shadowColor='#62e6d3';ctx.shadowBlur=14;ctx.fill();ctx.shadowBlur=0;
+				ctx.textAlign='center';ctx.fillStyle='#dce8f8';ctx.font='600 14px system-ui';ctx.fillText('ORDER PARAMETER',cx,72);
+				ctx.fillStyle='#91a5bf';ctx.font='13px system-ui';ctx.fillText('direction chosen by the system',cx,438);ctx.textAlign='left';
+			}
+			function draw() {
+				const bg=ctx.createLinearGradient(0,0,0,H);bg.addColorStop(0,'#14243a');bg.addColorStop(1,'#0c1727');ctx.fillStyle=bg;ctx.fillRect(0,0,W,H);
+				ctx.textAlign='center';ctx.fillStyle='#dce8f8';ctx.font='600 14px system-ui';ctx.fillText('SYMMETRIC POTENTIAL LANDSCAPE',300,35);
+				ctx.fillStyle='#91a5bf';ctx.font='13px system-ui';ctx.fillText('Mexican-hat potential',300,56);
+				drawSurface();drawParticle();drawOrder();
+				ctx.textAlign='left';ctx.fillStyle='#9aabc2';ctx.font='12px system-ui';ctx.fillText(`μ = ${mu.toFixed(2)}   |φ| = ${Math.hypot(particle.x,particle.y).toFixed(2)}`,24,492);
+			}
+			function animate(time) {
+				const dt=Math.min((time-(previous||time))/1000,.03);previous=time;
+				if(!paused){
+					elapsed+=dt;mu=Number(slider.value)*Math.min(elapsed/3,1);
+					const r2=particle.x*particle.x+particle.y*particle.y,damping=1.45;
+					particle.vx+=((mu-r2)*particle.x-damping*particle.vx)*dt;
+					particle.vy+=((mu-r2)*particle.y-damping*particle.vy)*dt;
+					particle.x+=particle.vx*dt;particle.y+=particle.vy*dt;
+					trail.push(project(particle.x,particle.y,potential(particle.x,particle.y,mu)));if(trail.length>180)trail.shift();
+				}
+				draw();requestAnimationFrame(animate);
+			}
+			function resize() {
+				const rect=canvas.getBoundingClientRect(),dpr=Math.min(devicePixelRatio||1,2);
+				canvas.width=Math.round(rect.width*dpr);canvas.height=Math.round(rect.width*(H/W)*dpr);
+				ctx.setTransform(canvas.width/W,0,0,canvas.height/H,0,0);
+			}
+			slider.addEventListener('input',()=>output.value=Number(slider.value).toFixed(1));
+			document.querySelector('#restart').addEventListener('click',restart);
+			toggle.addEventListener('click',()=>{paused=!paused;toggle.textContent=paused?'Resume':'Pause';toggle.setAttribute('aria-pressed',String(paused))});
+			addEventListener('resize',resize);restart();resize();requestAnimationFrame(animate);
+		})();
+	</script>
+</body>
+</html>

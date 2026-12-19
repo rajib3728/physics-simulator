@@ -1,0 +1,74 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+	<meta charset="UTF-8">
+	<meta name="viewport" content="width=device-width, initial-scale=1.0">
+	<title>Transformer Simulation</title>
+	<style>
+		:root{color-scheme:dark;--bg:#0b1220;--panel:#121d30;--line:#263650;--text:#e8f0fb;--muted:#9badc5;--cyan:#45d6f5;--orange:#ffae57;--green:#6de0a7}
+		*{box-sizing:border-box}body{margin:0;min-height:100vh;padding:28px 18px 36px;background:radial-gradient(ellipse at 50% 0%,#172641 0,var(--bg) 60%);color:var(--text);font:15px/1.5 system-ui,-apple-system,"Segoe UI",sans-serif}
+		.app{width:min(1120px,100%);margin:auto}header{margin-bottom:20px}h1{margin:0 0 5px;font-size:clamp(1.7rem,4vw,2.4rem);letter-spacing:-.04em}header p{margin:0;color:var(--muted)}
+		.layout{display:grid;grid-template-columns:minmax(0,1.65fr) minmax(275px,.85fr);gap:16px}.card{overflow:hidden;border:1px solid var(--line);border-radius:16px;background:rgba(18,29,48,.94);box-shadow:0 14px 40px #0003}.card-title{padding:15px 18px 12px;border-bottom:1px solid var(--line);font-weight:650}
+		.scene-wrap{padding:12px}canvas{display:block;width:100%;height:auto;border-radius:10px;background:#0b1423}.legend{display:flex;flex-wrap:wrap;gap:16px;padding:0 8px 7px;color:var(--muted);font-size:.83rem}.legend span{display:inline-flex;align-items:center;gap:7px}.dot{width:9px;height:9px;border-radius:50%;display:inline-block}
+		.controls{padding:16px 18px 18px}.control{margin-bottom:20px}.control-head{display:flex;justify-content:space-between;gap:12px;margin-bottom:7px;color:#dce7f5}output{color:var(--cyan);font-variant-numeric:tabular-nums;font-weight:650}input[type=range]{display:block;width:100%;accent-color:var(--cyan);cursor:pointer}
+		.actions{display:flex;gap:9px}button{border:1px solid #36506e;border-radius:9px;padding:9px 14px;background:#1b2b43;color:var(--text);font:inherit;cursor:pointer}button:hover{background:#263b58}button:focus-visible,input:focus-visible{outline:2px solid var(--cyan);outline-offset:3px}
+		.readouts{display:grid;grid-template-columns:1fr 1fr;gap:10px;margin-top:15px}.metric{padding:11px 12px;border:1px solid var(--line);border-radius:10px;background:#0d1727}.metric small{display:block;margin-bottom:3px;color:var(--muted)}.metric strong{font-size:1.15rem;font-variant-numeric:tabular-nums}.explanation{margin-top:16px;padding:14px 17px;color:var(--muted)}.explanation strong{color:var(--text)}.formula{display:inline-block;margin:7px 0 0;padding:5px 9px;border-radius:7px;background:#0b1423;color:#c9e8ff;font-family:ui-monospace,monospace}
+		@media(max-width:760px){.layout{grid-template-columns:1fr}body{padding:20px 12px 28px}}
+	</style>
+</head>
+<body>
+	<main class="app">
+		<header><h1>Transformer Simulation</h1><p>Explore how alternating current transfers energy between two coils through a changing magnetic field.</p></header>
+		<div class="layout">
+			<section class="card" aria-label="Animated transformer">
+				<div class="card-title">Live magnetic field and current</div>
+				<div class="scene-wrap"><canvas id="scene" width="760" height="430" role="img" aria-label="Animated transformer showing primary and secondary coils"></canvas>
+					<div class="legend"><span><i class="dot" style="background:var(--orange)"></i>Primary coil / input</span><span><i class="dot" style="background:var(--cyan)"></i>Secondary coil / output</span><span><i class="dot" style="background:var(--green)"></i>Changing core flux</span></div>
+				</div>
+			</section>
+			<section class="card" aria-label="Simulation controls">
+				<div class="card-title">Adjust the input</div><div class="controls">
+					<div class="control"><div class="control-head"><label for="voltage">Input voltage</label><output id="voltageOut" for="voltage">120 V</output></div><input id="voltage" type="range" min="20" max="240" step="5" value="120"></div>
+					<div class="control"><div class="control-head"><label for="primary">Primary turns</label><output id="primaryOut" for="primary">120</output></div><input id="primary" type="range" min="40" max="240" step="10" value="120"></div>
+					<div class="control"><div class="control-head"><label for="secondary">Secondary turns</label><output id="secondaryOut" for="secondary">120</output></div><input id="secondary" type="range" min="40" max="240" step="10" value="120"></div>
+					<div class="control"><div class="control-head"><label for="frequency">Frequency</label><output id="frequencyOut" for="frequency">50 Hz</output></div><input id="frequency" type="range" min="10" max="100" step="1" value="50"></div>
+					<div class="actions"><button id="toggle" type="button" aria-pressed="false">Pause animation</button><button id="reset" type="button">Reset</button></div>
+					<div class="readouts" aria-live="polite">
+						<div class="metric"><small>Output voltage (ideal)</small><strong id="outputVoltage">120 V</strong></div><div class="metric"><small>Turns ratio (Ns / Np)</small><strong id="ratio">1.00 : 1</strong></div>
+						<div class="metric"><small>Instantaneous input</small><strong id="instantInput">0 V</strong></div><div class="metric"><small>Instantaneous output</small><strong id="instantOutput">0 V</strong></div>
+					</div>
+				</div>
+			</section>
+		</div>
+		<section class="card explanation"><strong>What to notice:</strong> Alternating primary current creates changing magnetic flux in the iron core, inducing voltage in the secondary coil. More secondary turns step voltage up; fewer turns step it down.<br><span class="formula">Vs / Vp = Ns / Np &nbsp; (ideal transformer)</span></section>
+	</main>
+	<script>
+		(()=>{
+			const canvas=document.getElementById('scene'),ctx=canvas.getContext('2d');
+			const inputs={voltage:document.getElementById('voltage'),primary:document.getElementById('primary'),secondary:document.getElementById('secondary'),frequency:document.getElementById('frequency')};
+			const initial={voltage:120,primary:120,secondary:120,frequency:50};let phase=0,running=true,last=0;
+			const data=()=>{const vp=+inputs.voltage.value,np=+inputs.primary.value,ns=+inputs.secondary.value;return{vp,np,ns,ratio:ns/np,vs:vp*ns/np,frequency:+inputs.frequency.value}};
+			function update(){const v=data();voltageOut.textContent=v.vp+' V';primaryOut.textContent=v.np;secondaryOut.textContent=v.ns;frequencyOut.textContent=v.frequency+' Hz';outputVoltage.textContent=v.vs.toFixed(1)+' V';ratio.textContent=v.ratio.toFixed(2)+' : 1'}
+			function rr(x,y,w,h,r){ctx.beginPath();ctx.roundRect(x,y,w,h,r)}
+			function draw(){const w=canvas.width,h=canvas.height,v=data(),s=Math.sin(phase);ctx.clearRect(0,0,w,h);ctx.fillStyle='#0b1423';ctx.fillRect(0,0,w,h);
+				ctx.strokeStyle='#17243a';ctx.lineWidth=1;for(let x=30;x<w;x+=38){ctx.beginPath();ctx.moveTo(x,0);ctx.lineTo(x,h);ctx.stroke()}for(let y=20;y<h;y+=38){ctx.beginPath();ctx.moveTo(0,y);ctx.lineTo(w,y);ctx.stroke()}
+				ctx.save();ctx.strokeStyle=`rgba(109,224,167,${.17+Math.abs(s)*.55})`;ctx.lineWidth=2;ctx.setLineDash([12,12]);for(let i=0;i<4;i++){rr(212-i*11,106-i*11,336+i*22,218+i*22,35+i*5);ctx.lineDashOffset=-phase*9*(s>=0?1:-1)-i*7;ctx.stroke()}ctx.restore();
+				ctx.save();ctx.shadowColor='#8fa4bf66';ctx.shadowBlur=14;rr(264,133,232,164,20);ctx.fillStyle='#8495aa';ctx.fill();ctx.restore();rr(282,151,196,128,12);ctx.fillStyle='#101a2a';ctx.fill();ctx.strokeStyle='#b3c2d4';ctx.lineWidth=3;ctx.stroke();
+				ctx.fillStyle='#b8c6d7';ctx.font='12px system-ui';ctx.textAlign='center';ctx.fillText('LAMINATED IRON CORE',380,219);
+				const coils=[{x:255,n:Math.max(5,Math.round(v.np/12)),color:'#ffae57',inner:'#ffd095'},{x:505,n:Math.max(5,Math.round(v.ns/12)),color:'#45d6f5',inner:'#a4f0ff'}];
+				for(const coil of coils)for(let i=0;i<coil.n;i++){const y=149+i*132/Math.max(1,coil.n-1);ctx.beginPath();ctx.ellipse(coil.x,y,17,7,0,0,Math.PI*2);ctx.strokeStyle=coil.color;ctx.lineWidth=3;ctx.stroke();ctx.beginPath();ctx.ellipse(coil.x+(coil.x<380?-2:2),y,13,5,0,0,Math.PI*2);ctx.strokeStyle=coil.inner;ctx.lineWidth=1;ctx.stroke()}
+				ctx.save();ctx.shadowBlur=14;ctx.fillStyle='#ffca7b';ctx.shadowColor='#ffae57';ctx.beginPath();ctx.arc(239,215+Math.sin(phase*2)*55,5,0,Math.PI*2);ctx.fill();ctx.fillStyle='#a4f0ff';ctx.shadowColor='#45d6f5';ctx.beginPath();ctx.arc(521,215-Math.sin(phase*2)*55,5,0,Math.PI*2);ctx.fill();ctx.restore();
+				ctx.textAlign='center';ctx.font='600 15px system-ui';ctx.fillStyle='#ffbf73';ctx.fillText(`PRIMARY • ${v.np} turns`,151,55);ctx.fillStyle='#67e3fb';ctx.fillText(`SECONDARY • ${v.ns} turns`,609,55);
+				ctx.strokeStyle='#ffae57';ctx.lineWidth=2;ctx.beginPath();ctx.moveTo(222,215);ctx.lineTo(116,215);ctx.lineTo(116,278);ctx.moveTo(116,150);ctx.lineTo(116,215);ctx.lineTo(222,215);ctx.stroke();ctx.beginPath();ctx.arc(116,181,24,0,Math.PI*2);ctx.stroke();ctx.beginPath();ctx.moveTo(103,181);ctx.bezierCurveTo(109,166,123,196,129,181);ctx.stroke();ctx.fillStyle='#ffca7b';ctx.font='12px system-ui';ctx.fillText('AC source',116,121);
+				ctx.strokeStyle='#45d6f5';ctx.beginPath();ctx.moveTo(522,215);ctx.lineTo(635,215);ctx.lineTo(635,278);ctx.moveTo(522,215);ctx.lineTo(635,215);ctx.lineTo(635,150);ctx.stroke();ctx.beginPath();ctx.moveTo(623,154);ctx.lineTo(647,154);ctx.moveTo(623,162);ctx.lineTo(647,162);ctx.stroke();ctx.fillStyle='#8deafa';ctx.fillText('Load',635,121);
+				const gx=82,gy=355,gw=596,gh=48;ctx.strokeStyle='#30415a';ctx.lineWidth=1;ctx.beginPath();ctx.moveTo(gx,gy);ctx.lineTo(gx+gw,gy);ctx.stroke();ctx.fillStyle='#9badc5';ctx.textAlign='left';ctx.fillText('AC waveform',gx,gy-11);
+				for(const [color,scale] of [['#ffae57',1],['#45d6f5',v.vs/Math.max(240,v.vs)]]){ctx.beginPath();for(let x=0;x<=gw;x++){const y=gy-Math.sin(x/gw*Math.PI*4+phase)*gh*.42*scale;x?ctx.lineTo(gx+x,y):ctx.moveTo(gx+x,y)}ctx.strokeStyle=color;ctx.lineWidth=2;ctx.stroke()}
+				ctx.fillStyle='#ffbf73';ctx.fillText('Vp',gx+gw+9,gy-gh*.25);ctx.fillStyle='#67e3fb';ctx.fillText('Vs',gx+gw+9,gy+2);instantInput.textContent=(v.vp*s).toFixed(1)+' V';instantOutput.textContent=(v.vs*s).toFixed(1)+' V';
+			}
+			function animate(t){if(running){if(last)phase+=Math.min((t-last)/1000,.05)*(1.1+data().frequency/30);last=t}else last=0;draw();requestAnimationFrame(animate)}
+			Object.values(inputs).forEach(el=>el.addEventListener('input',update));document.getElementById('toggle').addEventListener('click',e=>{running=!running;e.currentTarget.textContent=running?'Pause animation':'Resume animation';e.currentTarget.setAttribute('aria-pressed',String(!running))});
+			document.getElementById('reset').addEventListener('click',()=>{for(const key in initial)inputs[key].value=initial[key];phase=0;update()});update();requestAnimationFrame(animate);
+		})();
+	</script>
+</body>
+</html>

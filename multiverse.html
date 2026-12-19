@@ -1,0 +1,59 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Multiverse Simulation</title>
+<style>
+	*{box-sizing:border-box}body{margin:0;overflow:hidden;background:#070a16;color:#eef0ff;font:15px system-ui,sans-serif}
+	canvas{position:fixed;inset:0;width:100%;height:100%;display:block}
+	header{position:fixed;z-index:1;top:26px;left:30px;right:30px;display:flex;justify-content:space-between;align-items:center;pointer-events:none}
+	h1{margin:0;font-size:17px;letter-spacing:.18em}header p{margin:4px 0 0;color:#9da8c8;font-size:11px;letter-spacing:.12em;text-transform:uppercase}
+	.live{font-size:11px;color:#aab5d1;letter-spacing:.1em;text-transform:uppercase}.live:before{content:"";display:inline-block;width:7px;height:7px;margin-right:8px;border-radius:50%;background:#76e5ba;box-shadow:0 0 10px #76e5ba}
+	.controls{position:fixed;z-index:1;left:28px;bottom:26px;width:min(310px,calc(100vw - 40px));padding:17px;border:1px solid #ffffff25;border-radius:14px;background:#11172bd9;backdrop-filter:blur(14px)}
+	.controls h2{margin:0 0 13px;font-size:11px;letter-spacing:.14em;text-transform:uppercase}.buttons{display:flex;gap:8px;margin-bottom:14px}
+	button{border:1px solid #ffffff2b;border-radius:8px;padding:8px 11px;background:#ffffff0b;color:#eef0ff;font:inherit;font-size:12px;cursor:pointer}button:hover{background:#9e8aff30;border-color:#ad9cff}
+	label{display:flex;justify-content:space-between;margin-bottom:5px;color:#aab5d1;font-size:11px}input{width:100%;accent-color:#a28bff}
+	.hint{margin:13px 0 0;color:#929dbb;font-size:11px}.count{position:fixed;right:30px;bottom:30px;text-align:right;color:#9da8c8;font-size:10px;letter-spacing:.12em;text-transform:uppercase;pointer-events:none}.count strong{display:block;color:#e5ddff;font-size:17px;font-weight:500;letter-spacing:0}
+	.tip{position:fixed;z-index:2;display:none;padding:7px 9px;border:1px solid #ffffff30;border-radius:7px;background:#11172bf0;color:#eef0ff;font-size:11px;pointer-events:none}
+	@media(max-width:520px){header{top:17px;left:18px;right:18px}.controls{left:15px;bottom:15px;padding:14px}.count{right:17px;bottom:20px}}
+</style>
+</head>
+<body>
+<canvas id="space" aria-label="Animated multiverse simulation"></canvas>
+<header><div><h1>∞ &nbsp; MULTIVERSE</h1><p>A cosmic possibility space</p></div><div class="live">Simulation active</div></header>
+<section class="controls" aria-label="Simulation controls">
+	<h2>Simulation controls</h2>
+	<div class="buttons"><button id="toggle" type="button">Ⅱ &nbsp; Pause</button><button id="reset" type="button">↺ &nbsp; New universes</button></div>
+	<label for="speed"><span>Expansion rate</span><span id="speedText">1.0×</span></label>
+	<input id="speed" type="range" min="0" max="2.5" step="0.1" value="1">
+	<p class="hint">Move your pointer to explore. Each bubble represents a possible universe.</p>
+</section>
+<div class="count">Observable field<strong id="count">— universes</strong></div>
+<div class="tip" id="tip"></div>
+<script>
+(() => {
+	const canvas=document.getElementById('space'),ctx=canvas.getContext('2d');
+	const palette=['112,133,255','184,112,255','73,202,221','255,136,174','255,187,110','122,222,177'];
+	let w,h,dpr,stars=[],worlds=[],time=0,speed=1,playing=true,mouse={x:-1000,y:-1000},hover=null;
+	const random=(a,b)=>a+Math.random()*(b-a);
+	function resize(){dpr=Math.min(devicePixelRatio||1,2);w=innerWidth;h=innerHeight;canvas.width=w*dpr;canvas.height=h*dpr;ctx.setTransform(dpr,0,0,dpr,0,0);stars=Array.from({length:Math.floor(w*h/3800)},()=>({x:Math.random()*w,y:Math.random()*h,r:random(.35,1.3),p:random(0,7)}));createWorlds()}
+	function createWorlds(){let cols=Math.max(4,Math.ceil(w/185)),rows=Math.max(3,Math.ceil(h/185)),sx=w/cols,sy=h/rows;worlds=[];for(let y=0;y<rows;y++)for(let x=0;x<cols;x++){let px=(x+.5)*sx+random(-sx*.22,sx*.22),py=(y+.5)*sy+random(-sy*.22,sy*.22);worlds.push({x:px,y:py,bx:px,by:py,r:random(20,Math.min(49,Math.min(sx,sy)*.34)),c:palette[Math.floor(Math.random()*palette.length)],p:random(0,7),orbit:random(0,7),id:Math.floor(random(1000,9999)),moon:Math.random()>.45})}document.getElementById('count').textContent=worlds.length+' universes'}
+	function draw(){ctx.fillStyle='#070a16';ctx.fillRect(0,0,w,h);let haze=ctx.createRadialGradient(w*.5,h*.48,0,w*.5,h*.48,Math.max(w,h)*.75);haze.addColorStop(0,'rgba(39,35,83,.3)');haze.addColorStop(1,'rgba(7,10,22,0)');ctx.fillStyle=haze;ctx.fillRect(0,0,w,h);
+		for(const s of stars){ctx.beginPath();ctx.arc(s.x,s.y,s.r,0,7);ctx.fillStyle=`rgba(210,220,255,${.35+.4*Math.sin(time+s.p)})`;ctx.fill()}
+		for(let i=0;i<worlds.length;i++)for(let j=i+1;j<worlds.length;j++){let a=worlds[i],b=worlds[j],d=Math.hypot(a.x-b.x,a.y-b.y),max=Math.min(w,h)*.2;if(d<max){ctx.beginPath();ctx.moveTo(a.x,a.y);ctx.lineTo(b.x,b.y);ctx.strokeStyle=`rgba(142,150,230,${(1-d/max)*.07})`;ctx.stroke()}}
+		for(const b of worlds){let dx=mouse.x-b.x,dy=mouse.y-b.y,dist=Math.hypot(dx,dy),push=Math.max(0,1-dist/180)*.09;let tx=b.bx+Math.sin(time*.6+b.p)*13+dx*push,ty=b.by+Math.cos(time*.5+b.p)*12+dy*push;b.x+=(tx-b.x)*.045;b.y+=(ty-b.y)*.045;let r=b.r*(1+.035*Math.sin(time*1.5+b.p));let g=ctx.createRadialGradient(b.x-r*.3,b.y-r*.35,1,b.x,b.y,r);g.addColorStop(0,`rgba(${b.c},.32)`);g.addColorStop(.65,`rgba(${b.c},.12)`);g.addColorStop(1,`rgba(${b.c},.01)`);ctx.beginPath();ctx.arc(b.x,b.y,r,0,Math.PI*2);ctx.fillStyle=g;ctx.fill();ctx.strokeStyle=`rgba(${b.c},${hover===b?.8:.38})`;ctx.lineWidth=hover===b?1.8:1;ctx.stroke();
+			if(b.moon){let a=time*.35+b.orbit,mx=b.x+Math.cos(a)*r*1.2,my=b.y+Math.sin(a)*r*.48;ctx.beginPath();ctx.ellipse(b.x,b.y,r*1.2,r*.48,0,0,Math.PI*2);ctx.strokeStyle=`rgba(${b.c},.18)`;ctx.lineWidth=.7;ctx.stroke();ctx.beginPath();ctx.arc(mx,my,2,0,Math.PI*2);ctx.fillStyle=`rgb(${b.c})`;ctx.fill()}
+			if(hover===b){ctx.font='10px system-ui';ctx.textAlign='center';ctx.fillStyle='#eee9ff';ctx.fillText('UNIVERSE '+b.id,b.x,b.y+r+16)}}
+		requestAnimationFrame(loop)}
+	function loop(){if(playing)time+=.012*speed;draw()}
+	canvas.addEventListener('pointermove',e=>{mouse={x:e.clientX,y:e.clientY};hover=null;for(let i=worlds.length-1;i>=0;i--)if(Math.hypot(mouse.x-worlds[i].x,mouse.y-worlds[i].y)<worlds[i].r*1.15){hover=worlds[i];break}canvas.style.cursor=hover?'pointer':'default';let tip=document.getElementById('tip');if(hover){tip.textContent='Universe '+hover.id+' · alternate possibility';tip.style.display='block';tip.style.left=Math.min(e.clientX+13,w-230)+'px';tip.style.top=Math.min(e.clientY+13,h-40)+'px'}else tip.style.display='none'});
+	canvas.addEventListener('pointerleave',()=>{mouse={x:-1000,y:-1000};hover=null;document.getElementById('tip').style.display='none'});
+	document.getElementById('toggle').addEventListener('click',e=>{playing=!playing;e.currentTarget.textContent=playing?'Ⅱ  Pause':'▶  Resume'});
+	document.getElementById('reset').addEventListener('click',createWorlds);
+	document.getElementById('speed').addEventListener('input',e=>{speed=Number(e.target.value);document.getElementById('speedText').textContent=speed.toFixed(1)+'×'});
+	addEventListener('resize',resize);resize();loop();
+})();
+</script>
+</body>
+</html>

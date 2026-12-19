@@ -1,0 +1,185 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+	<meta charset="UTF-8">
+	<meta name="viewport" content="width=device-width, initial-scale=1.0">
+	<title>Superfluidity Simulation</title>
+	<style>
+		:root { color-scheme: dark; --cyan: #73e8ff; --text: #edf6ff; --muted: #9db1c7; }
+		* { box-sizing: border-box; }
+		body {
+			margin: 0; min-height: 100vh; padding: 28px 16px; display: grid; place-items: center;
+			color: var(--text); font: 15px/1.5 system-ui, sans-serif;
+			background: radial-gradient(ellipse at 50% 0, #183253, #091321 62%, #060b13);
+		}
+		main { width: min(1000px, 100%); }
+		header { margin: 0 0 18px; }
+		.eyebrow { color: var(--cyan); font-size: 11px; font-weight: 700; letter-spacing: .18em; text-transform: uppercase; }
+		h1 { margin: 4px 0; font-size: clamp(30px, 5vw, 44px); letter-spacing: -.04em; }
+		header p { margin: 0; color: var(--muted); }
+		.stage { position: relative; overflow: hidden; border: 1px solid #8bb9df30; border-radius: 16px; background: #081321; box-shadow: 0 20px 70px #0008; }
+		canvas { display: block; width: 100%; height: clamp(300px, 48vw, 460px); }
+		.legend { position: absolute; top: 14px; left: 16px; display: flex; gap: 16px; color: #c6d5e5; font-size: 12px; }
+		.legend span { display: flex; align-items: center; gap: 7px; }
+		.swatch { width: 8px; height: 8px; border-radius: 50%; background: var(--cyan); box-shadow: 0 0 9px var(--cyan); }
+		.swatch.vortex { background: #ff91cf; box-shadow: 0 0 9px #ff91cf; }
+		.status { position: absolute; bottom: 14px; left: 16px; padding: 7px 10px; border: 1px solid #ffffff20; border-radius: 8px; background: #07111ddd; color: #c4d2e0; font-size: 12px; }
+		.status strong { color: #7df2c0; }
+		.controls { display: grid; grid-template-columns: minmax(200px, 1fr) auto auto; align-items: center; gap: 12px; margin-top: 13px; padding: 15px 18px; border: 1px solid #8bb9df24; border-radius: 12px; background: #101d30cc; }
+		.slider { display: grid; grid-template-columns: auto 1fr 44px; align-items: center; gap: 12px; }
+		label { color: #cad7e5; font-size: 13px; }
+		input[type="range"] { width: 100%; accent-color: var(--cyan); cursor: pointer; }
+		output { color: var(--cyan); text-align: right; font-variant-numeric: tabular-nums; }
+		button { padding: 8px 13px; color: var(--text); font: inherit; font-size: 13px; border: 1px solid #ffffff25; border-radius: 8px; background: #20344e; cursor: pointer; }
+		button:hover { background: #2b4665; }
+		button:focus-visible, input:focus-visible { outline: 2px solid var(--cyan); outline-offset: 3px; }
+		.notes { display: grid; grid-template-columns: 1fr 1fr; gap: 12px; margin-top: 13px; }
+		.note { padding: 14px 16px; border: 1px solid #8bb9df20; border-radius: 11px; background: #101d30a8; }
+		.note h2 { margin: 0 0 4px; font-size: 14px; }
+		.note p { margin: 0; color: var(--muted); font-size: 13px; }
+		@media (max-width: 600px) { .controls { grid-template-columns: 1fr 1fr; } .slider { grid-column: 1 / -1; } .notes { grid-template-columns: 1fr; } .legend { left: 10px; gap: 9px; font-size: 11px; } }
+	</style>
+</head>
+<body>
+	<main>
+		<header>
+			<div class="eyebrow">Quantum fluids · interactive visual model</div>
+			<h1>Superfluidity</h1>
+			<p>Explore how a superfluid flows around an obstacle below and above its critical speed.</p>
+		</header>
+		<section class="stage" aria-label="Superfluid flow animation">
+			<canvas id="simulation" aria-label="Animated particles flowing around an obstacle"></canvas>
+			<div class="legend"><span><i class="swatch"></i> superfluid flow</span><span><i class="swatch vortex"></i> quantized vortices</span></div>
+			<div class="status" id="status" aria-live="polite"></div>
+		</section>
+		<section class="controls" aria-label="Simulation controls">
+			<div class="slider"><label for="speed">Flow speed</label><input id="speed" type="range" min="0" max="100" value="34"><output id="speedOutput" for="speed">34%</output></div>
+			<button id="pause" type="button">Pause</button>
+			<button id="reset" type="button">Reset</button>
+		</section>
+		<section class="notes">
+			<article class="note"><h2>Below critical speed</h2><p>The idealized flow remains smooth around the obstacle, illustrating frictionless flow.</p></article>
+			<article class="note"><h2>Above critical speed</h2><p>Vortex pairs form and travel downstream. The threshold and motion are illustrative, not a quantitative model of a specific material.</p></article>
+		</section>
+	</main>
+	<script>
+		(() => {
+			const canvas = document.getElementById('simulation');
+			const ctx = canvas.getContext('2d');
+			const slider = document.getElementById('speed');
+			const output = document.getElementById('speedOutput');
+			const status = document.getElementById('status');
+			const pauseButton = document.getElementById('pause');
+			let width, height, particles = [], vortices = [], running = true;
+			let previousTime = 0, elapsed = 0, spawnTimer = 0;
+			const threshold = 62;
+
+			function seedParticles() {
+				const count = Math.max(100, Math.floor(width * height / 3000));
+				particles = Array.from({ length: count }, () => ({
+					x: Math.random() * width, y: Math.random() * height,
+					phase: Math.random() * Math.PI * 2, size: .7 + Math.random() * 1.4
+				}));
+			}
+			function resize() {
+				const box = canvas.getBoundingClientRect();
+				const dpr = Math.min(window.devicePixelRatio || 1, 2);
+				width = box.width; height = box.height;
+				canvas.width = Math.round(width * dpr); canvas.height = Math.round(height * dpr);
+				ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
+				seedParticles();
+			}
+			function updateReadout() {
+				const fast = Number(slider.value) >= threshold;
+				output.value = slider.value + '%'; output.textContent = slider.value + '%';
+				status.innerHTML = fast
+					? '<strong style="color:#ff9bd1">Above critical speed</strong> · vortex shedding'
+					: '<strong>Below critical speed</strong> · smooth flow';
+				if (!fast) vortices = [];
+			}
+			// Potential-flow approximation around a circular obstacle.
+			function velocityAt(x, y, cx, cy, radius, flow) {
+				const dx = x - cx, dy = y - cy, r2 = dx * dx + dy * dy;
+				if (r2 < radius * radius * 1.08) return null;
+				const a2 = radius * radius;
+				return [flow * (1 - a2 * (dx * dx - dy * dy) / (r2 * r2)), -flow * 2 * a2 * dx * dy / (r2 * r2)];
+			}
+			function frame(time) {
+				const dt = Math.min((time - previousTime) / 1000 || 0, .04);
+				previousTime = time;
+				if (running) elapsed += dt;
+				const speed = Number(slider.value), fast = speed >= threshold;
+				const flow = 38 + speed * .72, cx = width * .49, cy = height * .5;
+				const radius = Math.min(height * .16, 68);
+				ctx.clearRect(0, 0, width, height);
+
+				ctx.strokeStyle = 'rgba(125,170,210,.05)'; ctx.lineWidth = 1;
+				for (let x = 0; x < width; x += 38) { ctx.beginPath(); ctx.moveTo(x, 0); ctx.lineTo(x, height); ctx.stroke(); }
+				for (let y = 0; y < height; y += 38) { ctx.beginPath(); ctx.moveTo(0, y); ctx.lineTo(width, y); ctx.stroke(); }
+				for (let row = 0; row < 7; row++) {
+					const base = height * (.15 + row * .115); ctx.beginPath();
+					for (let x = 0; x <= width; x += 8) {
+						const dx = x - cx;
+						const bend = Math.abs(dx) < radius * 2.5 ? Math.sign(base - cy || 1) * Math.exp(-Math.abs(dx) / (radius * .8)) * radius * .55 : 0;
+						if (x === 0) ctx.moveTo(x, base + bend); else ctx.lineTo(x, base + bend);
+					}
+					ctx.strokeStyle = 'rgba(90,196,235,.10)'; ctx.stroke();
+				}
+
+				if (running && fast) {
+					spawnTimer += dt;
+					if (spawnTimer > Math.max(.22, 1.15 - speed / 150) && vortices.length < 10) {
+						spawnTimer = 0;
+						const offset = radius * (.62 + Math.random() * .28);
+						vortices.push({ x: cx + radius * .75, y: cy - offset, sign: 1, age: 0 });
+						vortices.push({ x: cx + radius * .75, y: cy + offset, sign: -1, age: 0 });
+					}
+				}
+				vortices = vortices.filter(v => v.age < 3.2 && v.x < width + 30);
+				for (const v of vortices) {
+					if (running) { v.age += dt; v.x += flow * dt * .72; v.y += Math.sin(elapsed * 2 + v.age) * dt * 10; }
+					ctx.save(); ctx.globalAlpha = Math.min(1, (3.2 - v.age) * 1.2);
+					ctx.beginPath(); ctx.arc(v.x, v.y, 10 + Math.sin(elapsed * 5 + v.age) * 1.5, 0, Math.PI * 2);
+					ctx.fillStyle = v.sign > 0 ? '#f48acb30' : '#899eff30'; ctx.fill();
+					ctx.strokeStyle = v.sign > 0 ? '#ff9bd1' : '#9eb3ff'; ctx.lineWidth = 1.5; ctx.stroke();
+					ctx.fillStyle = '#fff'; ctx.font = '12px system-ui'; ctx.textAlign = 'center'; ctx.textBaseline = 'middle'; ctx.fillText(v.sign > 0 ? '+' : '−', v.x, v.y);
+					ctx.restore();
+				}
+
+				for (const p of particles) {
+					if (running) {
+						const velocity = velocityAt(p.x, p.y, cx, cy, radius, flow);
+						if (velocity) { p.x += velocity[0] * dt; p.y += velocity[1] * dt; }
+						else { p.x += flow * dt; p.y += (p.y < cy ? -1 : 1) * 24 * dt; }
+						if (fast) for (const v of vortices) {
+							const dx = p.x - v.x, dy = p.y - v.y;
+							const strength = Math.min(380, 1800 / (dx * dx + dy * dy + 100)) * v.sign;
+							p.x -= dy * strength * dt; p.y += dx * strength * dt;
+						}
+						if (p.x > width + 3) { p.x = -2; p.y = Math.random() * height; }
+						if (p.y < 0) p.y += height; if (p.y > height) p.y -= height;
+					}
+					const alpha = .45 + .35 * Math.sin(elapsed * 2.5 + p.phase);
+					ctx.beginPath(); ctx.arc(p.x, p.y, p.size, 0, Math.PI * 2);
+					ctx.fillStyle = `rgba(111,231,255,${alpha})`; ctx.shadowColor = '#55dfff'; ctx.shadowBlur = 7; ctx.fill(); ctx.shadowBlur = 0;
+				}
+
+				const gradient = ctx.createRadialGradient(cx - radius * .32, cy - radius * .38, 2, cx, cy, radius * 1.2);
+				gradient.addColorStop(0, '#294765'); gradient.addColorStop(.72, '#172b43'); gradient.addColorStop(1, '#0c1828');
+				ctx.beginPath(); ctx.arc(cx, cy, radius, 0, Math.PI * 2); ctx.fillStyle = gradient; ctx.fill();
+				ctx.lineWidth = 2; ctx.strokeStyle = fast ? '#ff9bd1' : '#6de8ff'; ctx.shadowColor = ctx.strokeStyle; ctx.shadowBlur = 18; ctx.stroke(); ctx.shadowBlur = 0;
+				ctx.fillStyle = '#dceaff'; ctx.font = '12px system-ui'; ctx.textAlign = 'center'; ctx.textBaseline = 'middle'; ctx.fillText('OBSTACLE', cx, cy);
+				requestAnimationFrame(frame);
+			}
+
+			slider.addEventListener('input', updateReadout);
+			pauseButton.addEventListener('click', () => { running = !running; pauseButton.textContent = running ? 'Pause' : 'Resume'; });
+			document.getElementById('reset').addEventListener('click', () => {
+				slider.value = 34; elapsed = 0; spawnTimer = 0; vortices = []; seedParticles(); updateReadout();
+			});
+			window.addEventListener('resize', resize);
+			resize(); updateReadout(); requestAnimationFrame(frame);
+		})();
+	</script>
+</body>
+</html>
