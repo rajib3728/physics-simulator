@@ -1,1 +1,1 @@
-generate code of simulation animation of cathoderaytube using html css javascript
+generate code of simulation animation of rotatingmagneticfield using html css javascript
