@@ -77,7 +77,7 @@
 			<div><div class="brand-name">QuickPay</div><div class="brand-caption">UPI payment</div></div>
 		</div>
 		<h1>Pay with UPI</h1>
-		<p class="intro">Enter an amount to create a payment QR code or continue in a UPI app. Recipient details are fixed.</p>
+		<p class="intro">Enter an amount to create a payment QR code or continue in a UPI app.</p>
 
 		<form id="payment-form" novalidate>
 			<p><strong>Paying to:</strong> <span id="recipient-details"></span></p>
@@ -115,7 +115,7 @@
 		// Set these fixed recipient details for your account.
 		const PAYEE_UPI_ID = 'rajibpaul1629-1@okicici';
 		const PAYEE_NAME = 'physics simulation';
-		document.getElementById('recipient-details').textContent = `${PAYEE_NAME} (${PAYEE_UPI_ID})`;
+		document.getElementById('recipient-details').textContent = `${PAYEE_NAME} `;
 
 		const amountInput = document.getElementById('amount');
 		const noteInput = document.getElementById('note');
