@@ -1,0 +1,268 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+	<meta charset="UTF-8">
+	<meta name="viewport" content="width=device-width, initial-scale=1.0">
+	<meta name="theme-color" content="#080b18">
+	<title>Antimatter Annihilation — Interactive Simulation</title>
+	<style>
+		:root {
+			color-scheme: dark;
+			--bg: #080b18;
+			--panel: rgba(18, 24, 45, .82);
+			--line: rgba(168, 183, 255, .16);
+			--text: #eef1ff;
+			--muted: #9ba6c8;
+			--cyan: #66e5ff;
+			--pink: #ff6eb4;
+			--gold: #ffd879;
+		}
+		* { box-sizing: border-box; }
+		body {
+			margin: 0;
+			min-height: 100vh;
+			padding: 32px 18px 24px;
+			color: var(--text);
+			font: 15px/1.5 Inter, ui-sans-serif, system-ui, -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif;
+			background: radial-gradient(ellipse at 50% 5%, #182044 0, #0c1023 40%, var(--bg) 78%);
+		}
+		.app { width: min(1050px, 100%); margin: 0 auto; }
+		header { margin: 0 0 22px; text-align: center; }
+		.eyebrow { color: var(--cyan); font-size: .73rem; font-weight: 800; letter-spacing: .2em; text-transform: uppercase; }
+		h1 { margin: 7px 0 5px; font-size: clamp(1.8rem, 5vw, 3rem); line-height: 1.1; letter-spacing: -.045em; }
+		.subtitle { margin: 0; color: var(--muted); }
+		.stage {
+			position: relative; overflow: hidden; border: 1px solid var(--line); border-radius: 20px;
+			background: radial-gradient(ellipse at 50% 50%, #141b37 0%, #090d1d 67%);
+			box-shadow: 0 24px 80px #0007, inset 0 0 60px #25305a20;
+		}
+		canvas { display: block; width: 100%; height: clamp(320px, 52vw, 510px); }
+		.stage-label { position: absolute; top: 16px; left: 18px; color: #aab4d4; font-size: .75rem; letter-spacing: .12em; text-transform: uppercase; pointer-events: none; }
+		.legend { position: absolute; right: 18px; top: 14px; display: flex; gap: 14px; color: #bbc4df; font-size: .75rem; }
+		.legend span { display: flex; align-items: center; gap: 6px; }
+		.dot { width: 8px; height: 8px; border-radius: 50%; display: inline-block; }
+		.dot.matter { background: var(--cyan); box-shadow: 0 0 9px var(--cyan); }
+		.dot.anti { background: var(--pink); box-shadow: 0 0 9px var(--pink); }
+		.dot.photon { background: var(--gold); box-shadow: 0 0 9px var(--gold); }
+		.controls, .readout { border: 1px solid var(--line); border-radius: 16px; background: var(--panel); }
+		.controls { display: flex; align-items: center; gap: 12px; flex-wrap: wrap; margin-top: 14px; padding: 14px; }
+		button {
+			min-height: 42px; padding: 0 17px; border: 1px solid #7180bd55; border-radius: 11px;
+			color: var(--text); background: #222b4d; font: inherit; font-weight: 700; cursor: pointer;
+			transition: transform .15s, background .15s, border-color .15s;
+		}
+		button:hover { transform: translateY(-1px); border-color: #9aa9f4; background: #2b3761; }
+		button:focus-visible, input:focus-visible { outline: 2px solid var(--cyan); outline-offset: 3px; }
+		button.primary { color: #07101e; border-color: transparent; background: linear-gradient(110deg, #70e9ff, #acb6ff); }
+		button.primary:hover { background: linear-gradient(110deg, #a2f1ff, #c0c7ff); }
+		.speed { display: flex; align-items: center; gap: 11px; margin-left: auto; color: var(--muted); font-size: .85rem; }
+		input[type="range"] { width: 125px; accent-color: var(--cyan); cursor: pointer; }
+		.speed output { min-width: 35px; color: var(--text); font-variant-numeric: tabular-nums; }
+		.readout { display: grid; grid-template-columns: repeat(3, 1fr); gap: 1px; overflow: hidden; margin-top: 14px; }
+		.metric { padding: 14px 18px; background: #11172c; }
+		.metric-label { display: block; color: var(--muted); font-size: .73rem; letter-spacing: .08em; text-transform: uppercase; }
+		.metric strong { display: block; margin-top: 3px; font-size: 1.05rem; font-variant-numeric: tabular-nums; }
+		.note { margin: 15px 3px 0; color: #a9b2ce; font-size: .86rem; }
+		.note strong { color: #e4e9ff; }
+		@media (max-width: 560px) {
+			body { padding: 23px 12px 18px; }
+			.legend { top: auto; right: auto; bottom: 12px; left: 14px; }
+			.controls { gap: 8px; padding: 11px; }
+			button { flex: 1; padding: 0 10px; }
+			.speed { flex-basis: 100%; margin: 4px 2px 0; }
+			input[type="range"] { flex: 1; }
+			.metric { padding: 12px 10px; }
+			.metric strong { font-size: .91rem; }
+			.metric-label { font-size: .64rem; }
+		}
+		@media (prefers-reduced-motion: reduce) { *, *::before, *::after { scroll-behavior: auto !important; } }
+	</style>
+</head>
+<body>
+	<main class="app">
+		<header>
+			<div class="eyebrow">Particle physics · visual model</div>
+			<h1>Antimatter Annihilation</h1>
+			<p class="subtitle">Watch a particle and its antiparticle meet, then transform into energy.</p>
+		</header>
+
+		<section class="stage" aria-label="Animated visualization of matter and antimatter annihilation">
+			<div class="stage-label" id="sceneLabel">Approaching collision</div>
+			<div class="legend" aria-label="Particle legend">
+				<span><i class="dot matter"></i>Matter</span>
+				<span><i class="dot anti"></i>Antimatter</span>
+				<span><i class="dot photon"></i>Photons</span>
+			</div>
+			<canvas id="scene" role="img" aria-label="A cyan particle and a pink antiparticle approach and annihilate, producing two yellow photons"></canvas>
+		</section>
+
+		<section class="controls" aria-label="Simulation controls">
+			<button class="primary" id="playButton" type="button">❚❚ Pause</button>
+			<button id="replayButton" type="button">↻ Replay</button>
+			<label class="speed" for="speedSlider">Simulation speed
+				<input id="speedSlider" type="range" min="0.5" max="2" step="0.1" value="1">
+				<output id="speedValue" for="speedSlider">1.0×</output>
+			</label>
+		</section>
+
+		<section class="readout" aria-label="Simulation details">
+			<div class="metric"><span class="metric-label">Before collision</span><strong>Matter + antimatter</strong></div>
+			<div class="metric"><span class="metric-label">After collision</span><strong>Energy (photons)</strong></div>
+			<div class="metric"><span class="metric-label">Mass-energy relation</span><strong>E = mc²</strong></div>
+		</section>
+		<p class="note"><strong>What’s happening?</strong> A particle and its antiparticle can annihilate, converting their rest mass and kinetic energy into other particles—often photons. This animation is a simplified illustration, not to scale.</p>
+	</main>
+
+	<script>
+		(() => {
+			const canvas = document.getElementById('scene');
+			const ctx = canvas.getContext('2d');
+			const playButton = document.getElementById('playButton');
+			const replayButton = document.getElementById('replayButton');
+			const speedSlider = document.getElementById('speedSlider');
+			const speedValue = document.getElementById('speedValue');
+			const sceneLabel = document.getElementById('sceneLabel');
+			const reducedMotion = window.matchMedia('(prefers-reduced-motion: reduce)').matches;
+
+			let width = 0, height = 0, dpr = 1, elapsed = 0, lastTime = 0;
+			let playing = !reducedMotion;
+			let speed = Number(speedSlider.value);
+			let stars = [];
+			const duration = 7.2;
+
+			function resize() {
+				const rect = canvas.getBoundingClientRect();
+				dpr = Math.min(window.devicePixelRatio || 1, 2);
+				width = rect.width;
+				height = rect.height;
+				canvas.width = Math.round(width * dpr);
+				canvas.height = Math.round(height * dpr);
+				ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
+				stars = Array.from({ length: Math.floor(width * height / 8500) }, () => ({
+					x: Math.random() * width, y: Math.random() * height,
+					r: Math.random() * 1.4 + .35, a: Math.random() * .45 + .12
+				}));
+				draw();
+			}
+
+			const clamp = (v, min, max) => Math.max(min, Math.min(max, v));
+			const ease = t => t * t * (3 - 2 * t);
+
+			function glow(x, y, radius, color, strength = 1) {
+				const g = ctx.createRadialGradient(x, y, 0, x, y, radius);
+				g.addColorStop(0, color.replace('ALPHA', (.27 * strength).toFixed(3)));
+				g.addColorStop(1, color.replace('ALPHA', '0'));
+				ctx.fillStyle = g;
+				ctx.beginPath(); ctx.arc(x, y, radius, 0, Math.PI * 2); ctx.fill();
+			}
+
+			function particle(x, y, color, symbol, alpha = 1, scale = 1) {
+				ctx.save();
+				ctx.globalAlpha = alpha;
+				glow(x, y, 38 * scale, color, alpha);
+				ctx.shadowColor = color.replace('ALPHA', '.9');
+				ctx.shadowBlur = 20 * scale;
+				ctx.fillStyle = color.replace('ALPHA', '1');
+				ctx.beginPath(); ctx.arc(x, y, 11 * scale, 0, Math.PI * 2); ctx.fill();
+				ctx.shadowBlur = 0;
+				ctx.strokeStyle = '#ffffffcc'; ctx.lineWidth = 1.5;
+				ctx.beginPath(); ctx.arc(x, y, 15 * scale, 0, Math.PI * 2); ctx.stroke();
+				ctx.fillStyle = '#fff'; ctx.font = `700 ${12 * scale}px system-ui`;
+				ctx.textAlign = 'center'; ctx.textBaseline = 'middle'; ctx.fillText(symbol, x, y + .5);
+				ctx.restore();
+			}
+
+			function photon(x, y, angle, progress, alpha) {
+				const length = 52;
+				const x2 = x - Math.cos(angle) * length;
+				const y2 = y - Math.sin(angle) * length;
+				ctx.save();
+				ctx.globalAlpha = alpha;
+				ctx.lineWidth = 3;
+				ctx.lineCap = 'round';
+				ctx.shadowColor = '#ffd879'; ctx.shadowBlur = 18;
+				const gradient = ctx.createLinearGradient(x2, y2, x, y);
+				gradient.addColorStop(0, '#ffd87900'); gradient.addColorStop(1, '#fff0b0');
+				ctx.strokeStyle = gradient;
+				ctx.beginPath(); ctx.moveTo(x2, y2); ctx.lineTo(x, y); ctx.stroke();
+				ctx.fillStyle = '#fff4bd'; ctx.beginPath(); ctx.arc(x, y, 3.5, 0, Math.PI * 2); ctx.fill();
+				ctx.restore();
+			}
+
+			function draw() {
+				if (!width || !height) return;
+				ctx.clearRect(0, 0, width, height);
+				const cx = width / 2, cy = height / 2;
+				for (const star of stars) {
+					ctx.globalAlpha = star.a; ctx.fillStyle = '#dce4ff';
+					ctx.beginPath(); ctx.arc(star.x, star.y, star.r, 0, Math.PI * 2); ctx.fill();
+				}
+				ctx.globalAlpha = 1;
+
+				const approach = clamp(elapsed / 2.4, 0, 1);
+				const collision = clamp((elapsed - 2.4) / .55, 0, 1);
+				const after = clamp((elapsed - 2.95) / (duration - 2.95), 0, 1);
+				const separation = Math.min(width * .36, 185);
+				const meetX = separation * (1 - ease(approach));
+				const fadeParticles = 1 - ease(collision);
+
+				if (elapsed < 2.95) {
+					particle(cx - meetX, cy, '#66e5ffALPHA', '+', fadeParticles, 1);
+					particle(cx + meetX, cy, '#ff6eb4ALPHA', '−', fadeParticles, 1);
+				}
+
+				if (elapsed >= 2.35 && elapsed < 3.55) {
+					const burst = Math.sin(clamp((elapsed - 2.35) / 1.2, 0, 1) * Math.PI);
+					glow(cx, cy, 115 + burst * 75, '#fff0b0ALPHA', burst * 1.5);
+					ctx.save(); ctx.globalAlpha = burst * .75; ctx.strokeStyle = '#fff0b0'; ctx.lineWidth = 2;
+					ctx.beginPath(); ctx.arc(cx, cy, 18 + burst * 68, 0, Math.PI * 2); ctx.stroke(); ctx.restore();
+				}
+
+				if (elapsed > 2.95) {
+					const travel = Math.max(0, after) * Math.min(width * .43, 230);
+					const photonAlpha = clamp(1 - after * .28, 0, 1);
+					photon(cx + travel, cy, 0, after, photonAlpha);
+					photon(cx - travel, cy, Math.PI, after, photonAlpha);
+					if (elapsed < 3.55) {
+						const remnant = 1 - ease(clamp((elapsed - 2.95) / .6, 0, 1));
+						particle(cx, cy, '#fff0b0ALPHA', 'γ', remnant, .8);
+					}
+				}
+
+				if (elapsed >= duration) {
+					ctx.fillStyle = '#aeb8d7'; ctx.font = '500 13px system-ui';
+					ctx.textAlign = 'center'; ctx.fillText('Energy carried outward by photons', cx, cy + 48);
+				}
+				sceneLabel.textContent = elapsed < 2.4 ? 'Approaching collision' : elapsed < 2.95 ? 'Annihilation' : 'Energy released as photons';
+			}
+
+			function frame(now) {
+				if (playing) {
+					if (lastTime) elapsed += Math.min((now - lastTime) / 1000, .05) * speed;
+					if (elapsed >= duration) { elapsed = 0; }
+				}
+				lastTime = now;
+				draw();
+				requestAnimationFrame(frame);
+			}
+
+			playButton.addEventListener('click', () => {
+				playing = !playing;
+				lastTime = 0;
+				playButton.textContent = playing ? '❚❚ Pause' : '▶ Play';
+				playButton.setAttribute('aria-label', playing ? 'Pause simulation' : 'Play simulation');
+			});
+			replayButton.addEventListener('click', () => { elapsed = 0; playing = true; lastTime = 0; playButton.textContent = '❚❚ Pause'; });
+			speedSlider.addEventListener('input', () => {
+				speed = Number(speedSlider.value);
+				speedValue.value = `${speed.toFixed(1)}×`;
+				speedValue.textContent = `${speed.toFixed(1)}×`;
+			});
+			window.addEventListener('resize', resize);
+			resize();
+			playButton.textContent = playing ? '❚❚ Pause' : '▶ Play';
+			requestAnimationFrame(frame);
+		})();
+	</script>
+</body>
+</html>

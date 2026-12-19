@@ -1,0 +1,298 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+	<meta charset="UTF-8">
+	<meta name="viewport" content="width=device-width, initial-scale=1.0">
+	<title>Boson Production | Collider Simulation</title>
+	<style>
+		:root {
+			color-scheme: dark;
+			--bg: #080d18;
+			--panel: #111a2b;
+			--muted: #9aa8c2;
+			--cyan: #54e6f2;
+			--purple: #c390ff;
+			--gold: #ffd166;
+		}
+		* { box-sizing: border-box; }
+		body {
+			margin: 0;
+			min-height: 100vh;
+			padding: 28px;
+			display: grid;
+			place-items: center;
+			background: radial-gradient(ellipse at 50% 0%, #172443 0, var(--bg) 62%);
+			color: #eef4ff;
+			font: 15px/1.5 system-ui, -apple-system, Segoe UI, sans-serif;
+		}
+		.app { width: min(1050px, 100%); }
+		header { margin: 0 0 20px; }
+		.eyebrow { color: var(--cyan); text-transform: uppercase; letter-spacing: .16em; font-size: .73rem; font-weight: 700; }
+		h1 { margin: 5px 0 4px; font-size: clamp(1.7rem, 4vw, 2.5rem); letter-spacing: -.04em; }
+		header p { margin: 0; color: var(--muted); }
+		.layout { display: grid; grid-template-columns: minmax(0, 1fr) 260px; gap: 16px; }
+		.stage, .side-panel { border: 1px solid #26334b; border-radius: 16px; background: rgba(15, 23, 39, .92); box-shadow: 0 18px 55px #0005; }
+		.stage { overflow: hidden; }
+		.canvas-wrap { position: relative; }
+		canvas { display: block; width: 100%; aspect-ratio: 1.8; min-height: 290px; }
+		.stage-label { position: absolute; top: 14px; left: 16px; color: #b6c4df; font-size: .76rem; letter-spacing: .08em; text-transform: uppercase; pointer-events: none; }
+		.controls { display: flex; flex-wrap: wrap; align-items: center; gap: 10px; padding: 14px 16px; border-top: 1px solid #26334b; }
+		button { border: 1px solid #34435d; border-radius: 9px; padding: 9px 15px; color: #eef4ff; background: #1a2740; font: inherit; cursor: pointer; transition: background .2s, transform .2s; }
+		button:hover { background: #263858; }
+		button:active { transform: scale(.97); }
+		button.primary { color: #041418; background: var(--cyan); border-color: var(--cyan); font-weight: 700; }
+		button.primary:hover { background: #8af2fa; }
+		.speed { margin-left: auto; display: flex; align-items: center; gap: 9px; color: var(--muted); font-size: .85rem; }
+		input[type="range"] { accent-color: var(--cyan); width: 105px; }
+		.side-panel { padding: 18px; }
+		.side-panel h2 { margin: 0 0 14px; font-size: 1rem; }
+		.readout { padding: 12px 0; border-top: 1px solid #26334b; }
+		.readout-label { color: var(--muted); font-size: .76rem; }
+		.readout-value { margin-top: 3px; font-size: 1.03rem; font-weight: 650; }
+		#eventState { color: var(--gold); }
+		.legend { margin-top: 14px; padding-top: 14px; border-top: 1px solid #26334b; display: grid; gap: 9px; color: #c2cce0; font-size: .82rem; }
+		.legend span { display: flex; align-items: center; gap: 9px; }
+		.dot { width: 9px; height: 9px; display: inline-block; border-radius: 50%; box-shadow: 0 0 11px currentColor; }
+		.note { margin: 14px 2px 0; color: #8695b0; font-size: .78rem; }
+		@media (max-width: 720px) {
+			body { padding: 18px 12px; }
+			.layout { grid-template-columns: 1fr; }
+			.side-panel { display: grid; grid-template-columns: 1fr 1fr; gap: 0 18px; }
+			.side-panel h2, .legend { grid-column: 1 / -1; }
+			canvas { min-height: 240px; }
+		}
+	</style>
+</head>
+<body>
+	<main class="app">
+		<header>
+			<div class="eyebrow">Particle physics · interactive model</div>
+			<h1>Boson production</h1>
+			<p>Watch two proton beams collide and produce a Higgs boson.</p>
+		</header>
+
+		<section class="layout" aria-label="Boson production simulation">
+			<div class="stage">
+				<div class="canvas-wrap">
+					<canvas id="simulation" aria-label="Animated proton collision and Higgs boson decay"></canvas>
+					<div class="stage-label">Proton-proton collision · schematic view</div>
+				</div>
+				<div class="controls">
+					<button id="playButton" class="primary" type="button">▶ Play</button>
+					<button id="resetButton" type="button">↺ Reset</button>
+					<label class="speed" for="speedSlider">Speed <input id="speedSlider" type="range" min="0.5" max="2" step="0.1" value="1"><span id="speedValue">1.0×</span></label>
+				</div>
+			</div>
+			<aside class="side-panel">
+				<h2>Collision event</h2>
+				<div class="readout"><div class="readout-label">Process</div><div class="readout-value">p + p → H → γ + γ</div></div>
+				<div class="readout"><div class="readout-label">Center-of-mass energy</div><div class="readout-value">13.6 TeV <small>(illustrative)</small></div></div>
+				<div class="readout"><div class="readout-label">Event stage</div><div class="readout-value" id="eventState">Ready</div></div>
+				<div class="readout"><div class="readout-label">Elapsed time</div><div class="readout-value" id="timeReadout">0.00 ns</div></div>
+				<div class="legend" aria-label="Particle legend">
+					<span><i class="dot" style="color:#54e6f2;background:#54e6f2"></i> Proton beams</span>
+					<span><i class="dot" style="color:#c390ff;background:#c390ff"></i> Higgs boson (H)</span>
+					<span><i class="dot" style="color:#ffd166;background:#ffd166"></i> Photons (γ)</span>
+				</div>
+			</aside>
+		</section>
+		<p class="note">Educational visualization: particle paths, timing, and event rates are schematic—not a detector-accurate or to-scale representation.</p>
+	</main>
+
+	<script>
+		(() => {
+			const canvas = document.getElementById('simulation');
+			const ctx = canvas.getContext('2d');
+			const playButton = document.getElementById('playButton');
+			const resetButton = document.getElementById('resetButton');
+			const speedSlider = document.getElementById('speedSlider');
+			const speedValue = document.getElementById('speedValue');
+			const eventState = document.getElementById('eventState');
+			const timeReadout = document.getElementById('timeReadout');
+			const duration = 7.2;
+			let progress = 0;
+			let running = false;
+			let lastFrame = 0;
+			let speed = 1;
+			let width = 0;
+			let height = 0;
+			let dpr = 1;
+			let stars = [];
+
+			function resize() {
+				const rect = canvas.getBoundingClientRect();
+				dpr = Math.min(window.devicePixelRatio || 1, 2);
+				width = rect.width;
+				height = rect.height;
+				canvas.width = Math.round(width * dpr);
+				canvas.height = Math.round(height * dpr);
+				ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
+				stars = Array.from({ length: Math.floor(width * height / 4200) }, () => ({ x: Math.random() * width, y: Math.random() * height, a: .16 + Math.random() * .45 }));
+				draw();
+			}
+
+			function glow(x, y, radius, color, blur = 18) {
+				ctx.save();
+				ctx.shadowColor = color;
+				ctx.shadowBlur = blur;
+				ctx.fillStyle = color;
+				ctx.beginPath();
+				ctx.arc(x, y, radius, 0, Math.PI * 2);
+				ctx.fill();
+				ctx.restore();
+			}
+
+			function line(x1, y1, x2, y2, color, alpha = 1, dash = []) {
+				ctx.save();
+				ctx.globalAlpha = alpha;
+				ctx.strokeStyle = color;
+				ctx.lineWidth = 2;
+				ctx.setLineDash(dash);
+				ctx.beginPath();
+				ctx.moveTo(x1, y1);
+				ctx.lineTo(x2, y2);
+				ctx.stroke();
+				ctx.restore();
+			}
+
+			function draw() {
+				if (!width || !height) return;
+				const cx = width * .5;
+				const cy = height * .53;
+				const beamStart = Math.max(34, width * .09);
+				const beamEnd = width - beamStart;
+				const t = progress;
+				ctx.clearRect(0, 0, width, height);
+
+				const bg = ctx.createLinearGradient(0, 0, 0, height);
+				bg.addColorStop(0, '#0c1425');
+				bg.addColorStop(1, '#080d18');
+				ctx.fillStyle = bg;
+				ctx.fillRect(0, 0, width, height);
+				stars.forEach(s => { ctx.globalAlpha = s.a; ctx.fillStyle = '#b7c9ed'; ctx.fillRect(s.x, s.y, 1.4, 1.4); });
+				ctx.globalAlpha = 1;
+
+				// Beam pipe and detector rings
+				line(beamStart, cy, beamEnd, cy, '#24334d', .9, [5, 8]);
+				[32, 57, 82].forEach((r, i) => {
+					ctx.beginPath();
+					ctx.ellipse(cx, cy, r * 1.28, r, 0, 0, Math.PI * 2);
+					ctx.strokeStyle = `rgba(94, 122, 166, ${.23 - i * .045})`;
+					ctx.lineWidth = 1;
+					ctx.stroke();
+				});
+
+				const approach = Math.min(1, t / 2.2);
+				const leftX = beamStart + (cx - beamStart - 12) * approach;
+				const rightX = beamEnd - (beamEnd - cx - 12) * approach;
+				line(beamStart, cy, leftX, cy, '#54e6f2', .2);
+				line(rightX, cy, beamEnd, cy, '#54e6f2', .2);
+				if (t < 3.2 || t >= duration) {
+					glow(leftX, cy, 7, '#54e6f2', 17);
+					glow(rightX, cy, 7, '#54e6f2', 17);
+					ctx.fillStyle = '#c9fbff';
+					ctx.font = '12px system-ui';
+					ctx.fillText('p', leftX - 4, cy - 15);
+					ctx.fillText('p', rightX - 4, cy - 15);
+				}
+
+				if (t >= 2.2 && t < 3.35) {
+					const pulse = 1 + Math.sin(t * 19) * .28;
+					glow(cx, cy, 12 * pulse, '#fff0a8', 32);
+					for (let i = 0; i < 10; i++) {
+						const a = i * Math.PI / 5 + t * 5;
+						const r = 20 + (t - 2.2) * 55;
+						glow(cx + Math.cos(a) * r, cy + Math.sin(a) * r * .65, 2, '#c9faff', 9);
+					}
+				}
+
+				if (t >= 3.0 && t < duration) {
+					const decay = Math.min(1, (t - 3.0) / .8);
+					const photonReach = Math.max(0, (t - 3.25) / 3.2);
+					const spread = Math.min(1, photonReach);
+					const x1 = cx - spread * (width * .34);
+					const y1 = cy - spread * (height * .34);
+					const x2 = cx + spread * (width * .34);
+					const y2 = cy + spread * (height * .34);
+					line(cx, cy, x1, y1, '#ffd166', .2 + spread * .8);
+					line(cx, cy, x2, y2, '#ffd166', .2 + spread * .8);
+					if (t < 4.1) {
+						glow(cx, cy, 9 * (1 - (t - 3) * .2), '#c390ff', 24);
+						ctx.fillStyle = '#ead5ff';
+						ctx.font = 'bold 13px system-ui';
+						ctx.fillText('H', cx + 12, cy - 12);
+					}
+					if (spread > 0) {
+						glow(x1, y1, 5, '#ffd166', 18);
+						glow(x2, y2, 5, '#ffd166', 18);
+						ctx.fillStyle = '#ffe8a6';
+						ctx.font = '12px system-ui';
+						ctx.fillText('γ', x1 - 12, y1 - 8);
+						ctx.fillText('γ', x2 + 8, y2 + 15);
+					}
+					void decay;
+				}
+
+				if (t >= duration) {
+					ctx.fillStyle = 'rgba(8,13,24,.34)';
+					ctx.fillRect(0, 0, width, height);
+					ctx.textAlign = 'center';
+					ctx.fillStyle = '#eef4ff';
+					ctx.font = '600 16px system-ui';
+					ctx.fillText('Event complete', cx, cy + height * .35);
+					ctx.textAlign = 'left';
+				}
+				updateReadouts();
+			}
+
+			function updateReadouts() {
+				const labels = progress === 0 ? 'Ready' : progress < 2.2 ? 'Protons approaching' : progress < 3.1 ? 'Collision' : progress < 4.1 ? 'Higgs boson produced' : progress < duration ? 'Photons detected' : 'Event complete';
+				eventState.textContent = labels;
+				timeReadout.textContent = `${(progress * .14).toFixed(2)} ns`;
+			}
+
+			function frame(now) {
+				if (!running) return;
+				if (!lastFrame) lastFrame = now;
+				const delta = Math.min((now - lastFrame) / 1000, .05);
+				lastFrame = now;
+				progress = Math.min(duration, progress + delta * speed);
+				draw();
+				if (progress >= duration) {
+					running = false;
+					playButton.textContent = '↻ Replay';
+					playButton.classList.add('primary');
+					return;
+				}
+				requestAnimationFrame(frame);
+			}
+
+			playButton.addEventListener('click', () => {
+				if (running) {
+					running = false;
+					playButton.textContent = '▶ Resume';
+					return;
+				}
+				if (progress >= duration) progress = 0;
+				running = true;
+				lastFrame = 0;
+				playButton.textContent = '❚❚ Pause';
+				requestAnimationFrame(frame);
+			});
+			resetButton.addEventListener('click', () => {
+				running = false;
+				progress = 0;
+				lastFrame = 0;
+				playButton.textContent = '▶ Play';
+				draw();
+			});
+			speedSlider.addEventListener('input', () => {
+				speed = Number(speedSlider.value);
+				speedValue.textContent = `${speed.toFixed(1)}×`;
+			});
+			window.addEventListener('resize', resize);
+			resize();
+		})();
+	</script>
+</body>
+</html>

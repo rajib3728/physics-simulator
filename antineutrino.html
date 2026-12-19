@@ -1,0 +1,53 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+	<meta charset="UTF-8">
+	<meta name="viewport" content="width=device-width, initial-scale=1.0">
+	<title>Antineutrino Interaction Simulation</title>
+	<style>
+		:root{color-scheme:dark;--bg:#081321;--panel:#102036;--text:#edf5ff;--muted:#9aadc2;--cyan:#62e5ff;--pink:#ff79c6;--gold:#ffd166}
+		*{box-sizing:border-box}body{margin:0;padding:28px 16px 36px;background:radial-gradient(ellipse at 50% 0,#17304c,var(--bg) 65%);color:var(--text);font:15px/1.5 system-ui,-apple-system,"Segoe UI",sans-serif}
+		main{width:min(980px,100%);margin:auto}header{margin-bottom:18px}.eyebrow{color:var(--cyan);font-size:.75rem;font-weight:700;letter-spacing:.15em;text-transform:uppercase}h1{margin:5px 0;font-size:clamp(1.7rem,4vw,2.4rem)}header p{margin:0;color:var(--muted)}
+		.box{overflow:hidden;border:1px solid #ffffff20;border-radius:16px;background:#0e1b2bed;box-shadow:0 20px 60px #0005}.stage{position:relative;background:#081522}canvas{display:block;width:100%;height:clamp(300px,48vw,440px)}.badge{position:absolute;top:13px;left:15px;padding:4px 9px;border:1px solid #ffffff24;border-radius:99px;background:#07111fcc;color:#bdcadd;font-size:.7rem;letter-spacing:.06em}
+		.controls{display:flex;align-items:center;gap:10px;flex-wrap:wrap;padding:14px 16px;border-top:1px solid #ffffff20}button{padding:9px 14px;border:1px solid #38516d;border-radius:8px;background:#172a40;color:var(--text);font:inherit;font-weight:650;cursor:pointer}button:hover{background:#23415e}#play{background:var(--cyan);border-color:var(--cyan);color:#07111f}.speed{display:flex;align-items:center;gap:9px;margin-left:auto;color:var(--muted)}input{width:125px;accent-color:var(--cyan)}output{min-width:40px;color:var(--text)}button:focus-visible,input:focus-visible{outline:2px solid var(--cyan);outline-offset:3px}
+		.info{display:grid;grid-template-columns:1.1fr .9fr;gap:13px;margin-top:13px}.card{padding:16px 18px;border:1px solid #ffffff20;border-radius:12px;background:#0e1b2bcc}.card h2{margin:0 0 9px;font-size:.95rem}.equation{display:flex;align-items:center;gap:9px;flex-wrap:wrap;font-size:1.1rem}.term{padding:3px 8px;border-radius:6px;background:#ffffff0b}.arrow{color:var(--cyan)}.legend{display:flex;flex-wrap:wrap;gap:8px 15px;margin-top:12px;color:var(--muted);font-size:.82rem}.key{display:inline-flex;align-items:center;gap:7px}.dot{width:9px;height:9px;border-radius:50%;background:var(--cyan);box-shadow:0 0 9px currentColor}.dot.pink{background:var(--pink)}.dot.gold{background:var(--gold)}.note{margin:0;color:var(--muted);font-size:.88rem}
+		@media(max-width:620px){body{padding:20px 12px}.info{grid-template-columns:1fr}.speed{width:100%;margin-left:0}}
+	</style>
+</head>
+<body>
+	<main>
+		<header><div class="eyebrow">Interactive particle physics</div><h1>Antineutrino interaction</h1><p>A schematic animation of inverse beta decay.</p></header>
+		<section class="box" aria-label="Antineutrino interaction simulation">
+			<div class="stage"><canvas id="scene" aria-label="Electron antineutrino interacts with proton, producing a positron and neutron"></canvas><span class="badge">SCHEMATIC · NOT TO SCALE</span></div>
+			<div class="controls"><button id="play" type="button">Pause</button><button id="reset" type="button">Restart</button><div class="speed"><label for="rate">Speed</label><input id="rate" type="range" min="0.5" max="2" step="0.1" value="1"><output id="rateText">1.0×</output></div></div>
+		</section>
+		<section class="info" aria-label="Reaction details">
+			<article class="card"><h2>Inverse beta decay</h2><div class="equation" aria-label="Electron antineutrino plus proton produces positron plus neutron"><span class="term">ν̄<sub>e</sub></span><span>+</span><span class="term">p</span><span class="arrow">→</span><span class="term">e<sup>+</sup></span><span>+</span><span class="term">n</span></div><div class="legend"><span class="key"><i class="dot"></i>Antineutrino</span><span class="key"><i class="dot pink"></i>Positron</span><span class="key"><i class="dot gold"></i>Neutron</span></div></article>
+			<article class="card"><h2>What’s happening?</h2><p class="note" id="status" aria-live="polite">An electron antineutrino approaches a proton.</p></article>
+		</section>
+	</main>
+	<script>
+		(()=>{
+			const canvas=document.getElementById('scene'),ctx=canvas.getContext('2d');
+			const play=document.getElementById('play'),reset=document.getElementById('reset'),rate=document.getElementById('rate'),rateText=document.getElementById('rateText'),status=document.getElementById('status');
+			const C={nu:'#62e5ff',p:'#8daeff',e:'#ff79c6',n:'#ffd166'};let w=0,h=0,dpr=1,time=0,last=0,running=true,speed=1,stars=[];
+			const clamp=x=>Math.max(0,Math.min(1,x)),smooth=x=>{x=clamp(x);return x*x*(3-2*x)};
+			function resize(){const r=canvas.getBoundingClientRect();w=r.width;h=r.height;dpr=Math.min(devicePixelRatio||1,2);canvas.width=w*dpr;canvas.height=h*dpr;ctx.setTransform(dpr,0,0,dpr,0,0);stars=Array.from({length:Math.floor(w*h/9000)},(_,i)=>({x:(i*127.1%997)/997*w,y:(i*311.7%991)/991*h,a:.18+(i%5)*.09,r:.6+(i%3)*.3}))}
+			function particle(x,y,color,symbol,r=19){ctx.save();ctx.shadowColor=color;ctx.shadowBlur=17;ctx.fillStyle=color;ctx.beginPath();ctx.arc(x,y,r,0,Math.PI*2);ctx.fill();ctx.shadowBlur=0;ctx.fillStyle='#091522';ctx.beginPath();ctx.arc(x,y,r-2,0,Math.PI*2);ctx.fill();ctx.fillStyle=color;ctx.font='700 14px system-ui';ctx.textAlign='center';ctx.textBaseline='middle';ctx.fillText(symbol,x,y+1);ctx.restore()}
+			function text(s,x,y,color='#e7f2ff'){ctx.save();ctx.font='600 12px system-ui';ctx.textAlign='center';ctx.fillStyle=color;ctx.fillText(s,x,y);ctx.restore()}
+			function line(points,color,alpha=1,dash=false){ctx.save();ctx.globalAlpha=alpha;ctx.strokeStyle=color;ctx.lineWidth=2;ctx.lineCap='round';ctx.setLineDash(dash?[6,8]:[]);ctx.beginPath();ctx.moveTo(...points[0]);points.slice(1).forEach(p=>ctx.lineTo(...p));ctx.stroke();ctx.restore()}
+			function render(){ctx.clearRect(0,0,w,h);const bg=ctx.createLinearGradient(0,0,w,h);bg.addColorStop(0,'#0b1b2b');bg.addColorStop(1,'#081321');ctx.fillStyle=bg;ctx.fillRect(0,0,w,h);stars.forEach(s=>{ctx.globalAlpha=s.a;ctx.fillStyle='#d5edff';ctx.beginPath();ctx.arc(s.x,s.y,s.r,0,7);ctx.fill()});ctx.globalAlpha=1;
+				const cy=h*.53,cx=w*.54,left=w*.12,right=w*.9,t=time%10,approach=smooth(t/3.2),out=smooth((t-3.55)/1.1);
+				line([[left,cy],[cx,cy]],C.nu,.26,true);
+				if(t<3.65||t>=9.2){const x=t>=9.2?left+(cx-left)*smooth((t-9.2)/.8):left+(cx-left)*approach;particle(x,cy,C.nu,'ν̄');text('electron antineutrino',x,cy-34,C.nu);line([[Math.max(left,x-58),cy+40],[Math.max(left+12,x-24),cy+40]],C.nu,.8)}
+				if(t<3.45||t>=9.2){ctx.globalAlpha=t>=9.2?1-smooth((t-9.2)/.65):1;particle(cx,cy,C.p,'p',21);text('proton',cx,cy+47,'#b4c9ff');ctx.globalAlpha=1}
+				if(t>=3.2&&t<3.8){const pulse=1+Math.sin((t-3.2)*18)*.15,g=ctx.createRadialGradient(cx,cy,2,cx,cy,70*pulse);g.addColorStop(0,'#fff7d9bb');g.addColorStop(.35,'#62e5ff66');g.addColorStop(1,'#62e5ff00');ctx.fillStyle=g;ctx.beginPath();ctx.arc(cx,cy,70*pulse,0,7);ctx.fill();text('INTERACTION',cx,cy-58,'#fff1b8')}
+				if(t>=3.45&&t<9.2){const p=t<3.75?0:out,ex=cx+(right-cx)*p,ey=cy-h*.28*p,nx=cx-(cx-left)*.64*p,ny=cy+h*.23*p;line([[cx,cy],[ex,ey]],C.e,p?.9:.25);line([[cx,cy],[nx,ny]],C.n,p?.9:.25);if(p>.08){particle(ex,ey,C.e,'e⁺');text('positron',ex,ey-33,C.e);particle(nx,ny,C.n,'n');text('neutron',nx,ny+38,C.n)}}
+				if(t<3.2)status.textContent='An electron antineutrino approaches a proton. The weak force makes this rare interaction possible.';else if(t<4.8)status.textContent='The reaction converts a proton into a neutron and produces a positron: ν̄ₑ + p → e⁺ + n.';else status.textContent='The positron and neutron carry away energy and momentum. Distances and particle sizes are not to scale.';
+			}
+			function frame(now){if(!last)last=now;const dt=Math.min((now-last)/1000,.05);last=now;if(running)time+=dt*speed;render();requestAnimationFrame(frame)}
+			play.addEventListener('click',()=>{running=!running;play.textContent=running?'Pause':'Play'});reset.addEventListener('click',()=>{time=0;running=true;play.textContent='Pause'});rate.addEventListener('input',()=>{speed=Number(rate.value);rateText.value=speed.toFixed(1)+'×'});window.addEventListener('resize',resize);resize();requestAnimationFrame(frame)
+		})();
+	</script>
+</body>
+</html>

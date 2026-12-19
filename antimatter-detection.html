@@ -1,0 +1,54 @@
+<!doctype html>
+<html lang="en">
+<head>
+	<meta charset="utf-8">
+	<meta name="viewport" content="width=device-width, initial-scale=1">
+	<title>Antimatter Detection Simulation</title>
+	<style>
+		:root{color-scheme:dark;--bg:#08111f;--panel:#101d2d;--line:#263a51;--text:#edf5ff;--muted:#a5b5c8;--cyan:#68e4ff;--pink:#ff78b8;--gold:#ffda80}
+		*{box-sizing:border-box}body{margin:0;min-height:100vh;padding:28px 16px;background:radial-gradient(ellipse at 50% 0,#172d4a,var(--bg) 68%);color:var(--text);font:15px/1.5 system-ui,-apple-system,Segoe UI,sans-serif}
+		main{max-width:1080px;margin:auto}header{margin-bottom:20px}.tag{color:var(--cyan);font-size:.75rem;font-weight:700;letter-spacing:.16em;text-transform:uppercase}h1{margin:4px 0;font-size:clamp(1.7rem,4vw,2.4rem)}header p{margin:0;color:var(--muted)}
+		.grid{display:grid;grid-template-columns:minmax(0,1fr) 270px;gap:16px}.card{border:1px solid var(--line);border-radius:14px;background:#101d2def;overflow:hidden;box-shadow:0 15px 40px #0003}.scene{position:relative}.scene-label{position:absolute;top:14px;left:16px;font-size:.73rem;color:#c7d7e9;pointer-events:none}canvas{display:block;width:100%;height:470px}
+		aside{padding:18px}h2{font-size:1rem;margin:0 0 14px}.controls{display:grid;gap:10px}button{padding:10px 12px;border:1px solid #34516d;border-radius:8px;background:#172b42;color:var(--text);font:inherit;font-weight:650;cursor:pointer}button:hover{background:#203b58}.primary{background:#123a49;border-color:#267387;color:#b5f2ff}label{display:flex;justify-content:space-between;color:var(--muted);font-size:.85rem}input{width:100%;accent-color:var(--cyan)}.status{margin-top:18px;padding:12px;border:1px solid var(--line);border-radius:9px;background:#0a1523}.status small{display:block;color:var(--muted)}.status strong{display:block;margin-top:3px;color:var(--cyan);font-size:.9rem}.legend{display:grid;gap:9px;margin-top:16px;color:#c2cede;font-size:.82rem}.legend div{display:flex;align-items:center;gap:9px}.key{width:20px;height:3px;background:var(--pink);border-radius:3px}.key.gamma{background:repeating-linear-gradient(90deg,var(--gold) 0 5px,transparent 5px 8px)}.key.layer{width:10px;height:10px;border:1px solid var(--cyan);border-radius:50%;background:none}.note{font-size:.75rem;color:#899bb0;margin:14px 0 0}
+		@media(max-width:720px){body{padding:20px 12px}.grid{grid-template-columns:1fr}canvas{height:380px}}
+	</style>
+</head>
+<body>
+	<main>
+		<header><div class="tag">Particle physics · interactive model</div><h1>Antimatter Detection</h1><p>Watch a positron curve through a magnetic detector before an annihilation event.</p></header>
+		<section class="grid" aria-label="Antimatter detector simulation">
+			<div class="card scene"><div class="scene-label">SIMULATED DETECTOR · MAGNETIC FIELD OUT OF SCREEN</div><canvas id="detector" aria-label="Animated detector showing a curved positron track and gamma rays"></canvas></div>
+			<aside class="card">
+				<h2>Simulation controls</h2>
+				<div class="controls"><button class="primary" id="play" type="button">❚❚ Pause</button><button id="reset" type="button">↻ New event</button><label for="speed">Animation speed <span id="speedText">1.0×</span></label><input id="speed" type="range" min="0.4" max="2" step="0.1" value="1"></div>
+				<div class="status" aria-live="polite"><small>Event signature</small><strong id="status">Positron track forming…</strong></div>
+				<div class="legend"><div><i class="key"></i> Positron (e⁺) track</div><div><i class="key gamma"></i> Annihilation gamma rays</div><div><i class="key layer"></i> Detector layers</div></div>
+				<p class="note">Illustrative 2D model, not to scale. A positron bends opposite to an electron in a magnetic field. Positron-electron annihilation can produce two gamma photons.</p>
+			</aside>
+		</section>
+	</main>
+	<script>
+		(()=>{
+			const canvas=document.getElementById('detector'),ctx=canvas.getContext('2d');
+			const play=document.getElementById('play'),reset=document.getElementById('reset'),speed=document.getElementById('speed');
+			const status=document.getElementById('status'),speedText=document.getElementById('speedText');
+			let w=0,h=0,dpr=1,progress=0,running=true,last=0;
+			const colors={cyan:'#68e4ff',pink:'#ff78b8',gold:'#ffda80'};
+			function resize(){const box=canvas.getBoundingClientRect();dpr=Math.min(devicePixelRatio||1,2);w=box.width;h=box.height;canvas.width=Math.round(w*dpr);canvas.height=Math.round(h*dpr);ctx.setTransform(dpr,0,0,dpr,0,0)}
+			function drawDetector(cx,cy,r){
+				for(let i=0;i<55;i++){const x=(i*97.31)%w,y=(i*53.77)%h;ctx.fillStyle=`rgba(165,195,225,${(i%4+1)*.08})`;ctx.fillRect(x,y,1,1)}
+				[0.23,.43,.67,.9].forEach((scale,i)=>{ctx.beginPath();ctx.arc(cx,cy,r*scale,0,Math.PI*2);ctx.strokeStyle=`rgba(104,228,255,${.48-i*.08})`;ctx.lineWidth=i===0?1.5:1;if(i===3)ctx.setLineDash([3,6]);ctx.stroke();ctx.setLineDash([])});
+				ctx.fillStyle='rgba(180,205,235,.4)';for(let x=cx-r*.75;x<cx+r*.75;x+=35)for(let y=cy-r*.72;y<cy+r*.72;y+=35)if(Math.hypot(x-cx,y-cy)<r*.82){ctx.beginPath();ctx.arc(x,y,1.5,0,Math.PI*2);ctx.fill()}
+				ctx.fillStyle='#a5b5c8';ctx.font='12px system-ui';ctx.fillText('B',cx+r*.72,cy-r*.68);ctx.beginPath();ctx.arc(cx,cy,4,0,Math.PI*2);ctx.fillStyle=colors.cyan;ctx.fill();ctx.font='11px system-ui';ctx.fillStyle='#d5e4f4';ctx.fillText('interaction point',cx+9,cy+17)
+			}
+			function point(t,cx,cy,r){const angle=-Math.PI*.83+t*Math.PI*.72;return{x:cx+Math.cos(angle)*r*t,y:cy+Math.sin(angle)*r*t}}
+			function drawTrack(cx,cy,r,t){if(t<=0)return;ctx.beginPath();for(let i=0;i<=100;i++){const p=point(t*i/100,cx,cy,r*.88);if(!i)ctx.moveTo(p.x,p.y);else ctx.lineTo(p.x,p.y)}ctx.strokeStyle=colors.pink;ctx.lineWidth=2.5;ctx.shadowColor=colors.pink;ctx.shadowBlur=10;ctx.stroke();ctx.shadowBlur=0;const head=point(t,cx,cy,r*.88);ctx.beginPath();ctx.arc(head.x,head.y,4,0,Math.PI*2);ctx.fillStyle='#fff';ctx.fill();ctx.font='bold 12px system-ui';ctx.fillStyle=colors.pink;ctx.fillText('e⁺',head.x+8,head.y-7)}
+			function drawPhotons(cx,cy,r,p){if(p<1)return;const travel=Math.min(1,(p-1)/.38),length=r*.76*travel;[[1,-.28],[-1,.28]].forEach(([dir,slope],i)=>{const x=cx+dir*length,y=cy+slope*length;ctx.save();ctx.setLineDash([7,6]);ctx.strokeStyle=colors.gold;ctx.lineWidth=2;ctx.shadowColor=colors.gold;ctx.shadowBlur=8;ctx.beginPath();ctx.moveTo(cx,cy);ctx.lineTo(x,y);ctx.stroke();ctx.restore();if(travel>.15){ctx.fillStyle=colors.gold;ctx.font='12px system-ui';ctx.fillText('γ',x+(i?-13:5),y-5)}});if(travel>.05){ctx.beginPath();ctx.arc(cx,cy,8+Math.sin(p*18)*2,0,Math.PI*2);ctx.strokeStyle='rgba(255,218,128,.7)';ctx.stroke()}}
+			function frame(time){const dt=Math.min((time-(last||time))/1000,.05);last=time;if(running)progress+=dt*Number(speed.value)*.22;if(progress>=1.38)progress=0;ctx.clearRect(0,0,w,h);const cx=w*.51,cy=h*.53,r=Math.max(95,Math.min(w*.43,h*.43));drawDetector(cx,cy,r);drawTrack(cx,cy,r,Math.min(progress/.83,.83));drawPhotons(cx,cy,r,progress);status.textContent=progress<.83?'Positron track forming…':progress<1?'Curvature identifies positive charge':'Annihilation: gamma rays detected';requestAnimationFrame(frame)}
+			play.addEventListener('click',()=>{running=!running;play.textContent=running?'❚❚ Pause':'▶ Resume'});
+			reset.addEventListener('click',()=>{progress=0});speed.addEventListener('input',()=>{speedText.textContent=Number(speed.value).toFixed(1)+'×'});
+			addEventListener('resize',resize);resize();requestAnimationFrame(frame);
+		})();
+	</script>
+</body>
+</html>

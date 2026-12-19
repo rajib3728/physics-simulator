@@ -1,0 +1,67 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+	<meta charset="UTF-8">
+	<meta name="viewport" content="width=device-width, initial-scale=1.0">
+	<title>Boson Detection Simulation</title>
+	<style>
+		:root{color-scheme:dark;--bg:#08101d;--panel:#101b2c;--line:#263750;--text:#eef5ff;--muted:#9aabc2;--cyan:#68e5ff;--pink:#ff78b8;--gold:#ffd166}
+		*{box-sizing:border-box}body{margin:0;padding:28px 18px;min-height:100vh;background:radial-gradient(ellipse at 50% -20%,#1b3152,var(--bg) 65%);color:var(--text);font:16px/1.5 system-ui,sans-serif}
+		main{width:min(1050px,100%);margin:auto}h1{margin:0;font-size:clamp(1.8rem,4vw,2.5rem);letter-spacing:-.04em}header p{margin:4px 0 20px;color:var(--muted)}
+		.layout{display:grid;grid-template-columns:minmax(0,1fr) 260px;gap:16px}.card{overflow:hidden;border:1px solid var(--line);border-radius:15px;background:#0c1523;box-shadow:0 18px 55px #0005}
+		.stage{position:relative}canvas{display:block;width:100%;aspect-ratio:1.65/1;min-height:280px}.tag{position:absolute;top:12px;left:14px;color:#b7c8e1;font-size:.75rem;letter-spacing:.12em;text-transform:uppercase}
+		.controls{display:flex;flex-wrap:wrap;align-items:center;gap:10px;padding:13px;border-top:1px solid var(--line)}button{padding:9px 15px;border:1px solid #354969;border-radius:9px;color:var(--text);background:#17243a;font:inherit;font-weight:650;cursor:pointer}button:hover{background:#213451}button.primary{border-color:var(--cyan);color:#07141b;background:var(--cyan)}button:focus-visible,input:focus-visible{outline:2px solid white;outline-offset:3px}.speed{display:flex;align-items:center;gap:8px;margin-left:auto;color:var(--muted);font-size:.9rem}input[type=range]{width:100px;accent-color:var(--cyan)}
+		aside{padding:18px}aside h2{margin:0 0 12px;font-size:1rem}.stat{padding:12px 0;border-top:1px solid var(--line)}.label{display:block;color:var(--muted);font-size:.82rem}.value{display:block;margin-top:2px;font-size:1.45rem;font-variant-numeric:tabular-nums}.legend{display:grid;gap:8px;margin-top:10px;color:var(--muted);font-size:.86rem}.dot{display:inline-block;width:9px;height:9px;margin-right:8px;border-radius:50%;background:var(--cyan)}.dot.pink{background:var(--pink)}.dot.gold{background:var(--gold)}.note{margin:14px 0 0;color:var(--muted);font-size:.8rem}
+		@media(max-width:700px){.layout{grid-template-columns:1fr}aside{display:grid;grid-template-columns:1fr 1fr;gap:0 16px}aside h2,.legend,.note{grid-column:1/-1}canvas{min-height:240px}}
+	</style>
+</head>
+<body>
+	<main>
+		<header><h1>Boson Detection</h1><p>A simplified animation of particle collisions and detector signals.</p></header>
+		<section class="layout" aria-label="Boson detector simulation">
+			<div class="card">
+				<div class="stage"><span class="tag">Collider event display</span><canvas id="detector" aria-label="Animated particle tracks in a circular detector"></canvas></div>
+				<div class="controls"><button class="primary" id="toggle" type="button">Pause</button><button id="reset" type="button">Reset</button><label class="speed" for="speed">Speed <input id="speed" type="range" min="0.4" max="2" step="0.1" value="1"><span id="speedValue">1.0×</span></label></div>
+			</div>
+			<aside class="card">
+				<h2>Live event summary</h2>
+				<div class="stat"><span class="label">Boson candidates</span><strong class="value" id="count">0</strong></div>
+				<div class="stat"><span class="label">Latest event</span><strong class="value" id="event">Waiting…</strong></div>
+				<div class="legend"><span><i class="dot"></i>Charged particle track</span><span><i class="dot pink"></i>Photon energy deposit</span><span><i class="dot gold"></i>Candidate signal</span></div>
+				<p class="note">Illustrative only: bosons are inferred from measured decay products, not observed directly.</p>
+			</aside>
+		</section>
+	</main>
+	<script>
+		(()=>{
+			const canvas=document.getElementById('detector'),ctx=canvas.getContext('2d');
+			const countEl=document.getElementById('count'),eventEl=document.getElementById('event');
+			let w=0,h=0,dpr=1,running=true,speed=1,particles=[],flashes=[],candidates=0,spawn=0,lastEvent=0,previous=0;
+			function resize(){const box=canvas.getBoundingClientRect();w=box.width;h=box.height;dpr=Math.min(devicePixelRatio||1,2);canvas.width=Math.round(w*dpr);canvas.height=Math.round(h*dpr);ctx.setTransform(dpr,0,0,dpr,0,0)}
+			function makeEvent(){
+				const cx=w/2,cy=h/2,n=5+Math.floor(Math.random()*5),angle=Math.random()*Math.PI*2;
+				const candidate=Math.random()<.58;
+				for(let i=0;i<n;i++){const a=angle+i/n*Math.PI*2+(Math.random()-.5)*.6,len=Math.min(w,h)*(.28+Math.random()*.22),photon=Math.random()<.28;
+					particles.push({x:cx,y:cy,tx:cx+Math.cos(a)*len,ty:cy+Math.sin(a)*len,t:0,duration:.65+Math.random()*.8,color:photon?'#ff78b8':'#68e5ff',photon})}
+				lastEvent=performance.now();
+				if(candidate){candidates++;countEl.textContent=candidates;eventEl.textContent='Candidate found';flashes.push({x:cx,y:cy,age:0})}else eventEl.textContent='Background event';
+			}
+			function draw(){
+				const cx=w/2,cy=h/2,r=Math.min(w,h)*.39;ctx.clearRect(0,0,w,h);ctx.fillStyle='#09111e';ctx.fillRect(0,0,w,h);
+				ctx.strokeStyle='#142238';ctx.lineWidth=1;for(let x=0;x<w;x+=32){ctx.beginPath();ctx.moveTo(x,0);ctx.lineTo(x,h);ctx.stroke()}for(let y=0;y<h;y+=32){ctx.beginPath();ctx.moveTo(0,y);ctx.lineTo(w,y);ctx.stroke()}
+				[1,.77,.52,.24].forEach((s,i)=>{ctx.beginPath();ctx.arc(cx,cy,r*s,0,Math.PI*2);ctx.strokeStyle=['#48617f','#263e5b','#24354c','#192a40'][i];ctx.lineWidth=i===0?2:1;ctx.stroke()});
+				ctx.beginPath();ctx.moveTo(cx-r,cy);ctx.lineTo(cx+r,cy);ctx.moveTo(cx,cy-r);ctx.lineTo(cx,cy+r);ctx.strokeStyle='#1b2b42';ctx.stroke();
+				ctx.fillStyle='#8196b2';ctx.font='11px system-ui';ctx.fillText('TRACKER',cx-22,cy-r*.57);ctx.fillText('CALORIMETER',cx-36,cy-r*.81);
+				ctx.fillStyle='#ffd166';ctx.shadowColor='#ffd166';ctx.shadowBlur=12;ctx.beginPath();ctx.arc(cx,cy,3,0,Math.PI*2);ctx.fill();ctx.shadowBlur=0;
+				for(const p of particles){const t=Math.min(p.t,1),x=p.x+(p.tx-p.x)*t,y=p.y+(p.ty-p.y)*t;ctx.beginPath();ctx.moveTo(p.x,p.y);ctx.lineTo(x,y);ctx.strokeStyle=p.color;ctx.globalAlpha=.72;ctx.lineWidth=p.photon?2.5:1.5;ctx.stroke();ctx.globalAlpha=1;ctx.fillStyle=p.color;ctx.shadowColor=p.color;ctx.shadowBlur=9;ctx.beginPath();ctx.arc(x,y,p.photon?3:2,0,Math.PI*2);ctx.fill();ctx.shadowBlur=0}
+				for(const f of flashes){ctx.beginPath();ctx.arc(f.x,f.y,9+f.age*85,0,Math.PI*2);ctx.strokeStyle=`rgba(255,209,102,${Math.max(0,1-f.age/.7)})`;ctx.lineWidth=2;ctx.stroke()}
+			}
+			function frame(now){const dt=Math.min((now-previous)/1000||0,.05);previous=now;if(running){spawn+=dt*speed;if(spawn>1.8){spawn=0;makeEvent()}for(const p of particles)p.t+=dt*speed/p.duration;particles=particles.filter(p=>p.t<1);for(const f of flashes)f.age+=dt;flashes=flashes.filter(f=>f.age<.7);if(now-lastEvent>2600&&lastEvent)eventEl.textContent='Scanning…'}draw();requestAnimationFrame(frame)}
+			document.getElementById('toggle').addEventListener('click',e=>{running=!running;e.currentTarget.textContent=running?'Pause':'Resume'});
+			document.getElementById('reset').addEventListener('click',()=>{particles=[];flashes=[];candidates=0;spawn=0;lastEvent=0;countEl.textContent='0';eventEl.textContent='Waiting…'});
+			document.getElementById('speed').addEventListener('input',e=>{speed=Number(e.target.value);document.getElementById('speedValue').textContent=speed.toFixed(1)+'×'});
+			addEventListener('resize',resize);resize();requestAnimationFrame(frame);
+		})();
+	</script>
+</body>
+</html>

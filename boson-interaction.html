@@ -1,0 +1,160 @@
+<!doctype html>
+<html lang="en">
+<head>
+	<meta charset="utf-8">
+	<meta name="viewport" content="width=device-width, initial-scale=1">
+	<title>Boson Interaction Simulation</title>
+	<style>
+		:root { color-scheme: dark; --bg: #090e1b; --panel: #121b30; --cyan: #72e6ff; --purple: #ae8cff; }
+		* { box-sizing: border-box; }
+		body { margin: 0; min-height: 100vh; padding: 28px; color: #eef4ff; background: radial-gradient(ellipse at top, #1a2a4b, var(--bg) 65%); font: 15px/1.5 system-ui, sans-serif; }
+		main { width: min(1050px, 100%); margin: auto; }
+		header { margin-bottom: 20px; }
+		.eyebrow { color: var(--cyan); font-size: 11px; font-weight: 700; letter-spacing: .16em; text-transform: uppercase; }
+		h1 { margin: 5px 0; font-size: clamp(28px, 5vw, 40px); letter-spacing: -.04em; }
+		header p { margin: 0; color: #aab8d4; }
+		.layout { display: grid; grid-template-columns: minmax(0, 1fr) 260px; gap: 16px; }
+		.stage, aside { border: 1px solid #ffffff20; border-radius: 15px; background: #10182bdc; box-shadow: 0 18px 55px #0005; }
+		.stage { position: relative; overflow: hidden; }
+		canvas { display: block; width: 100%; height: 480px; }
+		.legend { position: absolute; top: 15px; left: 17px; display: flex; gap: 16px; color: #d3ddf2; font-size: 12px; }
+		.legend span { display: flex; align-items: center; gap: 7px; }
+		.key { width: 8px; height: 8px; border-radius: 50%; background: var(--cyan); box-shadow: 0 0 9px var(--cyan); }
+		.key.field { background: var(--purple); box-shadow: 0 0 9px var(--purple); }
+		.hint { position: absolute; right: 14px; bottom: 11px; color: #91a0bd; font-size: 11px; }
+		aside { padding: 19px; }
+		h2 { margin: 0 0 20px; font-size: 15px; }
+		.control { margin-bottom: 20px; }
+		.label { display: flex; justify-content: space-between; margin-bottom: 8px; font-size: 13px; }
+		output { color: var(--cyan); font-variant-numeric: tabular-nums; }
+		input[type=range] { width: 100%; accent-color: var(--cyan); }
+		.ends { display: flex; justify-content: space-between; color: #8190ad; font-size: 10px; }
+		.buttons { display: flex; gap: 9px; margin-top: 25px; }
+		button { flex: 1; padding: 10px; border: 1px solid #ffffff24; border-radius: 8px; background: #243351; color: #f3f6ff; font: inherit; font-size: 13px; cursor: pointer; }
+		button:hover { background: #304466; }
+		button.primary { background: #13536d; border-color: #72e6ff66; }
+		.note { margin: 17px 0 0; padding-top: 13px; border-top: 1px solid #ffffff1c; color: #9eacc7; font-size: 11px; }
+		@media (max-width: 700px) { body { padding: 18px 12px; } .layout { grid-template-columns: 1fr; } canvas { height: 360px; } aside { display: grid; grid-template-columns: 1fr 1fr; gap: 0 18px; } h2, .buttons, .note { grid-column: 1 / -1; } }
+	</style>
+</head>
+<body>
+	<main>
+		<header>
+			<div class="eyebrow">Interactive physics · field lab</div>
+			<h1>Boson Interaction</h1>
+			<p>Explore how particles move within a shared interaction field.</p>
+		</header>
+		<section class="layout" aria-label="Boson interaction simulation">
+			<div class="stage">
+				<canvas id="scene" aria-label="Animated visualization of bosons interacting"></canvas>
+				<div class="legend"><span><i class="key"></i>Boson</span><span><i class="key field"></i>Interaction field</span></div>
+				<div class="hint">Illustrative model · not to scale</div>
+			</div>
+			<aside aria-label="Simulation controls">
+				<h2>Simulation controls</h2>
+				<div class="control">
+					<label class="label" for="count"><span>Boson count</span><output id="countValue">36</output></label>
+					<input id="count" type="range" min="10" max="80" value="36"><div class="ends"><span>10</span><span>80</span></div>
+				</div>
+				<div class="control">
+					<label class="label" for="coupling"><span>Coupling strength</span><output id="couplingValue">0.60</output></label>
+					<input id="coupling" type="range" min="0" max="100" value="60"><div class="ends"><span>Weak</span><span>Strong</span></div>
+				</div>
+				<div class="control">
+					<label class="label" for="speed"><span>Time scale</span><output id="speedValue">1.0×</output></label>
+					<input id="speed" type="range" min="25" max="200" value="100"><div class="ends"><span>Slow</span><span>Fast</span></div>
+				</div>
+				<div class="buttons"><button class="primary" id="toggle" type="button">Pause</button><button id="reset" type="button">Reset</button></div>
+				<p class="note">A simplified, qualitative visualization. Glowing points represent bosons; violet halos and links suggest nearby field interactions. Real quantum field behavior is more complex.</p>
+			</aside>
+		</section>
+	</main>
+	<script>
+		(() => {
+			const canvas = document.getElementById('scene');
+			const ctx = canvas.getContext('2d');
+			const count = document.getElementById('count');
+			const coupling = document.getElementById('coupling');
+			const speed = document.getElementById('speed');
+			let w = 0, h = 0, dpr = 1, particles = [], running = true, previous = 0;
+
+			function resize() {
+				const rect = canvas.getBoundingClientRect();
+				w = rect.width; h = rect.height; dpr = Math.min(devicePixelRatio || 1, 2);
+				canvas.width = Math.round(w * dpr); canvas.height = Math.round(h * dpr);
+				ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
+			}
+			function seedParticles(amount) {
+				particles = Array.from({ length: amount }, () => {
+					const angle = Math.random() * Math.PI * 2;
+					const radius = Math.sqrt(Math.random()) * Math.min(w, h) * .39;
+					return { x: w / 2 + Math.cos(angle) * radius, y: h / 2 + Math.sin(angle) * radius,
+						vx: (Math.random() - .5) * 32, vy: (Math.random() - .5) * 32, phase: Math.random() * 6.28, size: 2 + Math.random() * 1.4 };
+				});
+			}
+			function update(dt, time) {
+				const strength = Number(coupling.value) / 100;
+				const step = Math.min(dt, .03) * Number(speed.value) / 100;
+				for (let i = 0; i < particles.length; i++) {
+					const a = particles[i]; let fx = 0, fy = 0;
+					for (let j = 0; j < particles.length; j++) {
+						if (i === j) continue;
+						const b = particles[j], dx = b.x - a.x, dy = b.y - a.y, d2 = dx * dx + dy * dy;
+						if (d2 > 105 * 105 || d2 < .01) continue;
+						const d = Math.sqrt(d2);
+						// Soft attraction at medium range and a gentle short-range repulsion.
+						const force = strength * (Math.exp(-d / 72) * .8 - Math.exp(-d / 12) * 2);
+						fx += dx / d * force; fy += dy / d * force;
+					}
+					fx += (w / 2 - a.x) * .0005 + Math.cos(time * .0005 + a.phase) * .12;
+					fy += (h / 2 - a.y) * .0005 + Math.sin(time * .0004 + a.phase) * .12;
+					a.vx = (a.vx + fx * step * 25) * .994; a.vy = (a.vy + fy * step * 25) * .994;
+					const velocity = Math.hypot(a.vx, a.vy);
+					if (velocity > 90) { a.vx *= 90 / velocity; a.vy *= 90 / velocity; }
+					a.x += a.vx * step; a.y += a.vy * step;
+					if (a.x < 8 || a.x > w - 8) { a.x = Math.max(8, Math.min(w - 8, a.x)); a.vx *= -.8; }
+					if (a.y < 8 || a.y > h - 8) { a.y = Math.max(8, Math.min(h - 8, a.y)); a.vy *= -.8; }
+				}
+			}
+			function draw(time) {
+				ctx.clearRect(0, 0, w, h);
+				const strength = Number(coupling.value) / 100;
+				ctx.lineWidth = 1;
+				for (let i = 0; i < particles.length; i++) for (let j = i + 1; j < particles.length; j++) {
+					const a = particles[i], b = particles[j], d = Math.hypot(b.x - a.x, b.y - a.y);
+					if (d < 85) {
+						ctx.strokeStyle = `rgba(174,140,255,${((1 - d / 85) * .16 * strength).toFixed(3)})`;
+						ctx.beginPath(); ctx.moveTo(a.x, a.y); ctx.lineTo(b.x, b.y); ctx.stroke();
+					}
+				}
+				for (const p of particles) {
+					const pulse = .8 + .2 * Math.sin(time * .003 + p.phase);
+					const halo = ctx.createRadialGradient(p.x, p.y, 0, p.x, p.y, 18);
+					halo.addColorStop(0, `rgba(174,140,255,${.25 * pulse})`); halo.addColorStop(1, 'rgba(174,140,255,0)');
+					ctx.fillStyle = halo; ctx.beginPath(); ctx.arc(p.x, p.y, 18, 0, Math.PI * 2); ctx.fill();
+					ctx.shadowColor = '#72e6ff'; ctx.shadowBlur = 12; ctx.fillStyle = '#c2f8ff';
+					ctx.beginPath(); ctx.arc(p.x, p.y, p.size * pulse, 0, Math.PI * 2); ctx.fill(); ctx.shadowBlur = 0;
+				}
+			}
+			function animate(now) {
+				const dt = previous ? (now - previous) / 1000 : 0; previous = now;
+				if (running) update(dt, now);
+				draw(now); requestAnimationFrame(animate);
+			}
+
+			count.addEventListener('input', () => {
+				document.getElementById('countValue').value = count.value;
+				seedParticles(Number(count.value));
+			});
+			coupling.addEventListener('input', () => { document.getElementById('couplingValue').value = (coupling.value / 100).toFixed(2); });
+			speed.addEventListener('input', () => { document.getElementById('speedValue').value = `${(speed.value / 100).toFixed(1)}×`; });
+			document.getElementById('toggle').addEventListener('click', event => {
+				running = !running; event.currentTarget.textContent = running ? 'Pause' : 'Resume';
+			});
+			document.getElementById('reset').addEventListener('click', () => seedParticles(Number(count.value)));
+			window.addEventListener('resize', resize);
+			resize(); seedParticles(Number(count.value)); requestAnimationFrame(animate);
+		})();
+	</script>
+</body>
+</html>
