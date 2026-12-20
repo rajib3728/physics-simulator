@@ -23,6 +23,7 @@
 		#submit { margin-top: 20px; background: #087c91; color: #fff; }
 		#submit:hover { background: #066879; }
 		#next { display: none; margin: 20px 0 0 8px; background: #e7eef3; color: #172436; }
+		#download { display: none; margin: 20px 0 0 8px; background: #16834a; color: #fff; }
 		button:focus-visible, .option:focus-within { outline: 3px solid #f1b84b; outline-offset: 3px; }
 		#feedback { min-height: 28px; margin: 18px 0 0; font-weight: 700; }
 		#feedback.correct { color: #16834a; }
@@ -42,22 +43,87 @@
 				<div id="answers"></div>
 				<button id="submit" type="submit">Submit answer</button>
 				<button id="next" type="button">Another question</button>
+				<button id="download" type="button">Download results (10 correct)</button>
 			</form>
 			<p id="feedback" role="status" aria-live="polite"></p>
 			<p id="explanation"></p>
 		</section>
 	</main>
 	<script>
-		const questions = [
-			{ question: 'A runner travels 150 m in 30 s. What is the runner’s average speed?', choices: ['5 m/s', '0.2 m/s', '45 m/s', '180 m/s'], answer: '5 m/s', explanation: 'Average speed = distance ÷ time = 150 ÷ 30 = 5 m/s.' },
-			{ question: 'What force is needed to accelerate a 4 kg object at 3 m/s²?', choices: ['1.3 N', '7 N', '12 N', '24 N'], answer: '12 N', explanation: 'Newton’s second law gives F = ma = 4 × 3 = 12 N.' },
-			{ question: 'A 2 kg object moves at 6 m/s. What is its kinetic energy?', choices: ['12 J', '18 J', '36 J', '72 J'], answer: '36 J', explanation: 'Kinetic energy = ½mv² = ½ × 2 × 6² = 36 J.' },
-			{ question: 'What is the weight of a 5 kg object on Earth? Use g = 9.8 m/s².', choices: ['0.51 N', '14.8 N', '49 N', '98 N'], answer: '49 N', explanation: 'Weight = mg = 5 × 9.8 = 49 N.' },
-			{ question: 'A 12 V battery is connected to a 4 Ω resistor. What current flows?', choices: ['0.33 A', '3 A', '8 A', '48 A'], answer: '3 A', explanation: 'Ohm’s law gives I = V ÷ R = 12 ÷ 4 = 3 A.' },
-			{ question: 'A wave has frequency 5 Hz and wavelength 2 m. What is its speed?', choices: ['2.5 m/s', '7 m/s', '10 m/s', '20 m/s'], answer: '10 m/s', explanation: 'Wave speed = frequency × wavelength = 5 × 2 = 10 m/s.' },
-			{ question: 'How much work is done when a 10 N force moves an object 3 m in the force direction?', choices: ['3 J', '13 J', '30 J', '300 J'], answer: '30 J', explanation: 'Work = force × distance = 10 × 3 = 30 J.' },
-			{ question: 'Light travels from air into glass. What happens to its speed?', choices: ['It increases', 'It decreases', 'It stays the same', 'It becomes zero'], answer: 'It decreases', explanation: 'Light travels more slowly in glass, which has a higher refractive index than air.' }
+		const questionTypes = [
+			(n) => ({ question: `A runner travels ${n + 10} m in 2 s. What is the average speed?`, answer: (n + 10) / 2, unit: 'm/s', formula: `Average speed = distance ÷ time = ${n + 10} ÷ 2.` }),
+			(n) => ({ question: `What force is needed to accelerate a ${n} kg object at 3 m/s²?`, answer: n * 3, unit: 'N', formula: `Newton’s second law: F = ma = ${n} × 3.` }),
+			(n) => ({ question: `A ${n} kg object moves at 2 m/s. What is its kinetic energy?`, answer: n * 2, unit: 'J', formula: `Kinetic energy = ½mv² = ½ × ${n} × 2².` }),
+			(n) => ({ question: `What is the weight of a ${n} kg object? Use g = 10 m/s².`, answer: n * 10, unit: 'N', formula: `Weight = mg = ${n} × 10.` }),
+			(n) => ({ question: `A ${n * 3} V battery is connected to a 3 Ω resistor. What current flows?`, answer: n, unit: 'A', formula: `Ohm’s law: I = V ÷ R = ${n * 3} ÷ 3.` }),
+			(n) => ({ question: `A wave has frequency ${n} Hz and wavelength 2 m. What is its speed?`, answer: n * 2, unit: 'm/s', formula: `Wave speed = frequency × wavelength = ${n} × 2.` }),
+			(n) => ({ question: `How much work is done by a ${n} N force moving an object 3 m in the force direction?`, answer: n * 3, unit: 'J', formula: `Work = force × distance = ${n} × 3.` }),
+			(n) => ({ question: `A ${n * 2} W device runs for 2 s. How much energy does it use?`, answer: n * 4, unit: 'J', formula: `Energy = power × time = ${n * 2} × 2.` }),
+			(n)=>({ question: `How much electrical energy is used by a 12 V device drawing ${n} A for 3 s?`, answer: 36 * n, unit: 'J', formula: `Electrical energy = voltage × current × time = 12 × ${n} × 3.` }),
+			(n)=>({ question: `How much heat raises ${n} kg of water by 2°C? (c = 4200 J/kg°C)`, answer: 8400 * n, unit: 'J', formula: `Heat = mcΔT = ${n} × 4200 × 2.` }),
+			(n)=>({ question: `A source completes 20 cycles in ${n} s. What is its frequency?`, answer: 20 / n, unit: 'Hz', formula: `Frequency = cycles ÷ time = 20 ÷ ${n}.` }),
+			(n)=>({ question: `How much gravitational potential energy does a ${n} kg object have 5 m high? (g = 9.8 m/s²)`, answer: 49 * n, unit: 'J', formula: `Potential energy = mgh = ${n} × 9.8 × 5.` }),
+			(n)=>({ question: `A ${n} kg substance occupies 2 m³. What is its density?`, answer: n / 2, unit: 'kg/m³', formula: `Density = mass ÷ volume = ${n} ÷ 2.` }),
+			(n)=>({ question: `A device delivers ${n} J of useful energy from ${n + 10} J supplied. What is its efficiency?`, answer: (100 * n) / (n + 10), unit: '%', formula: `Efficiency = (useful output ÷ input) × 100 = (${n} ÷ ${n + 10}) × 100.` }),
+			(n)=>({ question: `What torque is produced by a ${n} N force applied 0.5 m from a pivot?`, answer: 0.5 * n, unit: 'N·m', formula: `Torque = force × lever arm = ${n} × 0.5.` }),
+			(n)=>({ question: `A ${n} N force acts on an area of 2 m². What pressure is produced?`, answer: n / 2, unit: 'Pa', formula: `Pressure = force ÷ area = ${n} ÷ 2.` }),
+			(n)=>({ question: `What is the momentum of a ${n} kg object moving at 4 m/s?`, answer: 4 * n, unit: 'kg·m/s', formula: `Momentum = mass × velocity = ${n} × 4.` }),
+			(n)=>({ question: `A machine transfers ${n * 5} J of energy in 5 s. What is its power?`, answer: n, unit: 'W', formula: `Power = energy ÷ time = ${n * 5} ÷ 5.` }),
+			(n)=>({ question: `A ${n} N force acts for 3 s. What impulse does it deliver?`, answer: 3 * n, unit: 'N·s', formula: `Impulse = force × time = ${n} × 3.` }),
+			(n)=>({ question: `A wave travels at ${n * 3} m/s with a frequency of 3 Hz. What is its wavelength?`, answer: n, unit: 'm', formula: `Wavelength = wave speed ÷ frequency = ${n * 3} ÷ 3.` }),
+			(n)=>({ question: `A ${n} Ω resistor carries a current of 2 A. What is the voltage across it?`, answer: 2 * n, unit: 'V', formula: `Ohm’s law: V = IR = 2 × ${n}.` }),
+			(n)=>({ question: `A ${n} kg object has a volume of 4 m³. What is its density?`, answer: n / 4, unit: 'kg/m³', formula: `Density = mass ÷ volume = ${n} ÷ 4.` }),
+			(n)=>({ question: `A car's velocity changes by ${n * 4} m/s in 4 s. What is its acceleration?`, answer: n, unit: 'm/s²', formula: `Acceleration = change in velocity ÷ time = ${n * 4} ÷ 4.` }),
+			(n)=>({ question: `How far does an object travel at ${n} m/s for 5 s?`, answer: 5 * n, unit: 'm', formula: `Distance = speed × time = ${n} × 5.` }),
+			(n)=>({ question: `How long does it take to travel ${n * 6} m at 6 m/s?`, answer: n, unit: 's', formula: `Time = distance ÷ speed = ${n * 6} ÷ 6.` }),
+			(n)=>({ question: `A ${n} kg object accelerates at 2 m/s². What net force acts on it?`, answer: 2 * n, unit: 'N', formula: `Newton’s second law: F = ma = ${n} × 2.` }),
+			(n)=>({ question: `A ${n} N force moves an object 4 m in its direction. How much work is done?`, answer: 4 * n, unit: 'J', formula: `Work = force × distance = ${n} × 4.` }),
+			(n)=>({ question: `A ${n * 3} J energy transfer occurs in 3 s. What is the power?`, answer: n, unit: 'W', formula: `Power = energy ÷ time = ${n * 3} ÷ 3.` }),
+			(n)=>({ question: `A ${n} C charge passes a point in 2 s. What current flows?`, answer: n / 2, unit: 'A', formula: `Current = charge ÷ time = ${n} ÷ 2.` }),
+			(n)=>({ question: `What charge passes through a wire carrying ${n} A for 3 s?`, answer: 3 * n, unit: 'C', formula: `Charge = current × time = ${n} × 3.` }),
+			(n)=>({ question: `A ${n} kg object moves at 3 m/s. What is its momentum?`, answer: 3 * n, unit: 'kg·m/s', formula: `Momentum = mass × velocity = ${n} × 3.` }),
+			(n)=>({ question: `A ${n} kg object is raised 2 m. How much gravitational potential energy does it gain? (g = 10 m/s²)`, answer: 20 * n, unit: 'J', formula: `Potential energy = mgh = ${n} × 10 × 2.` }),
+			(n)=>({ question: `A ${n * 2} N force acts on an area of 2 m². What pressure is produced?`, answer: n, unit: 'Pa', formula: `Pressure = force ÷ area = ${n * 2} ÷ 2.` }),
+			(n)=>({ question: `A spring with stiffness ${n * 50} N/m is stretched by 0.2 m. What force does it exert?`, answer: 10 * n, unit: 'N', formula: `Hooke’s law: F = kx = ${n * 50} × 0.2.` }),
+			(n)=>({ question: `How much heat is needed to raise ${n} kg of a material by 4°C if its specific heat capacity is 500 J/kg°C?`, answer: 2000 * n, unit: 'J', formula: `Heat = mcΔT = ${n} × 500 × 4.` }),
+			(n)=>({ question: `A ${n} kg object moves in a circle of radius 2 m at 4 m/s. What centripetal force acts on it?`, answer: 8 * n, unit: 'N', formula: `Centripetal force = mv² ÷ r = ${n} × 4² ÷ 2.` }),
+			(n)=>({ question: `A ${n} kg block is pulled 5 m by a 10 N force. How much work is done by the force?`, answer: 50, unit: 'J', formula: `Work = force × distance = 10 × 5.` }),
+			(n)=>({ question: `A machine uses ${n * 20} J of input energy and produces ${n * 15} J of useful output. What is its efficiency?`, answer: 75, unit: '%', formula: `Efficiency = (useful output ÷ input) × 100 = (${n * 15} ÷ ${n * 20}) × 100.` }),
+			(n)=>({ question: `A ${n} Ω resistor carries a current of 3 A. How much electrical power does it dissipate?`, answer: 9 * n, unit: 'W', formula: `Power = I²R = 3² × ${n}.` }),
+			(n)=>({ question: `A sound wave travels at 340 m/s and has a wavelength of ${n} m. What is its frequency?`, answer: 340 / n, unit: 'Hz', formula: `Frequency = wave speed ÷ wavelength = 340 ÷ ${n}.` }),
+			(n)=>({ question: `A lever balances a 20 N load 2 m from its pivot. What effort is needed 4 m from the pivot?`, answer: 10, unit: 'N', formula: `For balance, effort × effort arm = load × load arm; effort = 20 × 2 ÷ 4.` }),
+			(n)=>({ question: `A ${n} kg object is lifted vertically at a steady speed of 2 m/s. What power is required? (g = 10 m/s²)`, answer: 20 * n, unit: 'W', formula: `Power = force × speed = (mg) × v = (${n} × 10) × 2.` }),
+			(n)=>({ question: `A wave has a period of ${n} s. What is its frequency?`, answer: 1 / n, unit: 'Hz', formula: `Frequency = 1 ÷ period = 1 ÷ ${n}.` }),
+			(n)=>({ question: `A ${n} V supply is connected to a 2 F capacitor. How much charge is stored?`, answer: 2 * n, unit: 'C', formula: `Charge = capacitance × voltage = 2 × ${n}.` }),
+			(n)=>({ question: `A 2 F capacitor is charged to ${n} V. How much energy does it store?`, answer: n * n, unit: 'J', formula: `Stored energy = ½CV² = ½ × 2 × ${n}².` }),
+			(n)=>({ question: `What is the hydrostatic pressure ${n} m below the surface of water? (ρ = 1000 kg/m³, g = 10 m/s²)`, answer: 10000 * n, unit: 'Pa', formula: `Pressure = ρgh = 1000 × 10 × ${n}.` }),
+			(n)=>({ question: `A lens has a focal length of ${n / 100} m. What is its optical power?`, answer: 100 / n, unit: 'D', formula: `Optical power = 1 ÷ focal length = 1 ÷ ${n / 100}.` }),
+			(n)=>({ question: `How much heat is needed to melt ${n / 1000} kg of ice? (latent heat of fusion = 334,000 J/kg)`, answer: 334 * n, unit: 'J', formula: `Heat = mass × latent heat = ${n / 1000} × 334000.` }),
+			(n)=>({ question: `A ${n} kg object is raised through 3 m. How much work is done against gravity? (g = 10 m/s²)`, answer: 30 * n, unit: 'J', formula: `Work = mgh = ${n} × 10 × 3.` }),
+			(n)=>({ question: `A motor does ${n * 600} J of work in 60 s. What is its average power?`, answer: 10 * n, unit: 'W', formula: `Power = work ÷ time = ${n * 600} ÷ 60.` }),
+			(n)=>({ question: `A ${n} kg object moving at 6 m/s is brought to rest. How much kinetic energy is removed?`, answer: 18 * n, unit: 'J', formula: `Kinetic energy = ½mv² = ½ × ${n} × 6².` }),
+			(n)=>({ question: `A wire carries ${n} A through a potential difference of 12 V. What electrical power is transferred?`, answer: 12 * n, unit: 'W', formula: `Electrical power = voltage × current = 12 × ${n}.` }),
+			(n)=>({ question: `Water of density 1000 kg/m³ is displaced by a volume of ${n / 1000} m³. What buoyant force acts on the object? (g = 10 m/s²)`, answer: 10 * n, unit: 'N', formula: `Buoyant force = ρgV = 1000 × 10 × ${n / 1000}.` })
 		];
+		const questions = [];
+		for (let n = 1; n <= 2500; n++) {
+			for (const makeQuestion of questionTypes) {
+				const item = makeQuestion(n);
+				const distractors = new Set();
+				for (let offset = 1; distractors.size < 3; offset++) {
+					for (const value of [item.answer + offset, item.answer - offset, item.answer * 2 + offset]) {
+						if (value > 0 && value !== item.answer) distractors.add(value);
+						if (distractors.size === 3) break;
+					}
+				}
+				questions.push({
+					question: item.question,
+					answer: `${item.answer} ${item.unit}`,
+					choices: [item.answer, ...distractors].map(value => `${value} ${item.unit}`),
+					explanation: `${item.formula} The answer is ${item.answer} ${item.unit}.`
+				});
+			}
+		}
 
 		const questionEl = document.getElementById('question');
 		const answersEl = document.getElementById('answers');
@@ -66,9 +132,13 @@
 		const explanationEl = document.getElementById('explanation');
 		const submitButton = document.getElementById('submit');
 		const nextButton = document.getElementById('next');
+		const downloadButton = document.getElementById('download');
 		let currentQuestion;
 		let previousIndex = -1;
 		let questionNumber = 0;
+		let correctCount = 0;
+		let hasAnswered = false;
+		const results = [];
 
 		function showQuestion() {
 			let index;
@@ -76,7 +146,9 @@
 			previousIndex = index;
 			currentQuestion = questions[index];
 			questionNumber++;
-			document.getElementById('progress').textContent = `Question ${questionNumber}`;
+			document.getElementById('progress').textContent = `Question ${questionNumber} of 20,000 · Correct: ${correctCount}`;
+						document.getElementById('progress').textContent = `Question ${questionNumber} of ${questions.length.toLocaleString()} · Correct: ${correctCount}`;
+						document.getElementById('progress').textContent = `Question ${questionNumber} of ${questions.length.toLocaleString()} · Correct: ${correctCount}`;
 			questionEl.textContent = currentQuestion.question;
 			answersEl.replaceChildren();
 			[...currentQuestion.choices].sort(() => Math.random() - 0.5).forEach((choice, i) => {
@@ -99,10 +171,12 @@
 			submitButton.disabled = false;
 			submitButton.style.display = 'inline-block';
 			nextButton.style.display = 'none';
+			hasAnswered = false;
 		}
 
 		form.addEventListener('submit', (event) => {
 			event.preventDefault();
+			if (hasAnswered) return;
 			const selected = form.querySelector('input[name="answer"]:checked');
 			if (!selected) {
 				feedbackEl.textContent = 'Choose an answer before submitting.';
@@ -110,15 +184,33 @@
 				return;
 			}
 			const isCorrect = selected.value === currentQuestion.answer;
+			hasAnswered = true;
+			if (isCorrect) correctCount++;
+			results.push({ question: currentQuestion.question, selected: selected.value, correctAnswer: currentQuestion.answer, correct: isCorrect });
 			feedbackEl.textContent = isCorrect ? 'Correct!' : `Not quite. The correct answer is ${currentQuestion.answer}.`;
 			feedbackEl.className = isCorrect ? 'correct' : 'incorrect';
 			explanationEl.textContent = currentQuestion.explanation;
 			submitButton.style.display = 'none';
 			nextButton.style.display = 'inline-block';
+			document.getElementById('progress').textContent = `Question ${questionNumber} of 20,000 · Correct: ${correctCount}`;
+			if (correctCount >= 10) downloadButton.style.display = 'inline-block';
 		});
 
 		nextButton.addEventListener('click', showQuestion);
+		downloadButton.addEventListener('click', () => {
+			if (correctCount < 10) return;
+			const report = [`Physics Quick Quiz Results`, `Correct answers: ${correctCount}`, `Questions answered: ${results.length}`, '', ...results.map((result, index) => `${index + 1}. ${result.question}\n   Your answer: ${result.selected}\n   Correct answer: ${result.correctAnswer}\n   Result: ${result.correct ? 'Correct' : 'Incorrect'}`)].join('\n');
+			const file = new Blob([report], { type: 'text/plain;charset=utf-8' });
+			const link = document.createElement('a');
+			link.href = URL.createObjectURL(file);
+			link.download = 'physics-quiz-results.txt';
+			link.click();
+			URL.revokeObjectURL(link.href);
+		});
 		showQuestion();
 	</script>
 </body>
 </html>
+
+
+
